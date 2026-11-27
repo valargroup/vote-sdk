@@ -28,8 +28,9 @@ const ProxyMaxTreePosition uint64 = 1<<24 - 1
 // DelegateAddressLen is the length of a delegate's account address.
 const DelegateAddressLen = delegateid.AddressLen
 
-// MaxDelegates is the most entries the registry holds (contracts-v1 §5.5),
-// the size routing at the tally transition is measured up to.
+// MaxDelegates is the most entries the registry holds (contracts-v1 §5.5):
+// routing at the tally transition is measured up to it
+// (docs/proxy-delegation/routing-performance.md).
 const MaxDelegates uint32 = 2000
 
 // The status of a delegate entry (contracts-v1 §3.1). A live entry is ACTIVE

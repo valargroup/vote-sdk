@@ -83,9 +83,11 @@ who proposes the action, and once the coordinator threshold is met the native
 ## Proxy Delegation Actions
 
 Three payloads manage proxy delegation: `MsgRegisterDelegate`,
-`MsgSetProxyDelegationPause` and `MsgSetDelegateStatus`. Their fields,
-effects, error codes and events are in `docs/proxy-delegation/contracts-v1.md`
-sections 2.4, 3.3 and 5.5.
+`MsgSetProxyDelegationPause` and `MsgSetDelegateStatus`. A
+`MsgCreateVotingSession` with `proxy_delegation` set, proposed from the CLI
+with `create-voting-session --proxy-delegation`, opens a proxy delegation
+round. Their fields, effects, error codes and events are in
+`docs/proxy-delegation/contracts-v1.md` sections 2.3, 2.4, 3.3 and 5.5.
 
 **Approval floor.** These actions need `max(2, threshold)` approvals, so they
 never execute inside the proposing transaction and need at least two vote
@@ -125,7 +127,7 @@ actions list.
 
 The CLI commands for coordinator-owned actions create coordinator proposals:
 
-- `svoted tx vote create-voting-session ...`
+- `svoted tx vote create-voting-session ... [--proxy-delegation]`
 - `svoted tx vote update-vote-managers ... --threshold <n>`
 - `svoted tx vote schedule-upgrade ...`
 - `svoted tx vote cancel-upgrade`

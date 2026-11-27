@@ -3,14 +3,20 @@ package keeper
 import (
 	"context"
 
+	sdk "github.com/cosmos/cosmos-sdk/types"
+
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // ProxyDelegationBatch handles MsgProxyDelegationBatch, tag 0x09
-// (docs/proxy-delegation/contracts-v1.md §5.2). Batches are not accepted
-// yet, so it is ErrProxyDelegationDisabled.
-func (ms msgServer) ProxyDelegationBatch(context.Context, *types.MsgProxyDelegationBatch) (*types.MsgProxyDelegationBatchResponse, error) {
-	return nil, types.ErrProxyDelegationDisabled
+// (docs/proxy-delegation/contracts-v1.md §5.2). A closed gate is
+// ErrProxyDelegationDisabled; otherwise it applies the batch with
+// executeProxyDelegationBatch.
+func (ms msgServer) ProxyDelegationBatch(goCtx context.Context, msg *types.MsgProxyDelegationBatch) (*types.MsgProxyDelegationBatchResponse, error) {
+	if !types.ProxyDelegationEnabled {
+		return nil, types.ErrProxyDelegationDisabled
+	}
+	return ms.k.executeProxyDelegationBatch(sdk.UnwrapSDKContext(goCtx), msg)
 }
 
 // SubmitDelegateBallot handles MsgSubmitDelegateBallot (contracts-v1 §5.3).

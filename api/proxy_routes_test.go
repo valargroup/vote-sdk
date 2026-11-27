@@ -1,9 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	errorsmod "cosmossdk.io/errors"
@@ -24,7 +28,19 @@ import (
 )
 
 // These tests cover the proxy delegation REST routes
-// (docs/proxy-delegation/contracts-v1.md §8): the registry queries.
+// (docs/proxy-delegation/contracts-v1.md §8): 404 while dormant, and with the
+// gate open the batch submission endpoint and the queries.
+
+const proxyRouteTestChainID = "svote-proxy-route-test"
+
+// proxyBatchForRouteTest returns a 0x09 batch without a registration that
+// passes ValidateBasic.
+func proxyBatchForRouteTest() *types.MsgProxyDelegationBatch {
+	batch := proxyBatchForCodecTest()
+	batch.Registration = nil
+	batch.VoteCommTreeAnchorHeight = 10
+	return batch
+}
 
 // fakeQueryNode answers ABCI queries with handle. The client.CometRPC methods
 // the query routes never call stay nil.
@@ -70,19 +86,162 @@ func (n *fakeQueryNode) ABCIQueryWithOptions(_ context.Context, path string, dat
 // proxyRouter mounts a handler's tx and query routes, broadcasting to
 // cometURL and querying through handle.
 func proxyRouter(cometURL string, handle func(path string, data []byte) (proto.Message, error)) *mux.Router {
-	handler := NewHandler(HandlerConfig{CometRPCEndpoint: cometURL})
+	handler := NewHandler(HandlerConfig{CometRPCEndpoint: cometURL, ChainID: proxyRouteTestChainID})
 	router := mux.NewRouter()
 	handler.RegisterTxRoutes(router)
 	handler.RegisterQueryRoutes(router, client.Context{}.WithClient(&fakeQueryNode{handle: handle}))
 	return router
 }
 
-// TestProxyQueryRoutes checks the query routes: each maps its path and
-// parameters onto its gRPC request, writes the response as snake_case JSON
-// with entry addresses as sv1 strings, and maps NotFound to 404 and
-// InvalidArgument to 400.
+// TestProxyRoutesDormant checks that every proxy delegation route answers 404
+// while dormant, before readiness, decoding or any broadcast or query.
+func TestProxyRoutesDormant(t *testing.T) {
+	proxytest.SkipUnlessDormant(t)
+	comet := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("a dormant route broadcast")
+	}))
+	defer comet.Close()
+
+	handler := NewHandler(HandlerConfig{
+		CometRPCEndpoint: comet.URL,
+		CryptoReadiness:  func() CryptoReadinessStatus { return CryptoReadinessStatus{Status: CryptoReadinessStatusWarming} },
+	})
+	router := mux.NewRouter()
+	handler.RegisterTxRoutes(router)
+	handler.RegisterQueryRoutes(router, client.Context{}.WithClient(&fakeQueryNode{handle: func(path string, _ []byte) (proto.Message, error) {
+		t.Errorf("a dormant route queried %s", path)
+		return nil, status.Error(codes.Internal, "unexpected query")
+	}}))
+
+	batch, err := json.Marshal(proxyBatchForRouteTest())
+	require.NoError(t, err)
+	round := hex.EncodeToString(bytes.Repeat([]byte{0x01}, 32))
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/shielded-vote/v1/proxy-delegation-batch", bytes.NewReader(batch)),
+		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates?start_after=1&limit=2", nil),
+		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/1", nil),
+		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/by-address/"+proxytest.Bech32(proxytest.Address("alice")), nil),
+		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegate-ballots/"+round, nil),
+		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/proxy-delegation-params", nil),
+		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/height", nil),
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusNotFound, rec.Code, "%s %s", req.Method, req.URL)
+		require.JSONEq(t, `{"error":"proxy delegation is not enabled"}`, rec.Body.String())
+	}
+}
+
+// cometExpectingTx stands in for CometBFT: it checks that each
+// broadcast_tx_sync carries want under tag and answers with result, a
+// ResultBroadcastTx JSON object. It reports mismatches with t.Errorf, since it
+// runs on the server's goroutine.
+func cometExpectingTx(t *testing.T, tag byte, want proto.Message, result string) *httptest.Server {
+	t.Helper()
+	comet := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Method string `json:"method"`
+			Params struct {
+				Tx []byte `json:"tx"`
+			} `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Method != "broadcast_tx_sync" {
+			t.Errorf("unexpected Comet request %q: %v", req.Method, err)
+		} else if gotTag, msg, err := DecodeVoteTx(req.Params.Tx); err != nil {
+			t.Errorf("broadcast tx does not decode: %v", err)
+		} else if gotTag != tag || !proto.Equal(want, msg.(proto.Message)) {
+			t.Errorf("broadcast tag 0x%02x %v, want 0x%02x %v", gotTag, msg, tag, want)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":` + result + `}`))
+	}))
+	t.Cleanup(comet.Close)
+	return comet
+}
+
+// TestProxyDelegationBatchRoute checks POST /proxy-delegation-batch with the
+// gate open: canonical decoding, a 0x09 broadcast, and a body that always
+// carries codespace and batch_digest, D1 with expiry_height = 0 under the
+// node's chain id.
+func TestProxyDelegationBatchRoute(t *testing.T) {
+	proxytest.SkipUnlessEnabled(t)
+	batch := proxyBatchForRouteTest()
+	digest, err := types.ComputeProxyDelegationBatchDigest(proxyRouteTestChainID, batch.SighashFields())
+	require.NoError(t, err)
+	d1, err := types.ComputeProxyDelegationBatchSighash(proxyRouteTestChainID, batch.SighashFields())
+	require.NoError(t, err)
+	require.NotEqual(t, d1, digest, "the digest zeroes expiry_height")
+
+	for _, c := range []struct {
+		name   string
+		result string
+		status int
+		body   map[string]any
+	}{
+		{"accepted", `{"code":0,"data":"","log":"","codespace":"","hash":"ABC123"}`, http.StatusOK,
+			map[string]any{"tx_hash": "ABC123", "code": 0.0, "codespace": "", "batch_digest": hex.EncodeToString(digest)}},
+		{"rejected", `{"code":52,"data":"","log":"proxy delegation batch expired","codespace":"vote","hash":"ABC123"}`, http.StatusUnprocessableEntity,
+			map[string]any{"tx_hash": "ABC123", "code": 52.0, "codespace": "vote", "log": "proxy delegation batch expired", "batch_digest": hex.EncodeToString(digest)}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			comet := cometExpectingTx(t, TagProxyDelegationBatch, batch, c.result)
+			rec := postJSON(t, proxyRouter(comet.URL, nil), "/shielded-vote/v1/proxy-delegation-batch", batch, false)
+			require.Equal(t, c.status, rec.Code, rec.Body.String())
+			var body map[string]any
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			require.Equal(t, c.body, body)
+		})
+	}
+
+	// A re-signed attempt, with a new expiry and new signatures, keeps the
+	// batch's digest; another chain id changes it.
+	resigned := proxyBatchForRouteTest()
+	resigned.ExpiryHeight++
+	resigned.Dcs[0].VoteAuthSig = bytes.Repeat([]byte{0x77}, 64)
+	again, err := types.ComputeProxyDelegationBatchDigest(proxyRouteTestChainID, resigned.SighashFields())
+	require.NoError(t, err)
+	require.Equal(t, digest, again)
+	other, err := types.ComputeProxyDelegationBatchDigest("another-chain", batch.SighashFields())
+	require.NoError(t, err)
+	require.NotEqual(t, digest, other)
+}
+
+// TestProxySubmissionRoutesRejectNonCanonicalOrInvalidBodies checks that the
+// batch endpoint decodes canonically and run ValidateBasic, answering
+// 400 without a broadcast.
+func TestProxySubmissionRoutesRejectNonCanonicalOrInvalidBodies(t *testing.T) {
+	proxytest.SkipUnlessEnabled(t)
+	comet := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("an invalid body was broadcast")
+	}))
+	defer comet.Close()
+	router := proxyRouter(comet.URL, nil)
+
+	batch, err := json.Marshal(proxyBatchForRouteTest())
+	require.NoError(t, err)
+	for name, c := range map[string]struct {
+		path, body, want string
+	}{
+		"batch unknown field": {"/shielded-vote/v1/proxy-delegation-batch", strings.Replace(string(batch), "{", `{"memo":"x",`, 1), "unknown field"},
+		"batch trailing":      {"/shielded-vote/v1/proxy-delegation-batch", string(batch) + ` {}`, "trailing value"},
+		"batch invalid":       {"/shielded-vote/v1/proxy-delegation-batch", `{"vote_round_id":"AQ=="}`, "validation failed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, c.path, strings.NewReader(c.body)))
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+			require.Contains(t, rec.Body.String(), c.want)
+		})
+	}
+}
+
+// TestProxyQueryRoutes checks the query routes with the gate open: each
+// maps its path and parameters onto its gRPC request, writes the response as
+// snake_case JSON with entry addresses as sv1 strings, and maps NotFound to
+// 404 and InvalidArgument to 400.
 func TestProxyQueryRoutes(t *testing.T) {
 	address := proxytest.Bech32(proxytest.Address("alice"))
+	roundID := bytes.Repeat([]byte{0x01}, 32)
 	entry := &types.ProxyDelegateEntry{
 		Index:            7,
 		Address:          proxytest.Address("alice"),
@@ -91,6 +250,7 @@ func TestProxyQueryRoutes(t *testing.T) {
 		RegisteredHeight: 12,
 	}
 	entryJSON := `{"index":7,"address":"` + address + `","handle":"alice","proof_id":"1790000000000000000","registered_height":12}`
+	ballot := &types.DelegateBallotRecord{VoteRoundId: roundID, DelegateIndex: 7, Options: []uint32{1, 0}, Height: 30}
 	params := &types.ProxyDelegationParams{ProxyDcPaused: true}
 
 	for _, c := range []struct {
@@ -121,6 +281,12 @@ func TestProxyQueryRoutes(t *testing.T) {
 			`{"delegate":` + entryJSON + `}`},
 		{"malformed address", "/shielded-vote/v1/delegates/by-address/sv1x", "/svote.v1.Query/ProxyDelegateByAddress",
 			&types.QueryProxyDelegateByAddressRequest{Address: "sv1x"}, nil, status.Error(codes.InvalidArgument, "sv1x is not bech32"), http.StatusBadRequest, ""},
+		{"ballots", "/shielded-vote/v1/delegate-ballots/" + hex.EncodeToString(roundID) + "?start_after=1&limit=5", "/svote.v1.Query/DelegateBallots",
+			&types.QueryDelegateBallotsRequest{VoteRoundId: roundID, StartAfter: 1, Limit: 5},
+			&types.QueryDelegateBallotsResponse{Ballots: []*types.DelegateBallotRecord{ballot}}, nil, http.StatusOK,
+			`{"ballots":[{"vote_round_id":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","delegate_index":7,"options":[1,0],"height":30}]}`},
+		{"unknown round", "/shielded-vote/v1/delegate-ballots/" + hex.EncodeToString(roundID), "/svote.v1.Query/DelegateBallots",
+			&types.QueryDelegateBallotsRequest{VoteRoundId: roundID}, nil, status.Error(codes.NotFound, "round not found"), http.StatusNotFound, ""},
 		{"params", "/shielded-vote/v1/proxy-delegation-params", "/svote.v1.Query/ProxyDelegationParams",
 			&types.QueryProxyDelegationParamsRequest{},
 			&types.QueryProxyDelegationParamsResponse{Params: params, NextDelegateIndex: 8}, nil, http.StatusOK,
@@ -161,6 +327,8 @@ func TestProxyQueryRoutesRejectBadParameters(t *testing.T) {
 		"/shielded-vote/v1/delegates?limit=4294967296",
 		"/shielded-vote/v1/delegates/-1",
 		"/shielded-vote/v1/delegates/4294967296",
+		"/shielded-vote/v1/delegate-ballots/abcd",
+		"/shielded-vote/v1/delegate-ballots/" + strings.Repeat("01", 32) + "?limit=-1",
 	} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
