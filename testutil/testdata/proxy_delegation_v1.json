@@ -1,7 +1,7 @@
 {
   "format": "proxy_delegation_v1",
   "contract": "Proxy delegation contracts-v1, section 13",
-  "generator": "zcash_voting: zcash_vote_delegate/tests/vectors/. The inputs were written once and are edited by hand; `make delegate-vectors` recomputes every expected output from its inputs through the crate's public API. Seeded byte inputs are BLAKE2b(personal = \"zvd-vectors-v1__\", label) for a label naming the case and field; dc_secrets clears the top two bits of round_id and van_nullifier, so they are canonical Pallas field encodings. A document is the exact text a wallet fetches. The chain and circuit vector files are generated in vote-sdk and voting-circuits.",
+  "generator": "zcash_voting: zcash_vote_delegate/tests/vectors/. The inputs were written once and are edited by hand; `make delegate-vectors` recomputes every expected output from its inputs through the crate's public API. Seeded byte inputs are BLAKE2b(personal = \"zvd-vectors-v1__\", label) for a label naming the case and field, and a seeded address is a 20-byte output; dc_secrets clears the top two bits of round_id and van_nullifier, so they are canonical Pallas field encodings. A document is the exact text a wallet fetches. The chain and circuit vector files are generated in vote-sdk and voting-circuits.",
   "d1": [
     {
       "name": "registration_1_dc",
@@ -196,9 +196,8 @@
   ],
   "handle": [
     {
-      "name": "x_handle",
+      "name": "lowercase_letters",
       "inputs": {
-        "provider": 1,
         "handle": "alice"
       },
       "expected": {
@@ -206,9 +205,8 @@
       }
     },
     {
-      "name": "x_digits_and_underscores",
+      "name": "digits_and_underscores",
       "inputs": {
-        "provider": 1,
         "handle": "_a1_b2_"
       },
       "expected": {
@@ -216,9 +214,8 @@
       }
     },
     {
-      "name": "x_15_bytes",
+      "name": "15_bytes",
       "inputs": {
-        "provider": 1,
         "handle": "abcdefghijklmno"
       },
       "expected": {
@@ -226,9 +223,8 @@
       }
     },
     {
-      "name": "x_16_bytes",
+      "name": "16_bytes",
       "inputs": {
-        "provider": 1,
         "handle": "abcdefghijklmnop"
       },
       "expected": {
@@ -236,9 +232,8 @@
       }
     },
     {
-      "name": "x_empty",
+      "name": "empty",
       "inputs": {
-        "provider": 1,
         "handle": ""
       },
       "expected": {
@@ -246,9 +241,8 @@
       }
     },
     {
-      "name": "x_uppercase",
+      "name": "uppercase",
       "inputs": {
-        "provider": 1,
         "handle": "Alice"
       },
       "expected": {
@@ -256,9 +250,8 @@
       }
     },
     {
-      "name": "x_leading_at",
+      "name": "leading_at",
       "inputs": {
-        "provider": 1,
         "handle": "@alice"
       },
       "expected": {
@@ -266,9 +259,8 @@
       }
     },
     {
-      "name": "x_hyphen",
+      "name": "hyphen",
       "inputs": {
-        "provider": 1,
         "handle": "alice-dev"
       },
       "expected": {
@@ -276,9 +268,8 @@
       }
     },
     {
-      "name": "x_non_ascii",
+      "name": "non_ascii",
       "inputs": {
-        "provider": 1,
         "handle": "alicé"
       },
       "expected": {
@@ -286,130 +277,9 @@
       }
     },
     {
-      "name": "x_inner_space",
+      "name": "inner_space",
       "inputs": {
-        "provider": 1,
         "handle": "ali ce"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_handle",
-      "inputs": {
-        "provider": 2,
-        "handle": "bob-dev"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_one_byte",
-      "inputs": {
-        "provider": 2,
-        "handle": "b"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_39_bytes",
-      "inputs": {
-        "provider": 2,
-        "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_40_bytes",
-      "inputs": {
-        "provider": 2,
-        "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_consecutive_hyphens",
-      "inputs": {
-        "provider": 2,
-        "handle": "bob--dev"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_leading_hyphen",
-      "inputs": {
-        "provider": 2,
-        "handle": "-bob"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_trailing_hyphen",
-      "inputs": {
-        "provider": 2,
-        "handle": "bob-"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_only_a_hyphen",
-      "inputs": {
-        "provider": 2,
-        "handle": "-"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_underscore",
-      "inputs": {
-        "provider": 2,
-        "handle": "bob_dev"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_uppercase",
-      "inputs": {
-        "provider": 2,
-        "handle": "Bob-Dev"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "provider_0",
-      "inputs": {
-        "provider": 0,
-        "handle": "alice"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "provider_3",
-      "inputs": {
-        "provider": 3,
-        "handle": "alice"
       },
       "expected": {
         "canonical": false
@@ -418,9 +288,8 @@
   ],
   "proof_id": [
     {
-      "name": "x_post_id",
+      "name": "post_id",
       "inputs": {
-        "provider": 1,
         "proof_id": "1790000000000000000"
       },
       "expected": {
@@ -428,9 +297,8 @@
       }
     },
     {
-      "name": "x_one_digit",
+      "name": "one_digit",
       "inputs": {
-        "provider": 1,
         "proof_id": "7"
       },
       "expected": {
@@ -438,9 +306,8 @@
       }
     },
     {
-      "name": "x_20_digits",
+      "name": "20_digits",
       "inputs": {
-        "provider": 1,
         "proof_id": "18446744073709551616"
       },
       "expected": {
@@ -448,9 +315,8 @@
       }
     },
     {
-      "name": "x_21_digits",
+      "name": "21_digits",
       "inputs": {
-        "provider": 1,
         "proof_id": "184467440737095516160"
       },
       "expected": {
@@ -458,9 +324,8 @@
       }
     },
     {
-      "name": "x_zero",
+      "name": "zero",
       "inputs": {
-        "provider": 1,
         "proof_id": "0"
       },
       "expected": {
@@ -468,9 +333,8 @@
       }
     },
     {
-      "name": "x_leading_zero",
+      "name": "leading_zero",
       "inputs": {
-        "provider": 1,
         "proof_id": "0179"
       },
       "expected": {
@@ -478,9 +342,8 @@
       }
     },
     {
-      "name": "x_empty",
+      "name": "empty",
       "inputs": {
-        "provider": 1,
         "proof_id": ""
       },
       "expected": {
@@ -488,9 +351,8 @@
       }
     },
     {
-      "name": "x_hex_digit",
+      "name": "hex_digit",
       "inputs": {
-        "provider": 1,
         "proof_id": "179a"
       },
       "expected": {
@@ -498,9 +360,8 @@
       }
     },
     {
-      "name": "x_sign",
+      "name": "sign",
       "inputs": {
-        "provider": 1,
         "proof_id": "+179"
       },
       "expected": {
@@ -508,340 +369,12 @@
       }
     },
     {
-      "name": "github_gist_id",
+      "name": "gist_id",
       "inputs": {
-        "provider": 2,
         "proof_id": "aa5a315d61ae9438b18d6f3c2b1e0f9a"
       },
       "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_one_byte",
-      "inputs": {
-        "provider": 2,
-        "proof_id": "0"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_leading_zero",
-      "inputs": {
-        "provider": 2,
-        "proof_id": "00aa"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_40_bytes",
-      "inputs": {
-        "provider": 2,
-        "proof_id": "ffffffffffffffffffffffffffffffffffffffff"
-      },
-      "expected": {
-        "canonical": true
-      }
-    },
-    {
-      "name": "github_41_bytes",
-      "inputs": {
-        "provider": 2,
-        "proof_id": "fffffffffffffffffffffffffffffffffffffffff"
-      },
-      "expected": {
         "canonical": false
-      }
-    },
-    {
-      "name": "github_empty",
-      "inputs": {
-        "provider": 2,
-        "proof_id": ""
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_uppercase",
-      "inputs": {
-        "provider": 2,
-        "proof_id": "AA5A315D"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "github_not_hex",
-      "inputs": {
-        "provider": 2,
-        "proof_id": "aa5g"
-      },
-      "expected": {
-        "canonical": false
-      }
-    },
-    {
-      "name": "provider_3",
-      "inputs": {
-        "provider": 3,
-        "proof_id": "179"
-      },
-      "expected": {
-        "canonical": false
-      }
-    }
-  ],
-  "register": [
-    {
-      "name": "x_entry",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "provider": 1,
-        "handle": "alice",
-        "proof_id": "1790000000000000000",
-        "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95"
-      },
-      "expected": {
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "digest": "5700c7c25705720c9938dde83a94b9c4f67cd2bb7cc58fce449b59838608863d",
-        "dk_sig": "bf8a06097b5e7efe2f5211eea38a70c8fb713201889afa50ada9d2b947ff55a5fbdad0cdeaf95cfda404325b67d0c6cd5edb521de592e7325096182a22cd680f"
-      }
-    },
-    {
-      "name": "github_entry",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "provider": 2,
-        "handle": "bob-dev",
-        "proof_id": "aa5a315d61ae9438b18d6f3c2b1e0f9a",
-        "dk_sk": "d7f1825dbab904ac7aab64c7ee9357be616184a3bd206f08eaa610d69880d8e2"
-      },
-      "expected": {
-        "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-        "digest": "462c5651261a9b6fba3a4ae2f423a4eaf06bcffb020dab66af560602dc007c24",
-        "dk_sig": "ca9db869c0e91e1985dd8616cc64417460963607bf78c15ea8a4586254142eadd783e278299149d07d11caaeae87022ca99b514fe51ee50fc06630b483831e05"
-      }
-    },
-    {
-      "name": "x_entry_on_stage_chain",
-      "inputs": {
-        "chain_id": "svote-1",
-        "provider": 1,
-        "handle": "alice",
-        "proof_id": "1790000000000000000",
-        "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95"
-      },
-      "expected": {
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "digest": "19a8623beab690219432e4df5c4112b42c363c48183330e9aff8ddc5bdf3534c",
-        "dk_sig": "5353a469cefa25eb2c3da61cfec024b74c1d0c3699158075173a712dcda14df15d10e4d7b2ac5e5274d7de04d508b41b21b3ab9a5e411e939b49909210023b08"
-      }
-    },
-    {
-      "name": "longest_handle_and_proof_id",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "provider": 2,
-        "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "proof_id": "ffffffffffffffffffffffffffffffffffffffff",
-        "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95"
-      },
-      "expected": {
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "digest": "f492aba99e8ff7cf760d687b4ed8212cb7bd6c1c30f0b9788952ab7187a81536",
-        "dk_sig": "6e7682717707c883b41e6c955022c1db1264eaaf1d79b84de482b080fe127ae33d6bdcbf976141a43659940b26ec8d49796e4605a19928eae8ac204378df7a00"
-      }
-    }
-  ],
-  "attest": [
-    {
-      "name": "x_entry",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "provider": 1,
-        "handle": "alice",
-        "proof_id": "1790000000000000000",
-        "not_before": 1789999700,
-        "expires_at": 1790003600,
-        "verifier_secret_seed": "a6b6929440b5794a711ce02178488fd78a7c62e3a9482124e7483556f31cabbb"
-      },
-      "expected": {
-        "digest": "fc06026451b2424216f3a8488be085e6c9081d17a0be46c9ba0e273f3d24b625",
-        "verifier_key": "5f521bb8cde2efea3c0f5fc0073c1f7108e3e60d7031bf6375b8ad57d5cb7f55",
-        "sig": "2a4cccd9ccf1e5b0af748559693145e48ed237d8c83a885f3b4d21eed8ac119a3a26c5ca020269f1176a5d7a7f69f30a4202036f389b0640f8e2b2f55abb6608"
-      }
-    },
-    {
-      "name": "github_entry",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-        "provider": 2,
-        "handle": "bob-dev",
-        "proof_id": "aa5a315d61ae9438b18d6f3c2b1e0f9a",
-        "not_before": 1789999700,
-        "expires_at": 1790003600,
-        "verifier_secret_seed": "a6b6929440b5794a711ce02178488fd78a7c62e3a9482124e7483556f31cabbb"
-      },
-      "expected": {
-        "digest": "41d5f506c019d54d7486380857543e75704d43c77fef6550d023b5387f1dd0f5",
-        "verifier_key": "5f521bb8cde2efea3c0f5fc0073c1f7108e3e60d7031bf6375b8ad57d5cb7f55",
-        "sig": "9e33bafbe92865b512665674676ccbef7fe27b4a68dea708846e7976b70e9ed05827706144ca38bc080c863169abfaadae5aa12dc479ff38edb01a5dadf52d06"
-      }
-    },
-    {
-      "name": "second_verifier",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "provider": 1,
-        "handle": "alice",
-        "proof_id": "1790000000000000000",
-        "not_before": 1789999700,
-        "expires_at": 1790003600,
-        "verifier_secret_seed": "6329fc9045ae3d79b900aa26a2c33585e2e1ca9d46c0d6b6b927edb71c1ab72f"
-      },
-      "expected": {
-        "digest": "fc06026451b2424216f3a8488be085e6c9081d17a0be46c9ba0e273f3d24b625",
-        "verifier_key": "219a98887a079dfdd90b61bf41c850c9e4692dd53fe903997bb288de47499b2a",
-        "sig": "e1a97e75d599ad444731d3883e3773f0777e9102de52c99b5b45504243e74e8125b3993a30a624c5e9ec362286b45567f5661c1fe2b47cc99d63ae5a430b680a"
-      }
-    },
-    {
-      "name": "longest_window",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "provider": 1,
-        "handle": "alice",
-        "proof_id": "1790000000000000000",
-        "not_before": 1789999700,
-        "expires_at": 1790258900,
-        "verifier_secret_seed": "a6b6929440b5794a711ce02178488fd78a7c62e3a9482124e7483556f31cabbb"
-      },
-      "expected": {
-        "digest": "591e8f38e6a322e199cad76057e46eb04824f6db74eb549da20eb240d8111609",
-        "verifier_key": "5f521bb8cde2efea3c0f5fc0073c1f7108e3e60d7031bf6375b8ad57d5cb7f55",
-        "sig": "a1d55482bcfc64ec839d436f099f606c7cddcf7b20de647b521d86cd87d4c47c0a1facb6111c050174b18d3eb7a1d6491335f9be58ae5085f810d518622b5300"
-      }
-    }
-  ],
-  "retire": [
-    {
-      "name": "first_index",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "delegate_index": 1,
-        "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95"
-      },
-      "expected": {
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "digest": "0c7b6a3a8bf4d653f4afd8e9405ff192addfc2b80b2867d30d35590970a2ce3b",
-        "dk_sig": "f3d04cb76369fd6d4a479004ce6b4b280969ddcab99c9156bbf064018bc990874950e7085b94af721250de11fb8150647220c28bbf0d1363dfecd5d811a5e803"
-      }
-    },
-    {
-      "name": "entry_17",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "delegate_index": 17,
-        "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95"
-      },
-      "expected": {
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "digest": "43c896288df48126c148d50a9c3f189d44752a9af2552dd554d39a6e1a262851",
-        "dk_sig": "7b0c69ccff4232ab246156958685c830476e1683eab1768faa51c211990f06980abc09052a7887b21884fcabd8827a3732a7547897b1ceae2680592d7d04670b"
-      }
-    },
-    {
-      "name": "entry_17_on_stage_chain",
-      "inputs": {
-        "chain_id": "svote-1",
-        "delegate_index": 17,
-        "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95"
-      },
-      "expected": {
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-        "digest": "68806d0c6cd00622e8602f4726dc2025144fbbf7f0bea78f4355903895e23886",
-        "dk_sig": "ea6dc87e53fa967936b114eb5c8092ae2cf0a3b239763705ec28c371ab6934001513a5b1b492329df71f308412919f27e99cc092bffcd6596bde95535683b20f"
-      }
-    },
-    {
-      "name": "largest_index",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "delegate_index": 4294967295,
-        "dk_sk": "d7f1825dbab904ac7aab64c7ee9357be616184a3bd206f08eaa610d69880d8e2"
-      },
-      "expected": {
-        "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-        "digest": "3ae7907b960b6311f145e777d34853ade3d8a47cabf9996964942ec952375797",
-        "dk_sig": "3637753166665746e4a13584c425f03ae1f23e8dad160258de5cb3384727627d9c08f9a79caa47bd07846ae08f231759dd0dc4f2905b1bf46a9abc21e9f29f0a"
-      }
-    }
-  ],
-  "ballot": [
-    {
-      "name": "one_proposal",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128",
-        "delegate_index": 17,
-        "options": [
-          2
-        ],
-        "dk_sk": "d7f1825dbab904ac7aab64c7ee9357be616184a3bd206f08eaa610d69880d8e2"
-      },
-      "expected": {
-        "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-        "digest": "bb3bd73a7673863bb3c93919da734986cf993638ef2359e10dcb555128839381",
-        "dk_sig": "babd281b7602e9d02f958548e972763bbfe730242ccdb9caf7610824ce0ff6f81b278fa696437a0d44f175275344e91b5f84c89adf14bb0d302dd0bfc770de04"
-      }
-    },
-    {
-      "name": "five_proposals",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128",
-        "delegate_index": 17,
-        "options": [
-          0,
-          3,
-          1,
-          7,
-          0
-        ],
-        "dk_sk": "d7f1825dbab904ac7aab64c7ee9357be616184a3bd206f08eaa610d69880d8e2"
-      },
-      "expected": {
-        "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-        "digest": "0452079cdd01144eca464d15c34750ec5b7107e02dc74d4e6c3699570ef38c8b",
-        "dk_sig": "95d98382e76a94e158ad373a0542ef684e3a3d36ae322b6895c6cfd6669b3578ebc50d1bac5f5295e1523a8cd6bc8b3c5e755eb19dc4fcf59a614926e00ff70f"
-      }
-    },
-    {
-      "name": "largest_option_value",
-      "inputs": {
-        "chain_id": "zvote-1",
-        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128",
-        "delegate_index": 17,
-        "options": [
-          4294967295
-        ],
-        "dk_sk": "d7f1825dbab904ac7aab64c7ee9357be616184a3bd206f08eaa610d69880d8e2"
-      },
-      "expected": {
-        "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-        "digest": "bd1b454df88e2c8e708455602ed5c40bcf6bedef37cfc12041a872b5be4e7029",
-        "dk_sig": "f85ddf800397458fe935614049788d87e41c0f0b6d84ca1ec2b654c6227e9f719aae107b266c1b85b2554e4ebd667e7b490f122bb753ec15f487d4d84eb17103"
       }
     }
   ],
@@ -852,11 +385,7 @@
       "SVOTE_DELEGATE_AND_CAST_VOTE_BATCH_SIGHASH_V1"
     ],
     "proxy_delegation": [
-      "SVOTE_PROXY_DELEGATION_BATCH_SIGHASH_V1",
-      "SVOTE_PROXY_DELEGATE_REGISTER_V1",
-      "SVOTE_PROXY_DELEGATE_ATTEST_V1",
-      "SVOTE_PROXY_DELEGATE_RETIRE_V1",
-      "SVOTE_PROXY_DELEGATE_BALLOT_V1"
+      "SVOTE_PROXY_DELEGATION_BATCH_SIGHASH_V1"
     ],
     "prefix_free": true
   },
@@ -892,46 +421,33 @@
       }
     },
     {
-      "name": "used_key",
+      "name": "address",
       "inputs": {
-        "kind": "used_key",
-        "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296"
+        "kind": "address",
+        "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2"
       },
       "expected": {
-        "key": "1a024b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296"
+        "key": "1a029b3985d80f72fb4755938c12442168814cf85c2a"
       }
     },
     {
-      "name": "handle_x",
+      "name": "handle",
       "inputs": {
         "kind": "handle",
-        "provider": 1,
         "handle": "alice"
       },
       "expected": {
-        "key": "1a0301616c696365"
+        "key": "1a03616c696365"
       }
     },
     {
-      "name": "handle_github",
+      "name": "handle_longest",
       "inputs": {
         "kind": "handle",
-        "provider": 2,
-        "handle": "bob-dev"
+        "handle": "aaaaaaaaaaaaaaa"
       },
       "expected": {
-        "key": "1a0302626f622d646576"
-      }
-    },
-    {
-      "name": "handle_longest_github",
-      "inputs": {
-        "kind": "handle",
-        "provider": 2,
-        "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      },
-      "expected": {
-        "key": "1a0302616161616161616161616161616161616161616161616161616161616161616161616161616161"
+        "key": "1a03616161616161616161616161616161"
       }
     },
     {
@@ -988,36 +504,16 @@
   ],
   "entry": [
     {
-      "name": "active_x_entry",
+      "name": "active_entry",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": {
           "index": 17,
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "provider": 1,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
           "handle": "alice",
           "proof_id": "1790000000000000000",
-          "status": 0,
-          "status_reason": 0,
-          "registered_height": 123456
-        },
-        "error": null
-      }
-    },
-    {
-      "name": "github_entry",
-      "inputs": {
-        "value": "081712206ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a928699718022207626f622d6465762a20616135613331356436316165393433386231386436663363326231653066396140c0c407"
-      },
-      "expected": {
-        "entry": {
-          "index": 23,
-          "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-          "provider": 2,
-          "handle": "bob-dev",
-          "proof_id": "aa5a315d61ae9438b18d6f3c2b1e0f9a",
           "status": 0,
           "status_reason": 0,
           "registered_height": 123456
@@ -1028,13 +524,12 @@
     {
       "name": "suspended",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a13313739303030303030303030303030303030303001380140c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a13313739303030303030303030303030303030303001380140c0c407"
       },
       "expected": {
         "entry": {
           "index": 17,
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "provider": 1,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
           "handle": "alice",
           "proof_id": "1790000000000000000",
           "status": 1,
@@ -1045,15 +540,14 @@
       }
     },
     {
-      "name": "retired_by_its_key",
+      "name": "retired_by_its_address",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a1331373930303030303030303030303030303030300240c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030303030300240c0c407"
       },
       "expected": {
         "entry": {
           "index": 17,
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "provider": 1,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
           "handle": "alice",
           "proof_id": "1790000000000000000",
           "status": 2,
@@ -1066,13 +560,12 @@
     {
       "name": "retired_by_coordinators",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a13313739303030303030303030303030303030303002380240c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a13313739303030303030303030303030303030303002380240c0c407"
       },
       "expected": {
         "entry": {
           "index": 17,
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "provider": 1,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
           "handle": "alice",
           "proof_id": "1790000000000000000",
           "status": 2,
@@ -1085,15 +578,14 @@
     {
       "name": "largest_values",
       "inputs": {
-        "value": "08ffffffff0f12204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296180222276161616161616161616161616161616161616161616161616161616161616161616161616161612a2866666666666666666666666666666666666666666666666666666666666666666666666666666666300238ffffffff0f40ffffffffffffffffff01"
+        "value": "08ffffffff0f12149b3985d80f72fb4755938c12442168814cf85c2a220f6161616161616161616161616161612a143939393939393939393939393939393939393939300238ffffffff0f40ffffffffffffffffff01"
       },
       "expected": {
         "entry": {
           "index": 4294967295,
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "provider": 2,
-          "handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "proof_id": "ffffffffffffffffffffffffffffffffffffffff",
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "aaaaaaaaaaaaaaa",
+          "proof_id": "99999999999999999999",
           "status": 2,
           "status_reason": 4294967295,
           "registered_height": 18446744073709551615
@@ -1104,13 +596,12 @@
     {
       "name": "genesis_entry_at_height_zero",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a1331373930303030303030303030303030303030"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030303030"
       },
       "expected": {
         "entry": {
           "index": 17,
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "provider": 1,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
           "handle": "alice",
           "proof_id": "1790000000000000000",
           "status": 0,
@@ -1133,7 +624,7 @@
     {
       "name": "truncated",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a13313739303030303030303030303030303030"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030"
       },
       "expected": {
         "entry": null,
@@ -1143,7 +634,7 @@
     {
       "name": "unknown_field",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040c0c4074801"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c4074801"
       },
       "expected": {
         "entry": null,
@@ -1151,9 +642,19 @@
       }
     },
     {
-      "name": "key_as_varint",
+      "name": "provider_field_present",
       "inputs": {
-        "value": "0811100718012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a18012205616c6963652a133137393030303030303030303030303030303040c0c407"
+      },
+      "expected": {
+        "entry": null,
+        "error": "UnknownField"
+      }
+    },
+    {
+      "name": "address_as_varint",
+      "inputs": {
+        "value": "081110072205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1163,7 +664,7 @@
     {
       "name": "index_above_u32",
       "inputs": {
-        "value": "08808080801012204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "08808080801012149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1173,7 +674,7 @@
     {
       "name": "status_above_u32",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303030808080801040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303030808080801040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1183,7 +684,7 @@
     {
       "name": "overlong_varint",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040ffffffffffffffffffff01"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040ffffffffffffffffffff01"
       },
       "expected": {
         "entry": null,
@@ -1193,7 +694,7 @@
     {
       "name": "index_zero",
       "inputs": {
-        "value": "12204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "12149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1201,9 +702,9 @@
       }
     },
     {
-      "name": "key_of_31_bytes",
+      "name": "address_of_19_bytes",
       "inputs": {
-        "value": "0811121f0707070707070707070707070707070707070707070707070707070707070718012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "081112139b3985d80f72fb4755938c12442168814cf85c2205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1211,19 +712,9 @@
       }
     },
     {
-      "name": "small_order_key",
+      "name": "address_of_32_bytes",
       "inputs": {
-        "value": "08111220ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f18012205616c6963652a133137393030303030303030303030303030303040c0c407"
-      },
-      "expected": {
-        "entry": null,
-        "error": "InvalidValue"
-      }
-    },
-    {
-      "name": "provider_3",
-      "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618032205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "081112209b3985d80f72fb4755938c12442168814cf85c2a0000000000000000000000002205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1233,7 +724,7 @@
     {
       "name": "uppercase_handle",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205416c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205416c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1241,9 +732,9 @@
       }
     },
     {
-      "name": "github_handle_under_x",
+      "name": "hyphenated_handle",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012207626f622d6465762a133137393030303030303030303030303030303040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2207626f622d6465762a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1253,7 +744,7 @@
     {
       "name": "handle_not_utf8",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22961801220261ff2a133137393030303030303030303030303030303040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a220261ff2a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1263,7 +754,7 @@
     {
       "name": "missing_handle",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012a133137393030303030303030303030303030303040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1273,7 +764,17 @@
     {
       "name": "proof_id_with_leading_zero",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a043031373940c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a043031373940c0c407"
+      },
+      "expected": {
+        "entry": null,
+        "error": "InvalidValue"
+      }
+    },
+    {
+      "name": "gist_proof_id",
+      "inputs": {
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a20616135613331356436316165393433386231386436663363326231653066396140c0c407"
       },
       "expected": {
         "entry": null,
@@ -1283,7 +784,7 @@
     {
       "name": "status_3",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a1331373930303030303030303030303030303030300340c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030303030300340c0c407"
       },
       "expected": {
         "entry": null,
@@ -1293,7 +794,7 @@
     {
       "name": "non_minimal_varint",
       "inputs": {
-        "value": "08910012204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "08910012149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1303,7 +804,7 @@
     {
       "name": "fields_out_of_order",
       "inputs": {
-        "value": "12204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296081118012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "12149b3985d80f72fb4755938c12442168814cf85c2a08112205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1313,7 +814,7 @@
     {
       "name": "explicit_zero_status",
       "inputs": {
-        "value": "081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a1331373930303030303030303030303030303030300040c0c407"
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030303030300040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1323,7 +824,7 @@
     {
       "name": "repeated_field",
       "inputs": {
-        "value": "0811081112204b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a229618012205616c6963652a133137393030303030303030303030303030303040c0c407"
+        "value": "0811081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c407"
       },
       "expected": {
         "entry": null,
@@ -1331,279 +832,42 @@
       }
     }
   ],
-  "ed25519_keys": {
-    "key_rule": [
-      {
-        "name": "prime_order_key",
-        "inputs": {
-          "key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5"
-        },
-        "expected": {
-          "error": null
-        }
-      },
-      {
-        "name": "identity",
-        "inputs": {
-          "key": "0100000000000000000000000000000000000000000000000000000000000000"
-        },
-        "expected": {
-          "error": "SmallOrder"
-        }
-      },
-      {
-        "name": "order_2",
-        "inputs": {
-          "key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
-        },
-        "expected": {
-          "error": "SmallOrder"
-        }
-      },
-      {
-        "name": "order_4",
-        "inputs": {
-          "key": "0000000000000000000000000000000000000000000000000000000000000000"
-        },
-        "expected": {
-          "error": "SmallOrder"
-        }
-      },
-      {
-        "name": "order_4_negative_x",
-        "inputs": {
-          "key": "0000000000000000000000000000000000000000000000000000000000000080"
-        },
-        "expected": {
-          "error": "SmallOrder"
-        }
-      },
-      {
-        "name": "order_8",
-        "inputs": {
-          "key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"
-        },
-        "expected": {
-          "error": "SmallOrder"
-        }
-      },
-      {
-        "name": "identity_with_y_plus_p",
-        "inputs": {
-          "key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
-        },
-        "expected": {
-          "error": "NonCanonical"
-        }
-      },
-      {
-        "name": "identity_with_negative_zero_x",
-        "inputs": {
-          "key": "0100000000000000000000000000000000000000000000000000000000000080"
-        },
-        "expected": {
-          "error": "NonCanonical"
-        }
-      },
-      {
-        "name": "order_4_with_y_plus_p",
-        "inputs": {
-          "key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
-        },
-        "expected": {
-          "error": "NonCanonical"
-        }
-      },
-      {
-        "name": "not_on_curve",
-        "inputs": {
-          "key": "0200000000000000000000000000000000000000000000000000000000000000"
-        },
-        "expected": {
-          "error": "NotOnCurve"
-        }
-      },
-      {
-        "name": "not_on_curve_with_y_plus_p",
-        "inputs": {
-          "key": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
-        },
-        "expected": {
-          "error": "NotOnCurve"
-        }
-      },
-      {
-        "name": "order_2_torsion_component",
-        "inputs": {
-          "key": "4901ef3dcbfb81c2d54ff62d4015dc969a6cd274f2b161773540825ebb58144a"
-        },
-        "expected": {
-          "error": "NotTorsionFree"
-        }
-      },
-      {
-        "name": "order_8_torsion_component",
-        "inputs": {
-          "key": "43f451dc664ccaa34bdc02efe29e400ecfe514cb3bed823f5f0da5ec47dd489a"
-        },
-        "expected": {
-          "error": "NotTorsionFree"
-        }
-      }
-    ],
-    "zip215": [
-      {
-        "name": "honest_signature",
-        "inputs": {
-          "public_key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "fef0edc554edcb6f5845d1b87c626afe773be3a554e8d485236eb94700089c3331fbfa18a6032a2a83cb4a9dc1c8116b55ef5d7460cf18d6b5b9abb510d9c906"
-        },
-        "expected": {
-          "error": null,
-          "key_rule_error": null
-        }
-      },
-      {
-        "name": "other_message",
-        "inputs": {
-          "public_key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5",
-          "message": "b160ec763c8b4648e700eaae66a82a06e4631205b6e32d0ce8899b13a0298111",
-          "signature": "fef0edc554edcb6f5845d1b87c626afe773be3a554e8d485236eb94700089c3331fbfa18a6032a2a83cb4a9dc1c8116b55ef5d7460cf18d6b5b9abb510d9c906"
-        },
-        "expected": {
-          "error": "EquationMismatch",
-          "key_rule_error": null
-        }
-      },
-      {
-        "name": "s_plus_group_order",
-        "inputs": {
-          "public_key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "fef0edc554edcb6f5845d1b87c626afe773be3a554e8d485236eb94700089c331ecff075c0663c8259684240a0c2f07f55ef5d7460cf18d6b5b9abb510d9c916"
-        },
-        "expected": {
-          "error": "ScalarNotCanonical",
-          "key_rule_error": null
-        }
-      },
-      {
-        "name": "r_not_on_curve",
-        "inputs": {
-          "public_key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "020000000000000000000000000000000000000000000000000000000000000031fbfa18a6032a2a83cb4a9dc1c8116b55ef5d7460cf18d6b5b9abb510d9c906"
-        },
-        "expected": {
-          "error": "CommitmentNotOnCurve",
-          "key_rule_error": null
-        }
-      },
-      {
-        "name": "key_not_on_curve",
-        "inputs": {
-          "public_key": "0200000000000000000000000000000000000000000000000000000000000000",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "fef0edc554edcb6f5845d1b87c626afe773be3a554e8d485236eb94700089c3331fbfa18a6032a2a83cb4a9dc1c8116b55ef5d7460cf18d6b5b9abb510d9c906"
-        },
-        "expected": {
-          "error": "PublicKeyNotOnCurve",
-          "key_rule_error": "NotOnCurve"
-        }
-      },
-      {
-        "name": "small_order_r_cofactored",
-        "inputs": {
-          "public_key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a9b6f1cad0f130596880a88e413762e95103aa905c4bdc5e01d71f23578ecbd09"
-        },
-        "expected": {
-          "error": null,
-          "key_rule_error": null
-        }
-      },
-      {
-        "name": "non_canonical_r",
-        "inputs": {
-          "public_key": "a4fe10c234047e3d2ab009d2bfea236965932d8b0d4e9e88cabf7da144a7ebb5",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f66b601e03083a0e200e7307aa116eef2cda1d7497215d545e2847fd3692f0f06"
-        },
-        "expected": {
-          "error": null,
-          "key_rule_error": null
-        }
-      },
-      {
-        "name": "identity_key_accepts_any_message",
-        "inputs": {
-          "public_key": "0100000000000000000000000000000000000000000000000000000000000000",
-          "message": "8223c72a83a58616d00ef039cc898dda0e59dab9ea74fa174283410683d362db",
-          "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-        },
-        "expected": {
-          "error": null,
-          "key_rule_error": "SmallOrder"
-        }
-      },
-      {
-        "name": "order_2_torsion_component_key",
-        "inputs": {
-          "public_key": "4901ef3dcbfb81c2d54ff62d4015dc969a6cd274f2b161773540825ebb58144a",
-          "message": "ddfc3d90a203bfe7f2c04461a2b53f7a3ddd35c3b5444bb9a66b9a812fd8e03f",
-          "signature": "c022949b70f33a5f6bbb2fa79c5cae81be9d6b159e0757a674a7c55e2a16549643436c105b707076dc600308cc440c1d8827b4e1ab8635dda3b54e79fdb6710b"
-        },
-        "expected": {
-          "error": null,
-          "key_rule_error": "NotTorsionFree"
-        }
-      }
-    ]
-  },
-  "delegate_key": {
+  "delegate_address": {
     "encoding": [
       {
         "name": "first_index",
         "inputs": {
-          "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95",
+          "bytes": "9b3985d80f72fb4755938c12442168814cf85c2a",
           "delegate_index": 1
         },
         "expected": {
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
-          "zvdk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
-          "zvdsk": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2sjjm8nf",
-          "fingerprint": "fwyc-sjy8-hzn7-zgcm",
-          "display": "#1 · fwyc-sjy8-hzn7-zgcm"
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "fingerprint": "nvuc-tkq0-wta5-w4vn",
+          "display": "#1 · nvuc-tkq0-wta5-w4vn"
         }
       },
       {
         "name": "entry_17",
         "inputs": {
-          "dk_sk": "d7f1825dbab904ac7aab64c7ee9357be616184a3bd206f08eaa610d69880d8e2",
+          "bytes": "c83068fde4bce4c296d475c8a2217f4fa7324b01",
           "delegate_index": 17
         },
         "expected": {
-          "dk": "6ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997",
-          "zvdk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
-          "zvdsk": "zvdsk16lccyhd6hyz2c74tvnr7ay6hheskrp9rh5sx7z825cgddxyqmr3qrzx5yt",
-          "fingerprint": "dtst-v6l7-s2jv-a53l",
-          "display": "#17 · dtst-v6l7-s2jv-a53l"
+          "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
+          "fingerprint": "eqcx-3l0y-hnjv-99k5",
+          "display": "#17 · eqcx-3l0y-hnjv-99k5"
         }
       },
       {
-        "name": "zero_seed_largest_index",
+        "name": "zero_bytes_largest_index",
         "inputs": {
-          "dk_sk": "0000000000000000000000000000000000000000000000000000000000000000",
+          "bytes": "0000000000000000000000000000000000000000",
           "delegate_index": 4294967295
         },
         "expected": {
-          "dk": "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29",
-          "zvdk": "zvdk18d4z00xwk6jz6c4r4rgz5mcdwdjny9thrh3y8f36cpy2rz6emg5skn7u42",
-          "zvdsk": "zvdsk1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqn5w474",
-          "fingerprint": "8d4z-00xw-k6jz-6c4r",
-          "display": "#4294967295 · 8d4z-00xw-k6jz-6c4r"
+          "address": "sv1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqemnmuk",
+          "fingerprint": "qqqq-qqqq-qqqq-qqqq",
+          "display": "#4294967295 · qqqq-qqqq-qqqq-qqqq"
         }
       }
     ],
@@ -1611,202 +875,110 @@
       {
         "name": "canonical",
         "inputs": {
-          "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt"
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2"
         },
         "expected": {
-          "dk": "4b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a2296",
+          "bytes": "9b3985d80f72fb4755938c12442168814cf85c2a",
           "error": null
         }
       },
       {
         "name": "uppercase",
         "inputs": {
-          "text": "ZVDK1FWYCSJY8HZN7ZGCMDNZMA0EVF7T3SV6U7XUFX73080QXC3Q2Y2TQ7WQWXT"
+          "text": "SV1NVUCTKQ0WTA5W4VN3SFYGGTGS9X0SHP2F22YP2"
         },
         "expected": {
-          "dk": null,
+          "bytes": null,
           "error": "NonCanonical"
         }
       },
       {
         "name": "mixed_case",
         "inputs": {
-          "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxT"
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yP2"
         },
         "expected": {
-          "dk": null,
-          "error": "NotBech32m"
+          "bytes": null,
+          "error": "NotBech32"
         }
       },
       {
         "name": "surrounding_whitespace",
         "inputs": {
-          "text": " zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\n"
+          "text": " sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\n"
         },
         "expected": {
-          "dk": null,
-          "error": "NotBech32m"
+          "bytes": null,
+          "error": "NotBech32"
         }
       },
       {
-        "name": "bech32_checksum_not_bech32m",
+        "name": "bech32m_checksum",
         "inputs": {
-          "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tqtjszrf"
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2uk6gyg"
         },
         "expected": {
-          "dk": null,
-          "error": "NotBech32m"
+          "bytes": null,
+          "error": "NotBech32"
         }
       },
       {
-        "name": "secret_string",
+        "name": "other_hrp",
         "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2sjjm8nf"
+          "text": "cosmos1nvuctkq0wta5w4vn3sfyggtgs9x0shp2rjeq6p"
         },
         "expected": {
-          "dk": null,
+          "bytes": null,
           "error": "WrongHrp"
         }
       },
       {
-        "name": "31_bytes",
-        "inputs": {
-          "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2ygkewcj6"
-        },
-        "expected": {
-          "dk": null,
-          "error": "WrongLength"
-        }
-      },
-      {
-        "name": "33_bytes",
-        "inputs": {
-          "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tqqhtr4ap"
-        },
-        "expected": {
-          "dk": null,
-          "error": "WrongLength"
-        }
-      },
-      {
-        "name": "nonzero_padding_bits",
-        "inputs": {
-          "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tprc5mme"
-        },
-        "expected": {
-          "dk": null,
-          "error": "NonCanonical"
-        }
-      },
-      {
-        "name": "small_order_key",
-        "inputs": {
-          "text": "zvdk1anlllllllllllllllllllllllllllllllllllllllllllllllalsw0vfam"
-        },
-        "expected": {
-          "dk": null,
-          "error": "InvalidKey"
-        }
-      },
-      {
-        "name": "empty",
-        "inputs": {
-          "text": ""
-        },
-        "expected": {
-          "dk": null,
-          "error": "NotBech32m"
-        }
-      }
-    ],
-    "import": [
-      {
-        "name": "canonical",
-        "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2sjjm8nf"
-        },
-        "expected": {
-          "dk_sk": "f535b15fe6b190b3f129317684a65cda55b5a91be34e9750d85b701822018c95",
-          "error": null
-        }
-      },
-      {
-        "name": "uppercase",
-        "inputs": {
-          "text": "ZVDSK1756MZHLXKXGT8UFFX9MGFFJUMF2MT2GMUD8FW5XCTDCPSGSP3J2SJJM8NF"
-        },
-        "expected": {
-          "dk_sk": null,
-          "error": "NonCanonical"
-        }
-      },
-      {
-        "name": "mixed_case",
-        "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2sjjm8nF"
-        },
-        "expected": {
-          "dk_sk": null,
-          "error": "NotBech32m"
-        }
-      },
-      {
-        "name": "surrounding_whitespace",
-        "inputs": {
-          "text": " zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2sjjm8nf\n"
-        },
-        "expected": {
-          "dk_sk": null,
-          "error": "NotBech32m"
-        }
-      },
-      {
-        "name": "bech32_checksum_not_bech32m",
-        "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2s8wttkt"
-        },
-        "expected": {
-          "dk_sk": null,
-          "error": "NotBech32m"
-        }
-      },
-      {
-        "name": "public_key_string",
+        "name": "delegate_key_string",
         "inputs": {
           "text": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt"
         },
         "expected": {
-          "dk_sk": null,
-          "error": "WrongHrp"
+          "bytes": null,
+          "error": "NotBech32"
         }
       },
       {
-        "name": "31_bytes",
+        "name": "19_bytes",
         "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3ssrt5gg"
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shqg4jyac"
         },
         "expected": {
-          "dk_sk": null,
+          "bytes": null,
           "error": "WrongLength"
         }
       },
       {
-        "name": "33_bytes",
+        "name": "21_bytes",
         "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j2sq6wv2wx"
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2qqtkg3vw"
         },
         "expected": {
-          "dk_sk": null,
+          "bytes": null,
           "error": "WrongLength"
         }
       },
       {
-        "name": "nonzero_padding_bits",
+        "name": "32_bytes",
         "inputs": {
-          "text": "zvdsk1756mzhlxkxgt8uffx9mgffjumf2mt2gmud8fw5xctdcpsgsp3j230y0jwm"
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2qqqqqqqqqqqqqqqqqqqqtcv4kq"
         },
         "expected": {
-          "dk_sk": null,
+          "bytes": null,
+          "error": "WrongLength"
+        }
+      },
+      {
+        "name": "extra_data_character",
+        "inputs": {
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2qfg5cgw"
+        },
+        "expected": {
+          "bytes": null,
           "error": "NonCanonical"
         }
       },
@@ -1816,8 +988,8 @@
           "text": ""
         },
         "expected": {
-          "dk_sk": null,
-          "error": "NotBech32m"
+          "bytes": null,
+          "error": "NotBech32"
         }
       }
     ]
@@ -1845,16 +1017,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -1862,10 +1032,10 @@
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c0200110000000100000005616c6963654b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22960d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a92869970c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "bdb2f7b0c65546f51bb4213bad60bf6957fdde2b65c9690f17074dff120967a31cbbc914fb6a87150a10d6a9ea785e39eeeb94e9e7afb65c00c79260de8c1a08",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "signature": "930b4168118ec0e0b726d5f9d0e749fb917f694f2f300ecb67fd13ec5934872756009e36b08658a9a087c1e9526772960e28d3f0e289e5a0588340da7debeb08",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "error": null
       }
     },
@@ -1890,7 +1060,7 @@
       }
     },
     {
-      "name": "key_failing_the_key_rule_is_not_checked",
+      "name": "delegate_key_string",
       "inputs": {
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
@@ -1904,16 +1074,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1anlllllllllllllllllllllllllllllllllllllllllllllllalsw0vfam",
+            "address": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -1921,11 +1089,11 @@
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c0200110000000100000005616c696365ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a92869970c42c3b36220c391616e64c3ba",
+        "payload": null,
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "a41ca50ba9dc559c53cace2e5175abae5415b37185cffc37f759539ea475e5d9f02d48a4e73d089915d86cd091c312fc54971e14718ab2250f230165ddc79c06",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1anlllllllllllllllllllllllllllllllllllllllllllllllalsw0vfam\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"pBylC6ncVZxTys4uUXWrrlQVs3GFz/w391lTnqR15dnwLUik5z0ImRXYbNCRwxL8VJceFHGKsiUPIwFl3cecBg==\"\n    }\n  ]\n}\n",
-        "error": null
+        "signature": null,
+        "document": null,
+        "error": "InvalidAddress"
       }
     },
     {
@@ -1944,16 +1112,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -1961,10 +1127,10 @@
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a00000000040005615f622d63015f012d407a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a0200110000000100000005616c6963654b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22960d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a92869970c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a00000000040005615f622d63015f012d407a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "6c1d51bc0ccfb1ef7c53f82c418f3c7c30274c3afd3c5857c6311502fbc273279de89855d5dec3eeaf076c526109ba77409ae66078b3c01a51ebf834b44c4600",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"a_b-c\",\n    \"_\",\n    \"-\",\n    \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"bB1RvAzPse98U/gsQY88fDAnTDr9PFhXxjEVAvvCcyed6JhV1d7D7q8HbFJhCbp3QJrmYHizwBpR6/g0tExGAA==\"\n    }\n  ]\n}\n",
+        "signature": "23ceb3f032be61c82b8420d0e1a1cf896a6c8bc505195de17a1210444ebeb7ca68f172893ef9017d758c49c0daef9d62160f59d5889b0c349d3af66a574cb505",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"a_b-c\",\n    \"_\",\n    \"-\",\n    \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"I86z8DK+YcgrhCDQ4aHPiWpsi8UFGV3hehIQRE6+t8po8XKJPvkBfXWMScDa751iFg9Z1YibDDSdOvZqV0y1BQ==\"\n    }\n  ]\n}\n",
         "error": null
       }
     },
@@ -1983,16 +1149,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳"
           }
         ],
@@ -2000,10 +1164,10 @@
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c0200110000000100000005616c6963654b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22960d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a9286997c8f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b01c8f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3",
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "b0decd7800a35b3575cdfa7bfb01f2237819bf5010de12f339cdde02849db449724581dfc955b4bff959585a87511d5529d11d3445be361084ccd80099340300",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"sN7NeACjWzV1zfp7+wHyI3gZv1AQ3hLzOc3eAoSdtElyRYHfyVW0v/lZWFqHUR1VKdEdNEW+NhCEzNgAmTQDAA==\"\n    }\n  ]\n}\n",
+        "signature": "cbf93ecd0f9724a237a06f46e15adfd9510f27978f1546315e88caad33662751b70b1ddba5b4e3e5bd3ee9b94cfe9bea94dbff8fb9ad1976f73f11011a69d103",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"y/k+zQ+XJKI3oG9G4Vrf2VEPJ5ePFUYxXojKrTNmJ1G3Cx3bpbTj5b0+6blM/pvqlNv/j7mtGXb3PxEBGmnRAw==\"\n    }\n  ]\n}\n",
         "error": null
       }
     },
@@ -2022,16 +1186,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2061,16 +1223,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2100,16 +1260,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2139,16 +1297,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2176,16 +1332,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2213,16 +1367,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2252,16 +1404,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2291,16 +1441,14 @@
         "delegates": [
           {
             "index": 0,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2330,16 +1478,14 @@
         "delegates": [
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           },
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           }
         ],
@@ -2355,7 +1501,7 @@
       }
     },
     {
-      "name": "provider_3",
+      "name": "handle_with_a_hyphen",
       "inputs": {
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
@@ -2369,55 +1515,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 3,
-            "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
-            "name": "Alice Example"
-          },
-          {
-            "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
-            "name": "Bób Ñandú"
-          }
-        ],
-        "signer_key_id": "valargroup",
-        "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
-      },
-      "expected": {
-        "payload": null,
-        "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": null,
-        "document": null,
-        "error": "InvalidProvider"
-      }
-    },
-    {
-      "name": "handle_not_canonical_for_x",
-      "inputs": {
-        "wallet_id": "vizor",
-        "chain_id": "zvote-1",
-        "version": 1,
-        "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
-        "delegates": [
-          {
-            "index": 17,
-            "provider": 1,
             "handle": "alice-dev",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2447,16 +1552,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "Alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2472,7 +1575,7 @@
       }
     },
     {
-      "name": "key_uppercase",
+      "name": "address_uppercase",
       "inputs": {
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
@@ -2486,16 +1589,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "ZVDK1FWYCSJY8HZN7ZGCMDNZMA0EVF7T3SV6U7XUFX73080QXC3Q2Y2TQ7WQWXT",
+            "address": "SV1NVUCTKQ0WTA5W4VN3SFYGGTGS9X0SHP2F22YP2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2507,11 +1608,11 @@
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
         "signature": null,
         "document": null,
-        "error": "InvalidKey"
+        "error": "InvalidAddress"
       }
     },
     {
-      "name": "key_as_fingerprint",
+      "name": "address_as_fingerprint",
       "inputs": {
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
@@ -2525,16 +1626,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "fwyc-sjy8-hzn7-zgcm",
+            "address": "nvuc-tkq0-wta5-w4vn",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2546,7 +1645,7 @@
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
         "signature": null,
         "document": null,
-        "error": "InvalidKey"
+        "error": "InvalidAddress"
       }
     },
     {
@@ -2564,16 +1663,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Bób"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2603,16 +1700,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2642,16 +1737,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice ‮Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2681,16 +1774,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "Alice",
-            "dk": "zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt",
+            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
             "name": "Alice Example"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2706,7 +1797,7 @@
       }
     },
     {
-      "name": "handle_before_key_and_name_in_one_row",
+      "name": "handle_before_address_and_name_in_one_row",
       "inputs": {
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
@@ -2720,16 +1811,14 @@
         "delegates": [
           {
             "index": 17,
-            "provider": 1,
             "handle": "Alice",
-            "dk": "zvdk1",
+            "address": "sv1",
             "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           {
             "index": 23,
-            "provider": 2,
-            "handle": "bob-dev",
-            "dk": "zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6",
+            "handle": "bob_dev",
+            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
             "name": "Bób Ñandú"
           }
         ],
@@ -2749,7 +1838,7 @@
     {
       "name": "pinned_key_verifies",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2760,7 +1849,7 @@
         ]
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c0200110000000100000005616c6963654b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22960d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a92869970c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signed_by": "valargroup",
         "error": null
       }
@@ -2768,7 +1857,7 @@
     {
       "name": "second_signature_is_pinned",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"Q7TKJxGmpfIc1ybTBS70yn+TuqnLr1upZnnNSD9Ee7W9lh6hu6gBqJyJLZ1RXtHWBPAm26n6V8p6ez2T2vRVAQ==\"\n    },\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zFNVo+QjOg0smKdn45eEVazXmMkQi1RFV1BHNV5gLpT/ognkfqkIZTVuME7M1X+fICTRb412dhAlCL3tR+20Cw==\"\n    },\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2779,7 +1868,7 @@
         ]
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c0200110000000100000005616c6963654b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22960d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a92869970c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signed_by": "valargroup",
         "error": null
       }
@@ -2787,7 +1876,7 @@
     {
       "name": "only_another_trusted_key",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"Q7TKJxGmpfIc1ybTBS70yn+TuqnLr1upZnnNSD9Ee7W9lh6hu6gBqJyJLZ1RXtHWBPAm26n6V8p6ez2T2vRVAQ==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zFNVo+QjOg0smKdn45eEVazXmMkQi1RFV1BHNV5gLpT/ognkfqkIZTVuME7M1X+fICTRb412dhAlCL3tR+20Cw==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2806,7 +1895,7 @@
     {
       "name": "pinned_key_id_other_key",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"Q7TKJxGmpfIc1ybTBS70yn+TuqnLr1upZnnNSD9Ee7W9lh6hu6gBqJyJLZ1RXtHWBPAm26n6V8p6ez2T2vRVAQ==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zFNVo+QjOg0smKdn45eEVazXmMkQi1RFV1BHNV5gLpT/ognkfqkIZTVuME7M1X+fICTRb412dhAlCL3tR+20Cw==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2825,7 +1914,7 @@
     {
       "name": "name_edited_after_signing",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Exampl3\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Exampl3\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2842,9 +1931,9 @@
       }
     },
     {
-      "name": "key_swapped_after_signing",
+      "name": "address_swapped_after_signing",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk16lslwgt9y7e0x4vxcgclr5zm85w7zehdgtspn46s2mwzp6st6mmsenfd47\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2863,7 +1952,7 @@
     {
       "name": "other_wallet",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "zodl",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2882,7 +1971,7 @@
     {
       "name": "other_chain",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "svote-1",
         "pinned_keys": [
@@ -2901,7 +1990,7 @@
     {
       "name": "field_rule_before_other_chain",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 0,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 0,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "svote-1",
         "pinned_keys": [
@@ -2920,7 +2009,7 @@
     {
       "name": "unsupported_format",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v2\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v2\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2939,7 +2028,7 @@
     {
       "name": "unknown_field",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"note\": \"x\",\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"note\": \"x\",\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2958,7 +2047,26 @@
     {
       "name": "unknown_row_field",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"reviewed_keys\": [],\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"reviewed_keys\": [],\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "wallet_id": "vizor",
+        "chain_id": "zvote-1",
+        "pinned_keys": [
+          {
+            "key_id": "valargroup",
+            "public_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac"
+          }
+        ]
+      },
+      "expected": {
+        "payload": null,
+        "signed_by": null,
+        "error": "Malformed"
+      }
+    },
+    {
+      "name": "row_with_a_provider",
+      "inputs": {
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2977,7 +2085,7 @@
     {
       "name": "repeated_key",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"version\": 2,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"version\": 2,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2994,9 +2102,9 @@
       }
     },
     {
-      "name": "row_without_key",
+      "name": "row_without_address",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -3015,7 +2123,7 @@
     {
       "name": "non_canonical_signature",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCB==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCB==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -3034,7 +2142,7 @@
     {
       "name": "row_with_a_statement",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\",\n      \"statement\": \"I vote for privacy first.\\nAsk me anything about my ballots.\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\",\n      \"statement\": \"I vote for privacy first.\\nAsk me anything about my ballots.\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -3053,7 +2161,7 @@
     {
       "name": "row_with_a_picture",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\",\n      \"picture\": \"UklGRkoAAABXRUJQVlA4TD0AAAAvf8AfAA9wj8x7WN9Ff/4DD4raNpLMn3QA7NFvRP8noaAo2IvO9gBFQVF7URQUg53v7zveA9DZHqAoKGovAA==\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"vbL3sMZVRvUbtCE7rWC/aVf93itlyWkPFwdN/xIJZ6Mcu8kU+2qHFQoQ1qnqeF457uuU6eevtlwAx5Jg3owaCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\",\n      \"picture\": \"UklGRkoAAABXRUJQVlA4TD0AAAAvf8AfAA9wj8x7WN9Ff/4DD4raNpLMn3QA7NFvRP8noaAo2IvO9gBFQVF7URQUg53v7zveA9DZHqAoKGovAA==\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -3072,7 +2180,7 @@
     {
       "name": "torsion_in_commitment_verifies",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"provider\": 1,\n      \"handle\": \"alice\",\n      \"dk\": \"zvdk1fwycsjy8hzn7zgcmdnzma0evf7t3sv6u7xufx73080qxc3q2y2tq7wqwxt\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"provider\": 2,\n      \"handle\": \"bob-dev\",\n      \"dk\": \"zvdk1dtstv6l7s2jva53lczm5jjzqmzsng9d80p4flelzpqns92fgdxtsqth8t6\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"b2DYNdX393tD6ijFZZLqr5iq7bxWksUpyMfQiIMzaMVcG8UJ+Vj2Rf9d8qSyWwaDr8y13gN98s7XUk52SkmHCw==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"hjRK18vwx9wxaAis6qTTGvkiWV3hQ4I7gFS1OGwk9IhNva8U6pIU/K3HTRrUbzRbMq2Wx6KZ1KYEl5WOkJS3Dw==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -3083,7 +2191,7 @@
         ]
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c0200110000000100000005616c6963654b89884887b8a7e1231b6cc5bebf2c4f9718335cf1b8937a2f3bc06c440a22960d416c696365204578616d706c65170000000200000007626f622d6465766ae0b66bfe82a4ced23fc0b7494840d8a13415a7786a9fe7e2082702a92869970c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signed_by": "valargroup",
         "error": null
       }
@@ -3166,38 +2274,18 @@
       "codespace": "vote"
     },
     {
-      "name": "ErrRegistrationClosed",
-      "code": 59,
-      "codespace": "vote"
-    },
-    {
       "name": "ErrRegistryFull",
       "code": 60,
       "codespace": "vote"
     },
     {
-      "name": "ErrDelegateKeyReused",
+      "name": "ErrDelegateAddressInUse",
       "code": 61,
       "codespace": "vote"
     },
     {
       "name": "ErrHandleTaken",
       "code": 62,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidAttestation",
-      "code": 64,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInsufficientAttestations",
-      "code": 65,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidDelegateKey",
-      "code": 66,
       "codespace": "vote"
     },
     {
