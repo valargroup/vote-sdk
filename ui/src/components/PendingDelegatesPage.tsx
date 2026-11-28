@@ -92,7 +92,7 @@ export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
             className="p-2 hover:bg-surface-3 rounded-lg text-text-muted hover:text-text-secondary cursor-pointer disabled:opacity-40"
             title="Refresh"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={14} className={supported !== false && loading ? "animate-spin" : ""} />
           </button>
         </div>
 
