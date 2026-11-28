@@ -1,8 +1,6 @@
 package types
 
 import (
-	"hash"
-
 	errorsmod "cosmossdk.io/errors"
 	"golang.org/x/crypto/blake2b"
 )
@@ -38,8 +36,9 @@ func ComputeProxyDelegationBatchDigest(chainID string, msg *MsgProxyDelegationBa
 // computeProxyDelegationBatchSighash returns D1 of msg with expiryHeight in
 // place of msg's own; see ComputeProxyDelegationBatchSighash.
 func computeProxyDelegationBatchSighash(chainID string, msg *MsgProxyDelegationBatch, expiryHeight uint64) ([]byte, error) {
-	h, err := newProxyDigest(ProxyDelegationBatchSighashDomain, chainID)
-	if err != nil {
+	h, _ := blake2b.New256(nil)
+	h.Write([]byte(ProxyDelegationBatchSighashDomain))
+	if err := writeLP8(h, "chain_id", []byte(chainID)); err != nil {
 		return nil, err
 	}
 	if err := writeExact32(h, "vote_round_id", msg.GetVoteRoundId()); err != nil {
@@ -74,15 +73,4 @@ func computeProxyDelegationBatchSighash(chainID string, msg *MsgProxyDelegationB
 		}
 	}
 	return h.Sum(nil), nil
-}
-
-// newProxyDigest starts a contracts-v1 §4 digest: unkeyed BLAKE2b-256 over
-// the raw domain, then lp8(chain_id).
-func newProxyDigest(domain, chainID string) (hash.Hash, error) {
-	h, _ := blake2b.New256(nil)
-	h.Write([]byte(domain))
-	if err := writeLP8(h, "chain_id", []byte(chainID)); err != nil {
-		return nil, err
-	}
-	return h, nil
 }
