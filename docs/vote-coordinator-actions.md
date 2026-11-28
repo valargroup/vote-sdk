@@ -101,8 +101,11 @@ another person or project, since nothing else checks for that.
 
 In the admin UI, the round publish dialog shows a "Proxy delegation round"
 checkbox once the chain reports proxy delegation in its protocol
-capabilities. The Approvals page decodes each payload in full, including every
-verifier key and every delegate a status action names, and counts approvals
+capabilities. The Delegate queue page lists delegates' registration requests,
+each with its X post and the marker the post must equal, and proposes
+`MsgRegisterDelegate` for one a coordinator has checked. The Approvals page
+decodes each payload in full, including a registration's address, handle and
+post link and every delegate a status action names, and counts approvals
 against the floor.
 
 ## Actions Outside Coordinator Multisig

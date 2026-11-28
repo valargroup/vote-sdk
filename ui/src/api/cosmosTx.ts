@@ -355,6 +355,88 @@ const MsgClearRoundEndorsementProto = {
   },
 };
 
+// ── Proxy delegate messages ─────────────────────────────────────
+//
+// message MsgSubmitDelegateBallot { string creator = 1; bytes vote_round_id = 2; repeated uint32 options = 3; }
+// message MsgRetireDelegate { string creator = 1; }
+// Both are signed by the delegate's own account, the address of its live
+// registry entry, which the chain resolves (proxy delegation contracts-v1).
+export interface SubmitDelegateBallotValue {
+  creator: string;
+  voteRoundId: Uint8Array;
+  /** options[i] is the chosen option index on proposal i + 1. */
+  options: number[];
+}
+
+const MsgSubmitDelegateBallotProto = {
+  encode(message: SubmitDelegateBallotValue, writer: ProtoWriter = ProtoWriter.create()): ProtoWriter {
+    if (message.creator !== "") writer.uint32(10).string(message.creator);
+    if (message.voteRoundId.length) writer.uint32(18).bytes(message.voteRoundId);
+    // Packed, as proto3 writes a repeated scalar; option 0 is a value like any other.
+    if (message.options.length) {
+      const packed = ProtoWriter.create();
+      for (const option of message.options) packed.uint32(option);
+      writer.uint32(26).bytes(packed.finish());
+    }
+    return writer;
+  },
+  decode(): SubmitDelegateBallotValue {
+    throw new Error("decode not implemented");
+  },
+  fromPartial(object: Partial<SubmitDelegateBallotValue>): SubmitDelegateBallotValue {
+    return {
+      creator: object.creator ?? "",
+      voteRoundId: object.voteRoundId ?? new Uint8Array(),
+      options: object.options ?? [],
+    };
+  },
+};
+
+const MsgRetireDelegateProto = {
+  encode(message: { creator: string }, writer: ProtoWriter = ProtoWriter.create()): ProtoWriter {
+    if (message.creator !== "") writer.uint32(10).string(message.creator);
+    return writer;
+  },
+  decode(): { creator: string } {
+    throw new Error("decode not implemented");
+  },
+  fromPartial(object: Partial<{ creator: string }>): { creator: string } {
+    return { creator: object.creator ?? "" };
+  },
+};
+
+// message MsgRegisterDelegate { string creator = 1; string address = 2; string handle = 3; string proof_id = 4; }
+// A coordinator payload: two coordinators register a delegate after reading its X post.
+export interface RegisterDelegateValue {
+  creator: string;
+  /** The delegate's sv1 account address. */
+  address: string;
+  /** Its canonical X handle. */
+  handle: string;
+  /** The canonical id of the X post carrying its marker. */
+  proofId: string;
+}
+
+const MsgRegisterDelegateProto = {
+  encode(message: RegisterDelegateValue, writer: ProtoWriter = ProtoWriter.create()): ProtoWriter {
+    if (message.creator !== "") writer.uint32(10).string(message.creator);
+    if (message.address !== "") writer.uint32(18).string(message.address);
+    if (message.handle !== "") writer.uint32(26).string(message.handle);
+    if (message.proofId !== "") writer.uint32(34).string(message.proofId);
+    return writer;
+  },
+};
+
+/** Encodes a MsgSubmitDelegateBallot transaction message. */
+export function encodeSubmitDelegateBallot(value: SubmitDelegateBallotValue): Uint8Array {
+  return MsgSubmitDelegateBallotProto.encode(value).finish();
+}
+
+/** Encodes a MsgRegisterDelegate coordinator payload. */
+export function encodeRegisterDelegatePayload(value: RegisterDelegateValue): Uint8Array {
+  return encodePayload(MsgRegisterDelegateProto, value);
+}
+
 // ── Protobuf type: MsgCreateVotingSession ───────────────────────
 
 // message VoteOption { uint32 index = 1; string label = 2; string description = 3; }
@@ -526,6 +608,10 @@ function createRegistry(): Registry {
   registry.register("/svote.v1.MsgEndorseRound", MsgEndorseRoundProto as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   registry.register("/svote.v1.MsgClearRoundEndorsement", MsgClearRoundEndorsementProto as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  registry.register("/svote.v1.MsgSubmitDelegateBallot", MsgSubmitDelegateBallotProto as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  registry.register("/svote.v1.MsgRetireDelegate", MsgRetireDelegateProto as any);
   return registry;
 }
 
@@ -938,6 +1024,61 @@ export async function clearRoundEndorsement(
       },
     ],
   });
+}
+
+/**
+ * Sign and broadcast the connected delegate's ballot for a proxy round. A
+ * ballot is final: the chain refuses a second one for the same round.
+ */
+export async function submitDelegateBallot(
+  apiBase: string,
+  signer: OfflineDirectSigner,
+  roundIdHex: string,
+  options: number[],
+  assertContext?: (address: string, chainId: string) => void,
+): Promise<BroadcastResult> {
+  const [account] = await signer.getAccounts();
+  return signAndBroadcast({
+    apiBase,
+    signer,
+    assertContext,
+    messages: [
+      {
+        typeUrl: "/svote.v1.MsgSubmitDelegateBallot",
+        value: { creator: account.address, voteRoundId: hexToBytes(roundIdHex), options },
+      },
+    ],
+  });
+}
+
+/** Sign and broadcast a MsgRetireDelegate, retiring the connected delegate's live entry for good. */
+export async function retireDelegate(
+  apiBase: string,
+  signer: OfflineDirectSigner,
+  assertContext?: (address: string, chainId: string) => void,
+): Promise<BroadcastResult> {
+  const [account] = await signer.getAccounts();
+  return signAndBroadcast({
+    apiBase,
+    signer,
+    assertContext,
+    messages: [{ typeUrl: "/svote.v1.MsgRetireDelegate", value: { creator: account.address } }],
+  });
+}
+
+/** Propose a MsgRegisterDelegate coordinator action for a delegate whose X post a coordinator checked. */
+export async function proposeRegisterDelegate(
+  apiBase: string,
+  signer: OfflineDirectSigner,
+  delegate: { address: string; handle: string; proofId: string },
+): Promise<BroadcastResult> {
+  const [account] = await signer.getAccounts();
+  return proposeCoordinatorPayload(
+    apiBase,
+    signer,
+    "/svote.v1.MsgRegisterDelegate",
+    encodeRegisterDelegatePayload({ creator: account.address, ...delegate }),
+  );
 }
 
 /**

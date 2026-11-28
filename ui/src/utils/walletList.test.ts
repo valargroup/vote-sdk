@@ -1,19 +1,44 @@
 import { describe, expect, it } from "vitest";
-import vectors from "../../../testutil/testdata/proxy_delegation_v1.json";
+import clientVectors from "../../../testutil/testdata/proxy_delegation_v1.json";
 import { signCanonicalPayload } from "../api/votingKey";
 import {
-  decodeDelegateKey,
   parseWalletListDraft,
   walletListDocument,
   walletListPayload,
   WALLET_LIST_DOMAIN,
   WalletListError,
   type WalletList,
+  type WalletListRow,
 } from "./walletList";
 
-// The delegate_key, wallet_list_payload and wallet_list_document golden
-// vectors of proxy delegation contracts-v1 §13, read from the vote-sdk copy
-// of the client file (testutil/testdata/proxy_delegation_v1.json).
+// The wallet_list_payload and wallet_list_document golden vectors of proxy
+// delegation contracts-v1 §13, read from the vote-sdk copy of the client file
+// (testutil/testdata/proxy_delegation_v1.json).
+
+interface PayloadCase {
+  name: string;
+  inputs: {
+    wallet_id: string;
+    chain_id: string;
+    version: number;
+    issued_at: number;
+    reserved_names: string[];
+    delegates: WalletListRow[];
+    signer_key_id: string;
+    signer_secret_seed: string;
+  };
+  expected: { payload: string | null; signature: string | null; document: string | null; error: string | null };
+}
+
+interface DocumentCase {
+  name: string;
+  inputs: { document: string };
+  expected: { error: string | null };
+}
+
+// Typed here rather than from the JSON, so a vendored file in another
+// format fails these tests rather than the type check.
+const vectors = clientVectors as unknown as { wallet_list_payload: PayloadCase[]; wallet_list_document: DocumentCase[] };
 
 /** Lowercase hex of bytes. */
 function toHex(bytes: Uint8Array): string {
@@ -29,8 +54,6 @@ function fromHex(hex: string): Uint8Array {
 function toBase64(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes));
 }
-
-type PayloadCase = (typeof vectors.wallet_list_payload)[number];
 
 /** A payload vector's inputs as a list. */
 function vectorList(inputs: PayloadCase["inputs"]): WalletList {
@@ -80,19 +103,6 @@ describe("WalletListPayloadV1", () => {
     const parsed = parseWalletListDraft(expected.document!);
     expect(toHex(walletListPayload(parsed.list))).toBe(expected.payload);
     expect(parsed.signatures).toEqual([{ key_id: vector.inputs.signer_key_id, alg: "ed25519", sig }]);
-  });
-});
-
-describe("decodeDelegateKey", () => {
-  // The list checks the string's form only (contracts-v1 §12.3), so the
-  // canonical string of a key that fails the key rule decodes too.
-  it.each(vectors.delegate_key.decode.map((c) => [c.name, c] as const))("reads the %s string", (_, vector) => {
-    const got = decodeDelegateKey(vector.inputs.text);
-    if (vector.expected.dk !== null) {
-      expect(toHex(got!)).toBe(vector.expected.dk);
-    } else {
-      expect(got !== null).toBe(vector.expected.error === "InvalidKey");
-    }
   });
 });
 

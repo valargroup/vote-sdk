@@ -4,14 +4,13 @@
 //   "zcash-shielded-vote:wallet-list:v1" || lp8(wallet_id) || lp8(chain_id)
 //   || u64le(version) || u64le(issued_at) || u16le(r) || r × lp8(reserved_name)
 //   || u16le(n) || n × row
-//   row = u32le(index) || u32le(provider) || lp8(handle) || dk(32)
-//         || lp8(utf8(name))
+//   row = u32le(index) || lp8(handle) || address(20) || lp8(utf8(name))
 //
 // Config CI verifies the result with the Go code in
 // internal/votingconfig/wallet_list.go; both follow the contract's rule order.
 
-import { bech32m } from "bech32";
 import { bytesToBase64 } from "./attestEntry";
+import { decodeDelegateAddress, isDelegateHandle } from "./delegate";
 
 export const WALLET_LIST_FORMAT = "zcash-vote-wallet-list/v1";
 export const WALLET_LIST_DOMAIN = "zcash-shielded-vote:wallet-list:v1";
@@ -20,10 +19,9 @@ export const MAX_WALLET_LIST_BYTES = 1024 * 1024;
 
 export interface WalletListRow {
   index: number;
-  provider: number;
   handle: string;
-  /** The reviewed key, zvdk1…. */
-  dk: string;
+  /** The reviewed entry's account address, sv1…. */
+  address: string;
   name: string;
 }
 
@@ -55,21 +53,6 @@ export class WalletListError extends Error {
 /** Whether name is a reserved name: 1 to 64 lowercase ASCII letters, digits, _ or -. */
 function isReservedName(name: string): boolean {
   return /^[a-z0-9_-]{1,64}$/.test(name);
-}
-
-/** Whether handle is the canonical form of an account name at provider (contracts-v1 §2.5). */
-function isDelegateHandle(provider: number, handle: string): boolean {
-  if (provider === 1) return /^[a-z0-9_]{1,15}$/.test(handle);
-  return provider === 2 && /^[a-z0-9-]{1,39}$/.test(handle) && !handle.startsWith("-") && !handle.endsWith("-");
-}
-
-/** A delegate key's 32 bytes from its canonical zvdk1 form (contracts-v1 §11.2), or null. */
-export function decodeDelegateKey(s: string): Uint8Array | null {
-  const decoded = bech32m.decodeUnsafe(s);
-  const bytes = decoded?.prefix === "zvdk" ? bech32m.fromWordsUnsafe(decoded.words) : undefined;
-  if (!bytes || bytes.length !== 32) return null;
-  // Only the one lowercase string with zero padding bits is canonical.
-  return bech32m.encode("zvdk", bech32m.toWords(bytes)) === s ? Uint8Array.from(bytes) : null;
 }
 
 /** Whether id is a wallet_id: a lowercase letter, then up to 31 of a-z, 0-9 or -. */
@@ -120,9 +103,8 @@ function checkFields(list: WalletList): void {
     if (row.index < 1) fail("InvalidIndex", at);
     if (row.index <= previous) fail("IndexNotAscending", at);
     previous = row.index;
-    if (row.provider !== 1 && row.provider !== 2) fail("InvalidProvider", at);
-    if (!isDelegateHandle(row.provider, row.handle)) fail("InvalidHandle", at);
-    if (!decodeDelegateKey(row.dk)) fail("InvalidKey", `${at} ${JSON.stringify(row.dk)}`);
+    if (!isDelegateHandle(row.handle)) fail("InvalidHandle", at);
+    if (!decodeDelegateAddress(row.address)) fail("InvalidAddress", `${at} ${JSON.stringify(row.address)}`);
     if (!isDisplayText(row.name, 50)) fail("InvalidName", at);
   });
 }
@@ -152,9 +134,8 @@ export function walletListPayload(list: WalletList): Uint8Array {
   uint(list.delegates.length, 2);
   for (const row of list.delegates) {
     uint(row.index, 4);
-    uint(row.provider, 4);
     lp8(utf8(row.handle));
-    parts.push(...decodeDelegateKey(row.dk)!);
+    parts.push(...decodeDelegateAddress(row.address)!);
     lp8(utf8(row.name));
   }
   return new Uint8Array(parts);
@@ -281,12 +262,11 @@ export function parseWalletListDraft(text: string): { list: WalletList; signatur
   const delegates = doc.delegates.map((raw, i): WalletListRow => {
     const where = `delegates[${i}]`;
     if (!isObject(raw)) return malformed(`${where} is not an object`);
-    members(raw, where, ["index", "provider", "handle", "dk", "name"], []);
+    members(raw, where, ["index", "handle", "address", "name"], []);
     return {
       index: u32(raw.index, `${where}.index`),
-      provider: u32(raw.provider, `${where}.provider`),
       handle: str(raw.handle, `${where}.handle`),
-      dk: str(raw.dk, `${where}.dk`),
+      address: str(raw.address, `${where}.address`),
       name: str(raw.name, `${where}.name`),
     };
   });
@@ -330,9 +310,8 @@ export function walletListDocument(list: WalletList, signatures: WalletListSigna
     reserved_names: list.reserved_names,
     delegates: list.delegates.map((row) => ({
       index: row.index,
-      provider: row.provider,
       handle: row.handle,
-      dk: row.dk,
+      address: row.address,
       name: row.name,
     })),
     ...(signatures.length > 0 ? { signatures } : {}),

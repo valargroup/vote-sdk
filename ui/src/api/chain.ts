@@ -363,6 +363,8 @@ export interface ChainRound {
   ceremony_phase_start?: string;
   ceremony_phase_timeout?: string;
   ceremony_log?: string[];
+  /** Set only on a proxy delegation round (contracts-v1 §3.1). */
+  proxy_delegation?: { enabled?: boolean };
 }
 
 export interface CoordinatorAction {
@@ -581,6 +583,73 @@ export async function getProtocolCapabilities(): Promise<ProtocolCapabilities> {
  */
 export function supportsProxyDelegation(capabilities: ProtocolCapabilities | null | undefined): boolean {
   return (capabilities?.proxy_delegation_version ?? 0) >= 1;
+}
+
+/** Status of a delegate registry entry (contracts-v1 §3.1); REST omits 0. */
+export const DELEGATE_ACTIVE = 0;
+export const DELEGATE_SUSPENDED = 1;
+export const DELEGATE_RETIRED = 2;
+
+/** A delegate registry entry as REST renders it, with its address as an sv1 string. */
+export interface ProxyDelegateEntry {
+  index: number;
+  address: string;
+  handle: string;
+  proof_id: string;
+  status?: number;
+  status_reason?: number;
+  registered_height?: number;
+}
+
+/** A delegate's stored ballot for a round. */
+export interface DelegateBallotRecord {
+  delegate_index: number;
+  options?: number[];
+  height?: number;
+}
+
+/**
+ * Fetches the live (ACTIVE or SUSPENDED) entry of a delegate address, or
+ * null when it has none. A dormant chain also answers 404.
+ */
+export async function getDelegateByAddress(address: string): Promise<ProxyDelegateEntry | null> {
+  try {
+    const resp = await fetchJson<{ delegate?: ProxyDelegateEntry }>(`/shielded-vote/v1/delegates/by-address/${encodeURIComponent(address)}`);
+    return resp.delegate ?? null;
+  } catch (err) {
+    if (err instanceof HTTPError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/**
+ * Finds the newest registry entry of address, live or retired, by paging
+ * through the whole registry, or null when the address never registered.
+ * A retired entry frees its address, so the newest entry is its status.
+ */
+export async function findNewestDelegateEntry(address: string): Promise<ProxyDelegateEntry | null> {
+  let newest: ProxyDelegateEntry | null = null;
+  let startAfter = 0;
+  do {
+    const page = await fetchJson<{ delegates?: ProxyDelegateEntry[]; next_start_after?: number }>(
+      `/shielded-vote/v1/delegates?start_after=${startAfter}&limit=1000`,
+    );
+    for (const entry of page.delegates ?? []) {
+      if (entry.address === address) newest = entry;
+    }
+    startAfter = page.next_start_after ?? 0;
+  } while (startAfter !== 0);
+  return newest;
+}
+
+/** Fetches delegate index's stored ballot for a round, or null when it has none. */
+export async function getDelegateBallot(roundIdHex: string, index: number): Promise<DelegateBallotRecord | null> {
+  // Ballots page in ascending index above start_after, so this page holds index's ballot if it exists.
+  const page = await fetchJson<{ ballots?: DelegateBallotRecord[] }>(
+    `/shielded-vote/v1/delegate-ballots/${roundIdHex}?start_after=${index - 1}&limit=1`,
+  );
+  const ballot = page.ballots?.[0];
+  return ballot?.delegate_index === index ? ballot : null;
 }
 
 export async function getPendingCoordinatorActions(): Promise<{ actions: CoordinatorAction[] }> {
@@ -1172,6 +1241,42 @@ export async function getPendingValidators(): Promise<PendingValidatorPublic[]> 
   } catch {
     return [];
   }
+}
+
+/** A delegate's request in the admin server's pending delegate queue. */
+export interface PendingDelegate {
+  address: string;
+  handle: string;
+  proof_url: string;
+  proof_id: string;
+  requested_at: number;
+  expires_at: number;
+}
+
+/** Lists the pending delegate queue, without addresses already registered. */
+export async function getPendingDelegates(): Promise<PendingDelegate[]> {
+  return fetchJson<PendingDelegate[]>("/api/pending-delegates");
+}
+
+/** The admin server's answer to a delegate registration request. */
+export type RegisterDelegateResponse =
+  | { status: "pending"; expires_at: number }
+  | { status: "registered"; delegate_index: number };
+
+/** Sends a delegate's signed registration request to the pending queue. */
+export async function registerDelegate(request: {
+  address: string;
+  handle: string;
+  proof_url: string;
+  timestamp: number;
+  signature: string;
+  pub_key: string;
+}): Promise<RegisterDelegateResponse> {
+  return fetchJson<RegisterDelegateResponse>("/api/register-delegate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
 }
 
 export interface ApproveRegistrationParams {

@@ -68,7 +68,13 @@ export function CoordinatorActionPayloadView({
                   row.warning ? "text-warning" : "text-text-primary"
                 } ${row.mono ? "font-mono" : ""}`}
               >
-                {row.value}
+                {row.href ? (
+                  <a href={row.href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                    {row.value}
+                  </a>
+                ) : (
+                  row.value
+                )}
               </span>
             </div>
           ))}

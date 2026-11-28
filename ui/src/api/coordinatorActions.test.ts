@@ -253,28 +253,32 @@ describe("describeCoordinatorActionPayload", () => {
     expect(description.approvalFloor).toBe(0);
   });
 
-  it("decodes proxy delegation params with every verifier key", () => {
-    const keyA = new Uint8Array(32).fill(0xab);
-    const keyB = new Uint8Array(32).fill(0xcd);
+  it("decodes proxy delegation params", () => {
     const description = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationParams", concat([
       stringField(1, "svote1creator"),
-      bytesField(2, concat([varintField(1, 1), bytesField(2, keyA)])),
-      bytesField(2, concat([varintField(1, 7), bytesField(2, keyB)])),
-      varintField(3, 2),
       varintField(4, 2_000),
     ])));
 
     expect(description.canApprove).toBe(true);
     expect(description.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
-    expect(description.json.value).toEqual({
-      creator: "svote1creator",
-      verifiers: [
-        { verifier_id: 1, pubkey: "ab".repeat(32) },
-        { verifier_id: 7, pubkey: "cd".repeat(32) },
-      ],
-      verifier_threshold: 2,
-      max_delegates: 2_000,
-    });
+    expect(description.json.value).toEqual({ creator: "svote1creator", max_delegates: 2_000 });
+  });
+
+  it("decodes a delegate registration with the post it names", () => {
+    const address = "sv1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc546l6ah";
+    const description = describeCoordinatorActionPayload(action("svote.v1.MsgRegisterDelegate", concat([
+      stringField(1, "svote1creator"),
+      stringField(2, address),
+      stringField(3, "alice"),
+      stringField(4, "1790000000000000000"),
+    ])));
+
+    expect(description.canApprove).toBe(true);
+    expect(description.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
+    expect(description.json.value).toEqual({ creator: "svote1creator", address, handle: "alice", proof_id: "1790000000000000000" });
+    const post = description.rows.find((row) => row.label === "X post");
+    expect(post?.href).toBe("https://x.com/alice/status/1790000000000000000");
+    expect(valueFor(description, "Post must read")).toBe(`zcash-vote-delegate v1 ${address}`);
   });
 
   it("decodes a proxy delegation pause", () => {
@@ -333,12 +337,21 @@ describe("describeCoordinatorActionPayload", () => {
   });
 
   it("blocks approval when a payload has fields the page does not know", () => {
-    const description = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationParams", concat([
+    // Fields 2 and 3 of the params payload are reserved: they held the verifier set.
+    const params = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationParams", concat([
       stringField(1, "svote1creator"),
-      bytesField(2, concat([varintField(1, 1), varintField(3, 9)])),
-      varintField(9, 1),
+      bytesField(2, concat([varintField(1, 1), bytesField(2, new Uint8Array(32))])),
+      varintField(3, 1),
+      varintField(4, 10),
     ])));
-    expect(description.canApprove).toBe(false);
-    expect(description.error).toContain("verifiers.3, 9");
+    expect(params.canApprove).toBe(false);
+    expect(params.error).toContain("(2, 3)");
+
+    const session = describeCoordinatorActionPayload(action("svote.v1.MsgCreateVotingSession", concat([
+      stringField(1, "svote1creator"),
+      bytesField(8, concat([varintField(1, 1), varintField(9, 1)])),
+    ])));
+    expect(session.canApprove).toBe(false);
+    expect(session.error).toContain("(proposals.9)");
   });
 });

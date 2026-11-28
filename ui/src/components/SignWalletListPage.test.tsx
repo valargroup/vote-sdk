@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ed25519 } from "@noble/curves/ed25519.js";
-import vectors from "../../../testutil/testdata/proxy_delegation_v1.json";
+import clientVectors from "../../../testutil/testdata/proxy_delegation_v1.json";
 import { SignWalletListPage } from "./SignWalletListPage";
 import * as votingKey from "../api/votingKey";
 import { useWallet } from "../hooks/useWallet";
@@ -12,8 +12,11 @@ import { base64ToBytes, bytesToBase64 } from "../utils/attestEntry";
 import { parseWalletListDraft, walletListPayload } from "../utils/walletList";
 
 // The vizor_list vector: Vizor's two-row list for zvote-1, signed by the
-// deterministic "valargroup" test key.
-const VECTOR = vectors.wallet_list_payload[0];
+// deterministic "valargroup" test key. Typed here rather than from the JSON,
+// so a vendored file in another format fails the test, not the type check.
+const VECTOR = (clientVectors as unknown as {
+  wallet_list_payload: Array<{ inputs: { signer_secret_seed: string }; expected: { document: string | null } }>;
+}).wallet_list_payload[0];
 const DOCUMENT = VECTOR.expected.document!;
 const LIST = parseWalletListDraft(DOCUMENT).list;
 const SEED = Uint8Array.from(VECTOR.inputs.signer_secret_seed.match(/../g)!, (byte) => parseInt(byte, 16));
@@ -93,8 +96,8 @@ it("shows every signed field before signing", async () => {
   const text = container.textContent!;
   for (const name of LIST.reserved_names) expect(text).toContain(name);
   const [alice, bob] = LIST.delegates;
-  expect(text).toContain(alice.dk);
-  expect(text).toContain(bob.dk);
+  expect(text).toContain(alice.address);
+  expect(text).toContain(bob.address);
   expect(text).toContain(alice.name);
   expect(text).toContain(bob.name);
   expect(text).toContain("issued_at is set to the signing time");

@@ -260,20 +260,18 @@ export function SignWalletListPage() {
                   <thead>
                     <tr className="text-left text-text-muted">
                       <th className="font-normal pr-2">Index</th>
-                      <th className="font-normal pr-2">Account</th>
+                      <th className="font-normal pr-2">X handle</th>
                       <th className="font-normal pr-2">Name</th>
-                      <th className="font-normal">Reviewed key</th>
+                      <th className="font-normal">Reviewed address</th>
                     </tr>
                   </thead>
                   <tbody>
                     {list.delegates.map((row) => (
                       <tr key={row.index} className="align-top">
                         <td className="pr-2 font-mono">#{row.index}</td>
-                        <td className="pr-2">
-                          {row.provider === 1 ? "X" : "GitHub"} @{row.handle}
-                        </td>
+                        <td className="pr-2">@{row.handle}</td>
                         <td className="pr-2">{row.name}</td>
-                        <td className="font-mono break-all">{row.dk}</td>
+                        <td className="font-mono break-all">{row.address}</td>
                       </tr>
                     ))}
                   </tbody>

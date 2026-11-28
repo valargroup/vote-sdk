@@ -1,4 +1,5 @@
 import type { CoordinatorAction } from "./chain";
+import { delegateMarker, xPostUrl } from "../utils/delegate";
 
 export interface CoordinatorActionDetail {
   label: string;
@@ -6,6 +7,8 @@ export interface CoordinatorActionDetail {
   mono?: boolean;
   /** Shown as a warning: the approver must not miss it. */
   warning?: boolean;
+  /** Renders the value as a link to this URL. */
+  href?: string;
 }
 
 export interface CoordinatorActionDescription {
@@ -52,7 +55,7 @@ const STATUS_REASONS: Record<number, string> = {
   1: "impersonation",
   2: "key lost or compromised",
   3: "legal",
-  4: "verifier review",
+  4: "coordinator review",
   99: "other",
 };
 
@@ -628,34 +631,9 @@ function decodeCreateVotingSession(reader: ProtoReader): DecodedCoordinatorActio
   };
 }
 
-/** Decodes one ProxyVerifier of MsgSetProxyDelegationParams. */
-function decodeProxyVerifier(reader: ProtoReader): { verifier_id: number; pubkey: string } {
-  let verifierID = 0;
-  let pubkey = "";
-  while (!reader.eof()) {
-    const field = reader.readField();
-    if (!field) break;
-    switch (field.number) {
-      case 1:
-        expectWire(field, 0, "verifier.verifier_id");
-        verifierID = reader.readUint32();
-        break;
-      case 2:
-        expectWire(field, 2, "verifier.pubkey");
-        pubkey = bytesToHex(reader.readBytes());
-        break;
-      default:
-        reader.skipUnknown(field);
-    }
-  }
-  return { verifier_id: verifierID, pubkey };
-}
-
-/** Decodes MsgSetProxyDelegationParams (contracts-v1 §2.4), which replaces the verifier set, threshold and registry size. */
+/** Decodes MsgSetProxyDelegationParams (contracts-v1 §2.4), which sets the registry size; 0 closes registration. */
 function decodeSetProxyDelegationParams(reader: ProtoReader): DecodedCoordinatorActionPayload {
   let creator = "";
-  const verifiers: Array<{ verifier_id: number; pubkey: string }> = [];
-  let verifierThreshold = 0;
   let maxDelegates = 0;
   while (!reader.eof()) {
     const field = reader.readField();
@@ -664,14 +642,6 @@ function decodeSetProxyDelegationParams(reader: ProtoReader): DecodedCoordinator
       case 1:
         expectWire(field, 2, "creator");
         creator = reader.readString();
-        break;
-      case 2:
-        expectWire(field, 2, "verifiers");
-        verifiers.push(decodeProxyVerifier(reader.nested("verifiers")));
-        break;
-      case 3:
-        expectWire(field, 0, "verifier_threshold");
-        verifierThreshold = reader.readUint32();
         break;
       case 4:
         expectWire(field, 0, "max_delegates");
@@ -684,23 +654,57 @@ function decodeSetProxyDelegationParams(reader: ProtoReader): DecodedCoordinator
   return {
     rows: [
       detail("Creator", creator, true),
-      detail(
-        "Verifiers",
-        verifiers.length > 0
-          ? verifiers.map((v) => `${v.verifier_id}: ${v.pubkey || "(empty key)"}`).join("\n")
-          : "None. Delegate registration closes.",
-        true,
-      ),
-      detail("Verifier threshold", verifierThreshold),
-      detail("Max delegates", maxDelegates),
+      detail("Max delegates", maxDelegates > 0 ? maxDelegates : "0. Delegate registration closes.", false, maxDelegates === 0),
       detail("Pause", "Unchanged. Only a pause action changes it."),
     ],
-    value: {
-      creator,
-      verifiers,
-      verifier_threshold: verifierThreshold,
-      max_delegates: maxDelegates,
-    },
+    value: { creator, max_delegates: maxDelegates },
+    approvalFloor: PROXY_APPROVAL_FLOOR,
+  };
+}
+
+/**
+ * Decodes MsgRegisterDelegate, which registers a delegate's account address
+ * for an X handle after coordinators read the post carrying its marker.
+ */
+function decodeRegisterDelegate(reader: ProtoReader): DecodedCoordinatorActionPayload {
+  let creator = "";
+  let address = "";
+  let handle = "";
+  let proofID = "";
+  while (!reader.eof()) {
+    const field = reader.readField();
+    if (!field) break;
+    switch (field.number) {
+      case 1:
+        expectWire(field, 2, "creator");
+        creator = reader.readString();
+        break;
+      case 2:
+        expectWire(field, 2, "address");
+        address = reader.readString();
+        break;
+      case 3:
+        expectWire(field, 2, "handle");
+        handle = reader.readString();
+        break;
+      case 4:
+        expectWire(field, 2, "proof_id");
+        proofID = reader.readString();
+        break;
+      default:
+        reader.skipUnknown(field);
+    }
+  }
+  const post = xPostUrl(handle, proofID);
+  return {
+    rows: [
+      detail("Creator", creator, true),
+      detail("Delegate address", address, true),
+      detail("X handle", `@${handle}`),
+      { ...detail("X post", post, true), href: post },
+      detail("Post must read", delegateMarker(address), true),
+    ],
+    value: { creator, address, handle, proof_id: proofID },
     approvalFloor: PROXY_APPROVAL_FLOOR,
   };
 }
@@ -809,6 +813,7 @@ const PAYLOAD_DECODERS = new Map<string, (reader: ProtoReader) => DecodedCoordin
   ["svote.v1.MsgSetProxyDelegationParams", decodeSetProxyDelegationParams],
   ["svote.v1.MsgSetProxyDelegationPause", decodeSetProxyDelegationPause],
   ["svote.v1.MsgSetDelegateStatus", decodeSetDelegateStatus],
+  ["svote.v1.MsgRegisterDelegate", decodeRegisterDelegate],
 ]);
 
 function rawPayloadJson(action: CoordinatorAction): CoordinatorActionDescription["json"] {
