@@ -392,49 +392,24 @@ const MsgSubmitDelegateBallotProto = {
   },
 };
 
-const MsgRetireDelegateProto = {
-  encode(message: { creator: string }, writer: ProtoWriter = ProtoWriter.create()): ProtoWriter {
-    if (message.creator !== "") writer.uint32(10).string(message.creator);
-    return writer;
-  },
-  decode(): { creator: string } {
-    throw new Error("decode not implemented");
-  },
-  fromPartial(object: Partial<{ creator: string }>): { creator: string } {
-    return { creator: object.creator ?? "" };
-  },
-};
-
-// message MsgRegisterDelegate { string creator = 1; string address = 2; string handle = 3; string proof_id = 4; }
-// A coordinator payload: two coordinators register a delegate after reading its X post.
-export interface RegisterDelegateValue {
-  creator: string;
-  /** The delegate's sv1 account address. */
-  address: string;
-  /** Its canonical X handle. */
-  handle: string;
-  /** The canonical id of the X post carrying its marker. */
-  proofId: string;
-}
-
-const MsgRegisterDelegateProto = {
-  encode(message: RegisterDelegateValue, writer: ProtoWriter = ProtoWriter.create()): ProtoWriter {
-    if (message.creator !== "") writer.uint32(10).string(message.creator);
-    if (message.address !== "") writer.uint32(18).string(message.address);
-    if (message.handle !== "") writer.uint32(26).string(message.handle);
-    if (message.proofId !== "") writer.uint32(34).string(message.proofId);
-    return writer;
-  },
-};
-
 /** Encodes a MsgSubmitDelegateBallot transaction message. */
 export function encodeSubmitDelegateBallot(value: SubmitDelegateBallotValue): Uint8Array {
   return MsgSubmitDelegateBallotProto.encode(value).finish();
 }
 
-/** Encodes a MsgRegisterDelegate coordinator payload. */
-export function encodeRegisterDelegatePayload(value: RegisterDelegateValue): Uint8Array {
-  return encodePayload(MsgRegisterDelegateProto, value);
+// message MsgRegisterDelegate { string creator = 1; string address = 2; string handle = 3; string proof_id = 4; }
+/**
+ * Encodes a MsgRegisterDelegate coordinator payload, which two coordinators
+ * approve after reading the delegate's X post: its sv1 account address,
+ * canonical X handle and the canonical id of the post carrying its marker.
+ */
+export function encodeRegisterDelegatePayload(value: { creator: string; address: string; handle: string; proofId: string }): Uint8Array {
+  const writer = ProtoWriter.create();
+  if (value.creator !== "") writer.uint32(10).string(value.creator);
+  if (value.address !== "") writer.uint32(18).string(value.address);
+  if (value.handle !== "") writer.uint32(26).string(value.handle);
+  if (value.proofId !== "") writer.uint32(34).string(value.proofId);
+  return writer.finish();
 }
 
 // ── Protobuf type: MsgCreateVotingSession ───────────────────────
@@ -610,8 +585,9 @@ function createRegistry(): Registry {
   registry.register("/svote.v1.MsgClearRoundEndorsement", MsgClearRoundEndorsementProto as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   registry.register("/svote.v1.MsgSubmitDelegateBallot", MsgSubmitDelegateBallotProto as any);
+  // MsgRetireDelegate has MsgCancelUpgrade's one field, string creator = 1.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  registry.register("/svote.v1.MsgRetireDelegate", MsgRetireDelegateProto as any);
+  registry.register("/svote.v1.MsgRetireDelegate", MsgCancelUpgradeProto as any);
   return registry;
 }
 
