@@ -41,14 +41,13 @@ type WalletList struct {
 	Delegates     []WalletListRow
 }
 
-// WalletListRow is one curated delegate. DK is the reviewed key in its
-// zvdk1 form.
+// WalletListRow is one curated delegate. Address is the reviewed entry's
+// account address in its sv1 form.
 type WalletListRow struct {
-	Index    uint32
-	Provider uint32
-	Handle   string
-	DK       string
-	Name     string
+	Index   uint32
+	Handle  string
+	Address string
+	Name    string
 }
 
 // WalletListError is a list's first problem. Name is the contract's bare
@@ -86,11 +85,10 @@ type walletListWire struct {
 
 // walletListRowWire is one published row.
 type walletListRowWire struct {
-	Index    uint32 `json:"index"`
-	Provider uint32 `json:"provider"`
-	Handle   string `json:"handle"`
-	DK       string `json:"dk"`
-	Name     string `json:"name"`
+	Index   uint32 `json:"index"`
+	Handle  string `json:"handle"`
+	Address string `json:"address"`
+	Name    string `json:"name"`
 }
 
 // Payload checks the list's field rules, in the contract's order, and returns
@@ -113,10 +111,9 @@ func (l WalletList) Payload() ([]byte, error) {
 	out = binary.LittleEndian.AppendUint16(out, uint16(len(l.Delegates)))
 	for _, row := range l.Delegates {
 		out = binary.LittleEndian.AppendUint32(out, row.Index)
-		out = binary.LittleEndian.AppendUint32(out, row.Provider)
 		lp8([]byte(row.Handle))
-		dk, _ := DecodeDelegateKey(row.DK) // checkFields decoded it
-		out = append(out, dk[:]...)
+		addr, _ := DecodeDelegateAddress(row.Address) // checkFields decoded it
+		out = append(out, addr[:]...)
 		lp8([]byte(row.Name))
 	}
 	return out, nil
@@ -160,13 +157,11 @@ func (l WalletList) checkFields() error {
 			return listError("InvalidIndex", "%s", at("index"))
 		case row.Index <= previous:
 			return listError("IndexNotAscending", "%s", at("index"))
-		case row.Provider != 1 && row.Provider != 2:
-			return listError("InvalidProvider", "%s", at("provider"))
-		case !IsDelegateHandle(row.Provider, row.Handle):
+		case !IsDelegateHandle(row.Handle):
 			return listError("InvalidHandle", "%s", at("handle"))
 		}
-		if _, ok := DecodeDelegateKey(row.DK); !ok {
-			return listError("InvalidKey", "%s %q", at("dk"), row.DK)
+		if _, ok := DecodeDelegateAddress(row.Address); !ok {
+			return listError("InvalidAddress", "%s %q", at("address"), row.Address)
 		}
 		if !isDisplayText(row.Name, maxWalletListNameChars) {
 			return listError("InvalidName", "%s", at("name"))
@@ -310,8 +305,8 @@ func decodeWalletList(document []byte, signed bool) (WalletList, []Signature, []
 	for i, raw := range rows {
 		var row WalletListRow
 		if err := decodeStrictObject(raw, map[string]any{
-			"index": &row.Index, "provider": &row.Provider, "handle": &row.Handle, "dk": &row.DK, "name": &row.Name,
-		}, "index", "provider", "handle", "dk", "name"); err != nil {
+			"index": &row.Index, "handle": &row.Handle, "address": &row.Address, "name": &row.Name,
+		}, "index", "handle", "address", "name"); err != nil {
 			return none, nil, nil, listError("Malformed", "delegates[%d]: %v", i, err)
 		}
 		list.Delegates = append(list.Delegates, row)
@@ -386,7 +381,7 @@ func (l WalletList) MarshalDocument(sigs []Signature) ([]byte, error) {
 	}
 	for _, row := range l.Delegates {
 		wire.Delegates = append(wire.Delegates, walletListRowWire{
-			Index: row.Index, Provider: row.Provider, Handle: row.Handle, DK: row.DK, Name: row.Name,
+			Index: row.Index, Handle: row.Handle, Address: row.Address, Name: row.Name,
 		})
 	}
 	var buf bytes.Buffer

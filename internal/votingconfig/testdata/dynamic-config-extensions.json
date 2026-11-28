@@ -41,9 +41,6 @@
       ]
     },
     "proxy_delegation_v1": {
-      "verifier_api_urls": [
-        "https://verifier.example"
-      ],
       "proof_rpc_urls": [
         "https://rpc-a.example",
         "https://rpc-b.example"

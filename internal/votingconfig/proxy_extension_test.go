@@ -56,7 +56,7 @@ func TestProxyDelegationV1DecodesFixture(t *testing.T) {
 	if err := ValidateProxyDelegationV1(ext); err != nil {
 		t.Fatal(err)
 	}
-	if len(ext.VerifierAPIURLs) != 1 || len(ext.ProofRPCURLs) != 2 {
+	if len(ext.ProofRPCURLs) != 2 {
 		t.Fatalf("unexpected extension: %+v", ext)
 	}
 
@@ -76,10 +76,10 @@ func TestProxyDelegationV1IsStrict(t *testing.T) {
 	for name, ext := range map[string]string{
 		"null":           `null`,
 		"array":          `[]`,
-		"unknown field":  `{"verifier_api_urls":[],"extra":1}`,
-		"miscased field": `{"Verifier_API_URLs":[]}`,
+		"unknown field":  `{"proof_rpc_urls":[],"verifier_api_urls":[]}`,
+		"miscased field": `{"Proof_RPC_URLs":[]}`,
 		"repeated field": `{"proof_rpc_urls":[],"proof_rpc_urls":[]}`,
-		"not a string":   `{"verifier_api_urls":[1]}`,
+		"not a string":   `{"proof_rpc_urls":[1]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg := SignedConfig{Extensions: json.RawMessage(`{"proxy_delegation_v1":` + ext + `}`)}
@@ -94,12 +94,11 @@ func TestProxyDelegationV1IsStrict(t *testing.T) {
 func TestValidateProxyDelegationV1URLs(t *testing.T) {
 	_, cfg := readFixture(t)
 	for name, edit := range map[string]func(*ProxyDelegationV1){
-		"no verifier URL":   func(x *ProxyDelegationV1) { x.VerifierAPIURLs = []string{} },
 		"one proof RPC URL": func(x *ProxyDelegationV1) { x.ProofRPCURLs = x.ProofRPCURLs[:1] },
 		"repeated RPC URL":  func(x *ProxyDelegationV1) { x.ProofRPCURLs = []string{"https://a.example", "https://a.example"} },
-		"http URL":          func(x *ProxyDelegationV1) { x.VerifierAPIURLs = []string{"http://verifier.example"} },
-		"relative URL":      func(x *ProxyDelegationV1) { x.VerifierAPIURLs = []string{"/attest"} },
-		"URL with userinfo": func(x *ProxyDelegationV1) { x.VerifierAPIURLs = []string{"https://u:p@verifier.example"} },
+		"http URL":          func(x *ProxyDelegationV1) { x.ProofRPCURLs[0] = "http://rpc-a.example" },
+		"relative URL":      func(x *ProxyDelegationV1) { x.ProofRPCURLs[0] = "/rpc" },
+		"URL with userinfo": func(x *ProxyDelegationV1) { x.ProofRPCURLs[0] = "https://u:p@rpc-a.example" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			ext, err := cfg.ProxyDelegationV1()

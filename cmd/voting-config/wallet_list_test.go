@@ -17,9 +17,8 @@ import (
 )
 
 // vizorVector is the vizor_list case of the shared wallet_list_payload
-// vectors, alice on X at index 17 and bob on GitHub at index 23: its
-// published document, its signed payload and the key that signs it as
-// "valargroup".
+// vectors, a two-row list: its published document, its signed payload and
+// the key that signs it as "valargroup".
 type vizorVector struct {
 	Document string
 	Payload  []byte
@@ -238,8 +237,8 @@ func (f fakeRegistry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // TestWalletListChainCheck checks each kind of re-review finding: a row is
-// reviewed only while its entry is ACTIVE with the row's provider, handle
-// and key.
+// reviewed only while its entry is ACTIVE with the row's handle and
+// address.
 func TestWalletListChainCheck(t *testing.T) {
 	v := loadVizorVector(t)
 	dir := t.TempDir()
@@ -251,17 +250,12 @@ func TestWalletListChainCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// entry is a registry entry with the key of the list's row, or with
-	// another key when row is negative.
-	entry := func(row int, provider int, handle string, status int) string {
-		var dk [32]byte
-		if row >= 0 {
-			dk, _ = votingconfig.DecodeDelegateKey(rows.Delegates[row].DK)
-		}
-		return fmt.Sprintf(`{"index":1,"dk":%q,"provider":%d,"handle":%q,"status":%d}`,
-			base64.StdEncoding.EncodeToString(dk[:]), provider, handle, status)
+	// entry is a registry entry as REST renders it.
+	entry := func(address, handle string, status int) string {
+		return fmt.Sprintf(`{"index":1,"address":%q,"handle":%q,"status":%d}`, address, handle, status)
 	}
-	alice, bob := entry(0, 1, "alice", 0), entry(1, 2, "bob-dev", 0)
+	a, b := rows.Delegates[0], rows.Delegates[1]
+	alice, bob := entry(a.Address, a.Handle, 0), entry(b.Address, b.Handle, 0)
 
 	for _, c := range []struct {
 		name      string
@@ -270,13 +264,13 @@ func TestWalletListChainCheck(t *testing.T) {
 		kinds     []string
 		err       string
 	}{
-		{name: "reviewed", delegates: map[uint32]string{17: alice, 23: bob}},
-		{name: "not registered", delegates: map[uint32]string{17: alice}, kinds: []string{"not_registered"}},
-		{name: "suspended", delegates: map[uint32]string{17: entry(0, 1, "alice", 1), 23: bob}, kinds: []string{"suspended"}},
-		{name: "retired", delegates: map[uint32]string{17: alice, 23: entry(1, 2, "bob-dev", 2)}, kinds: []string{"retired"}},
-		{name: "another key", delegates: map[uint32]string{17: entry(-1, 1, "alice", 0), 23: bob}, kinds: []string{"key_mismatch"}},
-		{name: "renamed", delegates: map[uint32]string{17: entry(0, 1, "alicia", 0), 23: bob}, kinds: []string{"handle_mismatch"}},
-		{name: "another account's entry", delegates: map[uint32]string{17: alice, 23: entry(-1, 1, "carol", 0)}, kinds: []string{"provider_mismatch", "handle_mismatch", "key_mismatch"}},
+		{name: "reviewed", delegates: map[uint32]string{a.Index: alice, b.Index: bob}},
+		{name: "not registered", delegates: map[uint32]string{a.Index: alice}, kinds: []string{"not_registered"}},
+		{name: "suspended", delegates: map[uint32]string{a.Index: entry(a.Address, a.Handle, 1), b.Index: bob}, kinds: []string{"suspended"}},
+		{name: "retired", delegates: map[uint32]string{a.Index: alice, b.Index: entry(b.Address, b.Handle, 2)}, kinds: []string{"retired"}},
+		{name: "another address", delegates: map[uint32]string{a.Index: entry(b.Address, a.Handle, 0), b.Index: bob}, kinds: []string{"address_mismatch"}},
+		{name: "renamed", delegates: map[uint32]string{a.Index: entry(a.Address, "alicia", 0), b.Index: bob}, kinds: []string{"handle_mismatch"}},
+		{name: "another account's entry", delegates: map[uint32]string{a.Index: alice, b.Index: entry(a.Address, "carol", 0)}, kinds: []string{"handle_mismatch", "address_mismatch"}},
 		{name: "other chain", chainID: "svote-1", err: `serves chain "svote-1"`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

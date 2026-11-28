@@ -59,7 +59,7 @@ voting-config verify \
 
 Use `--json` for CI output.
 
-When the config has `extensions.proxy_delegation_v1` (proxy delegation contracts-v1 §12.1), `verify` also checks its shape: only `verifier_api_urls` and `proof_rpc_urls`, each a list of distinct https URLs, with at least two `proof_rpc_urls`.
+When the config has `extensions.proxy_delegation_v1` (proxy delegation contracts-v1 §12.1), `verify` also checks its shape: only `proof_rpc_urls`, a list of at least two distinct https URLs.
 
 ## Wallet lists
 
@@ -96,7 +96,7 @@ voting-config wallet-list verify \
 
 - Only a signature carrying a pinned `key_id` that verifies under that key's public key counts. Repeat `--allowed-key` to pin more than one.
 - `--previous` is the list this one replaces: if anything signed changed, `version` must be higher. A previous list that does not parse sets no version, since no wallet adopted it. A `--previous` file that can't be read fails the check. For a new list, leave the flag out.
-- `--chain-check <REST endpoint>` also reads each row's registry entry (`GET /shielded-vote/v1/delegates/{index}`) from a node of the list's chain and reports, and fails on, every delegate that needs a re-review: not registered, suspended, retired, or registered with another provider, handle or key than the row's.
+- `--chain-check <REST endpoint>` also reads each row's registry entry (`GET /shielded-vote/v1/delegates/{index}`) from a node of the list's chain and reports, and fails on, every delegate that needs a re-review: not registered, suspended, retired, or registered with another handle or address than the row's. Each finding's `kind` is `not_registered`, `suspended`, `retired`, `handle_mismatch` or `address_mismatch`.
 - `--json` writes `{ok, wallet_id, chain_id, version, signed_by, delegates, error, findings}`, also on failure.
 
 ## Key rotation

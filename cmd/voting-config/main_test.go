@@ -259,7 +259,7 @@ func TestSignMergeKeepsExtensions(t *testing.T) {
 }
 
 // TestVerifyChecksProxyExtension checks that verify refuses a proxy
-// extension with a bad URL list or v1's removed members.
+// extension with a bad URL list or a member it does not define.
 func TestVerifyChecksProxyExtension(t *testing.T) {
 	dir := t.TempDir()
 	configPath, raw := copyFixture(t, dir)
@@ -276,7 +276,7 @@ func TestVerifyChecksProxyExtension(t *testing.T) {
 		t.Fatalf("fixture: %v", err)
 	}
 	for name, edit := range map[string][2]string{
-		"v1 rounds":         {`"proof_rpc_urls": [`, `"rounds": {}, "proof_rpc_urls": [`},
+		"verifier_api_urls": {`"proof_rpc_urls": [`, `"verifier_api_urls": ["https://verifier.example"], "proof_rpc_urls": [`},
 		"one proof RPC URL": {`"https://rpc-a.example",`, ``},
 	} {
 		t.Run(name, func(t *testing.T) {

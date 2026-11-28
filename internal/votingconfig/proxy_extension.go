@@ -18,11 +18,10 @@ const ProxyDelegationV1Key = "proxy_delegation_v1"
 const MinProxyProofRPCURLs = 2
 
 // ProxyDelegationV1 is extensions.proxy_delegation_v1 (contracts-v1
-// §12.1): unsigned URL lists. Wallets ignore members they do not know, but
+// §12.1): an unsigned URL list. Wallets ignore members they do not know, but
 // config CI refuses them.
 type ProxyDelegationV1 struct {
-	VerifierAPIURLs []string `json:"verifier_api_urls"`
-	ProofRPCURLs    []string `json:"proof_rpc_urls"`
+	ProofRPCURLs []string `json:"proof_rpc_urls"`
 }
 
 // ProxyDelegationV1 decodes extensions.proxy_delegation_v1, or returns nil
@@ -46,41 +45,28 @@ func (c *SignedConfig) ProxyDelegationV1() (*ProxyDelegationV1, error) {
 		return nil, errors.New("extensions.proxy_delegation_v1 must be an object")
 	}
 	var ext ProxyDelegationV1
-	if err := decodeStrictObject(raw, map[string]any{
-		"verifier_api_urls": &ext.VerifierAPIURLs,
-		"proof_rpc_urls":    &ext.ProofRPCURLs,
-	}); err != nil {
+	if err := decodeStrictObject(raw, map[string]any{"proof_rpc_urls": &ext.ProofRPCURLs}); err != nil {
 		return nil, fmt.Errorf("extensions.proxy_delegation_v1: %w", err)
 	}
 	return &ext, nil
 }
 
-// ValidateProxyDelegationV1 checks the extension's URL lists: each holds
-// distinct https URLs, at least one (MinProxyProofRPCURLs for
-// proof_rpc_urls).
+// ValidateProxyDelegationV1 checks the extension's proof_rpc_urls: at least
+// MinProxyProofRPCURLs distinct https URLs.
 func ValidateProxyDelegationV1(ext *ProxyDelegationV1) error {
-	for _, list := range []struct {
-		field string
-		urls  []string
-		min   int
-	}{
-		{"verifier_api_urls", ext.VerifierAPIURLs, 1},
-		{"proof_rpc_urls", ext.ProofRPCURLs, MinProxyProofRPCURLs},
-	} {
-		if len(list.urls) < list.min {
-			return fmt.Errorf("extensions.proxy_delegation_v1.%s must list at least %d URL(s)", list.field, list.min)
+	if len(ext.ProofRPCURLs) < MinProxyProofRPCURLs {
+		return fmt.Errorf("extensions.proxy_delegation_v1.proof_rpc_urls must list at least %d URLs", MinProxyProofRPCURLs)
+	}
+	seen := make(map[string]bool, len(ext.ProofRPCURLs))
+	for _, raw := range ext.ProofRPCURLs {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			return fmt.Errorf("extensions.proxy_delegation_v1.proof_rpc_urls: %q is not an https URL", raw)
 		}
-		seen := make(map[string]bool, len(list.urls))
-		for _, raw := range list.urls {
-			u, err := url.Parse(raw)
-			if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
-				return fmt.Errorf("extensions.proxy_delegation_v1.%s: %q is not an https URL", list.field, raw)
-			}
-			if seen[raw] {
-				return fmt.Errorf("extensions.proxy_delegation_v1.%s repeats %q", list.field, raw)
-			}
-			seen[raw] = true
+		if seen[raw] {
+			return fmt.Errorf("extensions.proxy_delegation_v1.proof_rpc_urls repeats %q", raw)
 		}
+		seen[raw] = true
 	}
 	return nil
 }

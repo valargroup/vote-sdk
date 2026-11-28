@@ -96,11 +96,10 @@ func TestConfigDomainsVectors(t *testing.T) {
 // document verifies to the same payload.
 func TestWalletListPayloadVectors(t *testing.T) {
 	type rowInputs struct {
-		Index    uint32 `json:"index"`
-		Provider uint32 `json:"provider"`
-		Handle   string `json:"handle"`
-		DK       string `json:"dk"`
-		Name     string `json:"name"`
+		Index   uint32 `json:"index"`
+		Handle  string `json:"handle"`
+		Address string `json:"address"`
+		Name    string `json:"name"`
 	}
 	var cases []struct {
 		Name   string `json:"name"`

@@ -139,8 +139,8 @@ func newWalletListSignCmd() *cobra.Command {
 type walletListFinding struct {
 	Index  uint32 `json:"index"`
 	Handle string `json:"handle"`
-	// Kind is not_registered, suspended, retired, provider_mismatch,
-	// handle_mismatch or key_mismatch.
+	// Kind is not_registered, suspended, retired, handle_mismatch or
+	// address_mismatch.
 	Kind   string `json:"kind"`
 	Detail string `json:"detail"`
 }
@@ -281,7 +281,7 @@ func parseAllowedKeys(values []string) ([]votingconfig.TrustedKey, error) {
 // checkListedDelegate compares one row with its registry entry and returns
 // what a re-review should look at (contracts-v1 §12.3, "Re-review alert").
 // A wallet shows the row as reviewed only while the entry is ACTIVE with the
-// row's provider, handle and key, so every other case is a finding.
+// row's handle and address, so every other case is a finding.
 func checkListedDelegate(ctx context.Context, chain *chainClient, row votingconfig.WalletListRow) ([]walletListFinding, error) {
 	var findings []walletListFinding
 	add := func(kind, format string, args ...any) {
@@ -302,17 +302,11 @@ func checkListedDelegate(ctx context.Context, chain *chainClient, row votingconf
 	default:
 		add("retired", "the entry is retired")
 	}
-	if delegate.Provider != row.Provider {
-		add("provider_mismatch", "the entry's provider is %d, the list's %d", delegate.Provider, row.Provider)
-	}
 	if delegate.Handle != row.Handle {
 		add("handle_mismatch", "the entry's handle is %q", delegate.Handle)
 	}
-	if len(delegate.DK) != ed25519.PublicKeySize {
-		return nil, fmt.Errorf("the entry's key is %d bytes", len(delegate.DK))
-	}
-	if key := votingconfig.EncodeDelegateKey([32]byte(delegate.DK)); key != row.DK {
-		add("key_mismatch", "the entry's key is %s, the list's %s", key, row.DK)
+	if delegate.Address != row.Address {
+		add("address_mismatch", "the entry's address is %s, the list's %s", delegate.Address, row.Address)
 	}
 	return findings, nil
 }
@@ -356,10 +350,9 @@ func (c *chainClient) requireChainID(ctx context.Context, want string) error {
 }
 
 // chainDelegate is the part of a delegate's registry entry (contracts-v1
-// §3.1) the chain check reads.
+// §3.1) the chain check reads. REST renders the address as its sv1 string.
 type chainDelegate struct {
-	DK           []byte `json:"dk"`
-	Provider     uint32 `json:"provider"`
+	Address      string `json:"address"`
 	Handle       string `json:"handle"`
 	Status       uint32 `json:"status"`
 	StatusReason uint32 `json:"status_reason"`
