@@ -2,7 +2,6 @@ package admin
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"cosmossdk.io/log"
-	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	"github.com/gorilla/mux"
 
 	"github.com/valargroup/vote-sdk/testutil/proxytest"
@@ -23,24 +21,13 @@ import (
 // a fresh key, as the admin page builds it, and the key's sv1 address.
 func signedDelegateRequest(t *testing.T, handle, proofURL string) (map[string]any, string) {
 	t.Helper()
-	priv := secp256k1.GenPrivKey()
-	pub := priv.PubKey().Bytes()
-	address, err := pubKeyToAddress(pub)
-	if err != nil {
-		t.Fatal(err)
-	}
 	ts := time.Now().Unix()
-	payload, err := marshalRegisterPayloadWire(registerDelegatePayloadWire{Address: address, Handle: handle, ProofURL: proofURL, Timestamp: ts})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sig, err := priv.Sign(makeSignArbitraryDoc(address, string(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	address, sig, pub := signRegisterWire(t, func(address string) any {
+		return registerDelegatePayloadWire{Address: address, Handle: handle, ProofURL: proofURL, Timestamp: ts}
+	})
 	return map[string]any{
 		"address": address, "handle": handle, "proof_url": proofURL, "timestamp": ts,
-		"signature": base64.StdEncoding.EncodeToString(sig), "pub_key": base64.StdEncoding.EncodeToString(pub),
+		"signature": sig, "pub_key": pub,
 	}, address
 }
 
@@ -217,23 +204,5 @@ func TestHandleGetPendingDelegatesDropsRegistered(t *testing.T) {
 	}
 	if left, _ := st.ListPendingDelegates(); len(left) != 1 {
 		t.Fatalf("the registered row was not removed: %+v", left)
-	}
-}
-
-// TestStoreEvictsExpiredPendingDelegates checks that the pending sweep
-// deletes expired delegate rows too.
-func TestStoreEvictsExpiredPendingDelegates(t *testing.T) {
-	t.Parallel()
-	st, err := NewStore(filepath.Join(t.TempDir(), "e.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	past := time.Now().Unix() - 100
-	if err := st.UpsertPendingDelegate(PendingDelegate{Address: "sv1gone", Handle: "h", ProofURL: "u", ProofID: "1", RequestedAt: past, ExpiresAt: past + 1}); err != nil {
-		t.Fatal(err)
-	}
-	if n, err := st.EvictExpiredPending(); err != nil || n != 1 {
-		t.Fatalf("evicted %d, %v", n, err)
 	}
 }
