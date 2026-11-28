@@ -71,76 +71,54 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegateQuery() {
 	}
 }
 
-// TestProxyDelegateByAddressQuery checks ProxyDelegateByAddress (§8): an
-// address names its live entry, suspended or not, never a retired one; an
-// address without a live entry is NotFound and a malformed one is
+// requireLiveLookup checks a lookup by address or handle (§8): key names its
+// live entry, suspended or not, never a retired one, and then the entry that
+// account and handle register; missing is NotFound and each malformed key
 // InvalidArgument.
-func (s *ProxyRegistryTestSuite) TestProxyDelegateByAddressQuery() {
+func (s *ProxyRegistryTestSuite) requireLiveLookup(lookup func(key string) (*types.ProxyDelegateEntry, error), key, account, handle, missing string, malformed ...string) {
 	s.openRegistry()
-	byAddress := func(address string) (*types.ProxyDelegateEntry, codes.Code) {
-		resp, err := s.queries.ProxyDelegateByAddress(s.ctx, &types.QueryProxyDelegateByAddressRequest{Address: address})
-		return resp.GetDelegate(), status.Code(err)
-	}
-	alice := proxytest.Bech32(proxytest.Address("alice"))
-
 	first := s.registerNew("alice", "alice")
-	got, code := byAddress(alice)
-	s.Require().Equal(codes.OK, code)
+	got, err := lookup(key)
+	s.Require().NoError(err)
 	s.Require().True(proto.Equal(s.entry(first), got))
 	s.setStatus(first, types.DelegateStatusSuspended, 1)
-	got, _ = byAddress(alice)
+	got, err = lookup(key)
+	s.Require().NoError(err)
 	s.Require().Equal(types.DelegateStatusSuspended, got.GetStatus())
 
 	s.setStatus(first, types.DelegateStatusRetired, 1)
-	_, code = byAddress(alice)
-	s.Require().Equal(codes.NotFound, code)
-	second := s.registerNew("alice", "alice_2")
-	got, _ = byAddress(alice)
+	_, err = lookup(key)
+	s.Require().Equal(codes.NotFound, status.Code(err))
+	second := s.registerNew(account, handle)
+	got, err = lookup(key)
+	s.Require().NoError(err)
 	s.Require().Equal(second, got.GetIndex())
 
-	for name, c := range map[string]struct {
-		address string
-		want    codes.Code
-	}{
-		"an address without an entry": {proxytest.Bech32(proxytest.Address("bob")), codes.NotFound},
-		"an uppercase address":        {strings.ToUpper(alice), codes.InvalidArgument},
-		"not an address":              {"alice", codes.InvalidArgument},
-	} {
-		_, code := byAddress(c.address)
-		s.Require().Equal(c.want, code, name)
+	_, err = lookup(missing)
+	s.Require().Equal(codes.NotFound, status.Code(err))
+	for _, bad := range malformed {
+		_, err = lookup(bad)
+		s.Require().Equal(codes.InvalidArgument, status.Code(err), bad)
 	}
 }
 
-// TestProxyDelegateByHandleQuery checks ProxyDelegateByHandle (§8): a handle
-// names its live entry, suspended or not, never a retired one; a handle
-// without a live entry is NotFound and one that is not canonical is
-// InvalidArgument.
+// TestProxyDelegateByAddressQuery checks ProxyDelegateByAddress with
+// requireLiveLookup, an uppercase address and a non-address being malformed.
+func (s *ProxyRegistryTestSuite) TestProxyDelegateByAddressQuery() {
+	alice := proxytest.Bech32(proxytest.Address("alice"))
+	s.requireLiveLookup(func(address string) (*types.ProxyDelegateEntry, error) {
+		resp, err := s.queries.ProxyDelegateByAddress(s.ctx, &types.QueryProxyDelegateByAddressRequest{Address: address})
+		return resp.GetDelegate(), err
+	}, alice, "alice", "alice_2", proxytest.Bech32(proxytest.Address("bob")), strings.ToUpper(alice), "alice")
+}
+
+// TestProxyDelegateByHandleQuery checks ProxyDelegateByHandle with
+// requireLiveLookup, a non-canonical handle being malformed.
 func (s *ProxyRegistryTestSuite) TestProxyDelegateByHandleQuery() {
-	s.openRegistry()
-	byHandle := func(handle string) (*types.ProxyDelegateEntry, codes.Code) {
+	s.requireLiveLookup(func(handle string) (*types.ProxyDelegateEntry, error) {
 		resp, err := s.queries.ProxyDelegateByHandle(s.ctx, &types.QueryProxyDelegateByHandleRequest{Handle: handle})
-		return resp.GetDelegate(), status.Code(err)
-	}
-
-	first := s.registerNew("alice", "alice")
-	got, code := byHandle("alice")
-	s.Require().Equal(codes.OK, code)
-	s.Require().True(proto.Equal(s.entry(first), got))
-	s.setStatus(first, types.DelegateStatusSuspended, 1)
-	got, _ = byHandle("alice")
-	s.Require().Equal(types.DelegateStatusSuspended, got.GetStatus())
-
-	s.setStatus(first, types.DelegateStatusRetired, 1)
-	_, code = byHandle("alice")
-	s.Require().Equal(codes.NotFound, code)
-	second := s.registerNew("alice/2", "alice")
-	got, _ = byHandle("alice")
-	s.Require().Equal(second, got.GetIndex())
-
-	_, code = byHandle("bob")
-	s.Require().Equal(codes.NotFound, code)
-	_, code = byHandle("Alice")
-	s.Require().Equal(codes.InvalidArgument, code)
+		return resp.GetDelegate(), err
+	}, "alice", "alice/2", "alice", "bob", "Alice")
 }
 
 // TestProxyDelegationParamsQuery checks ProxyDelegationParams: the defaults on
