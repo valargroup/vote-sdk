@@ -15,7 +15,7 @@ function formatUnix(ts: number): string {
 /**
  * The coordinators' pending delegate queue: each request links to its X
  * post and shows the marker the post must equal. "Propose registration"
- * proposes MsgRegisterDelegate, which a second coordinator approves on the
+ * proposes MsgRegisterDelegate, which other coordinators approve on the
  * Approvals page.
  */
 export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
@@ -60,7 +60,7 @@ export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
       setProposed((current) => ({ ...current, [row.address]: true }));
       setResult({
         ok: true,
-        msg: `Registration of @${row.handle} proposed (tx ${res.tx_hash.slice(0, 12)}...). It executes once a second coordinator approves it on the Approvals page.`,
+        msg: `Registration of @${row.handle} proposed (tx ${res.tx_hash.slice(0, 12)}...). It counts as your approval and executes once enough coordinators approve it on the Approvals page.`,
       });
     } catch (err) {
       setResult({ ok: false, msg: err instanceof Error ? err.message : String(err) });
