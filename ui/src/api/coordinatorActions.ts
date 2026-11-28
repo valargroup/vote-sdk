@@ -35,7 +35,7 @@ interface DecodedCoordinatorActionPayload {
 }
 
 /**
- * The chain executes the three proxy delegation payloads, and a
+ * The chain executes the four proxy delegation payloads, and a
  * MsgCreateVotingSession with proxy_delegation set, only with at least
  * max(2, threshold) distinct current coordinator approvals, so never inside
  * the proposing transaction (contracts-v1 §5.5; MinProxyCoordinatorApprovals

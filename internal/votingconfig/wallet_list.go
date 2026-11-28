@@ -358,7 +358,7 @@ func VerifyWalletList(document []byte, walletID, chainID string, pinned []Truste
 }
 
 // zip215Options are the ZIP-215 rules that ERRATA 15 sets for list
-// signatures, the ones CometBFT and x/vote/types.VerifyEd25519ZIP215 apply.
+// signatures, the ones CometBFT applies.
 var zip215Options = &voied25519.Options{Verify: voied25519.VerifyOptionsZIP_215}
 
 // verifyZIP215 reports whether sig is a ZIP-215 valid signature over msg
