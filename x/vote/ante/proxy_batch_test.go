@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"time"
 
 	errorsmod "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -24,6 +25,35 @@ import (
 // is ValidateBasic first, the signatures and proofs after every state check
 // and in order, RecheckTx skipping them, the admission height in each mode,
 // registered codes, the D1 signatures and the ZKP4 root chain.
+
+const (
+	// proxyAnteChainID is the chain of the proxy ante tests.
+	proxyAnteChainID = "zvote-1"
+	// proxyAnteTime is the block time of the proxy ante tests.
+	proxyAnteTime uint64 = 1_790_000_000
+)
+
+// proxyCtx returns the suite's context on chain zvote-1 at proxyAnteTime, in
+// FinalizeBlock mode.
+func (s *ValidateTestSuite) proxyCtx() sdk.Context {
+	return s.ctx.WithChainID(proxyAnteChainID).WithBlockTime(time.Unix(int64(proxyAnteTime), 0).UTC())
+}
+
+// proxyAnteRound is the round of the batch, reveal and tree capacity ante
+// tests.
+var proxyAnteRound = bytes.Repeat([]byte{0xC1}, 32)
+
+// setupProxyRound stores proxyAnteRound, changed by mutate: an ACTIVE proxy
+// round created an hour before proxyAnteTime and ending a day after it, with
+// two proposals of two options.
+func (s *ValidateTestSuite) setupProxyRound(mutate func(*types.VoteRound)) {
+	round := proxytest.Round(proxyAnteRound, 2, 2)
+	round.CreatedAtTime = proxyAnteTime - 3600
+	round.VoteEndTime = proxyAnteTime + 86_400
+	round.ProxyDelegation.NextDelegateIndexAtCreation = 3
+	mutate(round)
+	s.Require().NoError(s.keeper.SetVoteRound(s.keeper.OpenKVStore(s.ctx), round))
+}
 
 const (
 	// proxyBatchAnteHeight is the admission height: the FinalizeBlock

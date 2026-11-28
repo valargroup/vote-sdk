@@ -22,13 +22,14 @@ const poolRevealAnchor = 40
 // poolRevealRoot is the tree root stored at poolRevealAnchor.
 var poolRevealRoot = svtest.FpLE(0xB0C)
 
-// setupPoolRevealRound stores setupProxyRegistry's registry, whose
-// next_index is 3, and proxyAnteRound, changed by mutate, with
-// poolRevealRoot at poolRevealAnchor.
+// setupPoolRevealRound stores next_index 3, the only registry state the pool
+// check reads, and proxyAnteRound, changed by mutate, with poolRevealRoot at
+// poolRevealAnchor.
 func (s *ValidateTestSuite) setupPoolRevealRound(mutate func(*types.VoteRound)) {
-	s.setupProxyRegistry()
+	kv := s.keeper.OpenKVStore(s.ctx)
+	s.Require().NoError(s.keeper.SetProxyNextDelegateIndex(kv, 3))
 	s.setupProxyRound(mutate)
-	s.Require().NoError(s.keeper.SetCommitmentRootAtHeight(s.keeper.OpenKVStore(s.ctx), proxyAnteRound, poolRevealAnchor, poolRevealRoot))
+	s.Require().NoError(s.keeper.SetCommitmentRootAtHeight(kv, proxyAnteRound, poolRevealAnchor, poolRevealRoot))
 }
 
 // anteRevealPoolShare returns a pool share for delegate d in proxyAnteRound,
