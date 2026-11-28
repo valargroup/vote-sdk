@@ -30,7 +30,7 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - `POST /proxy-delegation-batch` always includes `codespace`;
 - the other submission endpoints, and `/tx/{hash}`, include it only when the request carries the header `X-Svote-Codespace: 1`.
 
-**No `oneof` in REST-borne messages.** The REST layer decodes request JSON with `encoding/json` into the generated structs, which cannot fill a `oneof` interface field. Variants are separate optional sub-messages with an "exactly one is set" rule.
+**No `oneof` in REST-borne messages.** The REST layer decodes request JSON with `encoding/json` into the generated structs, which cannot fill a `oneof` interface field.
 
 **JSON.** REST bodies use snake_case keys, `[]byte` as base64, `uint64` as JSON numbers, and omit zero values. The submission endpoints of §8 decode canonically: unknown fields and trailing values are rejected.
 
