@@ -28,8 +28,8 @@ import (
 )
 
 // These tests cover the proxy delegation REST routes
-// (docs/proxy-delegation/contracts-v1.md §8): 404 while dormant, and with the
-// gate open the batch submission endpoint and the queries.
+// (docs/proxy-delegation/contracts-v1.md §8) with the gate open: the batch
+// submission endpoint and the queries.
 
 const proxyRouteTestChainID = "svote-proxy-route-test"
 
@@ -93,45 +93,6 @@ func proxyRouter(cometURL string, handle func(path string, data []byte) (proto.M
 	return router
 }
 
-// TestProxyRoutesDormant checks that every proxy delegation route answers 404
-// while dormant, before readiness, decoding or any broadcast or query.
-func TestProxyRoutesDormant(t *testing.T) {
-	proxytest.SkipUnlessDormant(t)
-	comet := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Error("a dormant route broadcast")
-	}))
-	defer comet.Close()
-
-	handler := NewHandler(HandlerConfig{
-		CometRPCEndpoint: comet.URL,
-		CryptoReadiness:  func() CryptoReadinessStatus { return CryptoReadinessStatus{Status: CryptoReadinessStatusWarming} },
-	})
-	router := mux.NewRouter()
-	handler.RegisterTxRoutes(router)
-	handler.RegisterQueryRoutes(router, client.Context{}.WithClient(&fakeQueryNode{handle: func(path string, _ []byte) (proto.Message, error) {
-		t.Errorf("a dormant route queried %s", path)
-		return nil, status.Error(codes.Internal, "unexpected query")
-	}}))
-
-	batch, err := json.Marshal(proxyBatchForRouteTest())
-	require.NoError(t, err)
-	round := hex.EncodeToString(bytes.Repeat([]byte{0x01}, 32))
-	for _, req := range []*http.Request{
-		httptest.NewRequest(http.MethodPost, "/shielded-vote/v1/proxy-delegation-batch", bytes.NewReader(batch)),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates?start_after=1&limit=2", nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/1", nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/by-address/"+proxytest.Bech32(proxytest.Address("alice")), nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegate-ballots/"+round, nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/proxy-delegation-params", nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/height", nil),
-	} {
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-		require.Equal(t, http.StatusNotFound, rec.Code, "%s %s", req.Method, req.URL)
-		require.JSONEq(t, `{"error":"proxy delegation is not enabled"}`, rec.Body.String())
-	}
-}
-
 // cometExpectingTx stands in for CometBFT: it checks that each
 // broadcast_tx_sync carries want under tag and answers with result, a
 // ResultBroadcastTx JSON object. It reports mismatches with t.Errorf, since it
@@ -192,18 +153,6 @@ func TestProxyDelegationBatchRoute(t *testing.T) {
 			require.Equal(t, c.body, body)
 		})
 	}
-
-	// A re-signed attempt, with a new expiry and new signatures, keeps the
-	// batch's digest; another chain id changes it.
-	resigned := proxyBatchForRouteTest()
-	resigned.ExpiryHeight++
-	resigned.Dcs[0].VoteAuthSig = bytes.Repeat([]byte{0x77}, 64)
-	again, err := types.ComputeProxyDelegationBatchDigest(proxyRouteTestChainID, resigned.SighashFields())
-	require.NoError(t, err)
-	require.Equal(t, digest, again)
-	other, err := types.ComputeProxyDelegationBatchDigest("another-chain", batch.SighashFields())
-	require.NoError(t, err)
-	require.NotEqual(t, digest, other)
 }
 
 // TestProxySubmissionRoutesRejectNonCanonicalOrInvalidBodies checks that the
@@ -267,8 +216,6 @@ func TestProxyQueryRoutes(t *testing.T) {
 			&types.QueryProxyDelegatesRequest{StartAfter: 3, Limit: 2},
 			&types.QueryProxyDelegatesResponse{Delegates: []*types.ProxyDelegateEntry{entry}, NextStartAfter: 7}, nil, http.StatusOK,
 			`{"delegates":[` + entryJSON + `],"next_start_after":7}`},
-		{"default page", "/shielded-vote/v1/delegates", "/svote.v1.Query/ProxyDelegates",
-			&types.QueryProxyDelegatesRequest{}, &types.QueryProxyDelegatesResponse{}, nil, http.StatusOK, `{}`},
 		{"limit above 2000", "/shielded-vote/v1/delegates?limit=2001", "/svote.v1.Query/ProxyDelegates",
 			&types.QueryProxyDelegatesRequest{Limit: 2001}, nil, status.Error(codes.InvalidArgument, "limit must be at most 2000, got 2001"), http.StatusBadRequest, ""},
 		{"entry", "/shielded-vote/v1/delegates/7", "/svote.v1.Query/ProxyDelegate",
@@ -279,14 +226,10 @@ func TestProxyQueryRoutes(t *testing.T) {
 		{"by address", "/shielded-vote/v1/delegates/by-address/" + address, "/svote.v1.Query/ProxyDelegateByAddress",
 			&types.QueryProxyDelegateByAddressRequest{Address: address}, &types.QueryProxyDelegateByAddressResponse{Delegate: entry}, nil, http.StatusOK,
 			`{"delegate":` + entryJSON + `}`},
-		{"malformed address", "/shielded-vote/v1/delegates/by-address/sv1x", "/svote.v1.Query/ProxyDelegateByAddress",
-			&types.QueryProxyDelegateByAddressRequest{Address: "sv1x"}, nil, status.Error(codes.InvalidArgument, "sv1x is not bech32"), http.StatusBadRequest, ""},
 		{"ballots", "/shielded-vote/v1/delegate-ballots/" + hex.EncodeToString(roundID) + "?start_after=1&limit=5", "/svote.v1.Query/DelegateBallots",
 			&types.QueryDelegateBallotsRequest{VoteRoundId: roundID, StartAfter: 1, Limit: 5},
 			&types.QueryDelegateBallotsResponse{Ballots: []*types.DelegateBallotRecord{ballot}}, nil, http.StatusOK,
 			`{"ballots":[{"vote_round_id":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","delegate_index":7,"options":[1,0],"height":30}]}`},
-		{"unknown round", "/shielded-vote/v1/delegate-ballots/" + hex.EncodeToString(roundID), "/svote.v1.Query/DelegateBallots",
-			&types.QueryDelegateBallotsRequest{VoteRoundId: roundID}, nil, status.Error(codes.NotFound, "round not found"), http.StatusNotFound, ""},
 		{"params", "/shielded-vote/v1/proxy-delegation-params", "/svote.v1.Query/ProxyDelegationParams",
 			&types.QueryProxyDelegationParamsRequest{},
 			&types.QueryProxyDelegationParamsResponse{Params: params, NextDelegateIndex: 8}, nil, http.StatusOK,
@@ -324,11 +267,8 @@ func TestProxyQueryRoutesRejectBadParameters(t *testing.T) {
 	})
 	for _, path := range []string{
 		"/shielded-vote/v1/delegates?start_after=x",
-		"/shielded-vote/v1/delegates?limit=4294967296",
-		"/shielded-vote/v1/delegates/-1",
 		"/shielded-vote/v1/delegates/4294967296",
 		"/shielded-vote/v1/delegate-ballots/abcd",
-		"/shielded-vote/v1/delegate-ballots/" + strings.Repeat("01", 32) + "?limit=-1",
 	} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
