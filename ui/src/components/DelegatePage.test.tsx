@@ -14,6 +14,7 @@ vi.mock("../api/chain", async (importOriginal) => {
   return {
     ...actual,
     getApiBase: () => "https://vote.example",
+    getProtocolCapabilities: vi.fn(async () => ({ proxy_delegation_version: 1 })),
     getDelegateByAddress: vi.fn(),
     getPendingDelegates: vi.fn(async () => []),
     findNewestDelegateEntry: vi.fn(async () => null),
@@ -73,6 +74,17 @@ it("shows the marker and sends a signed request for the post's canonical link", 
   const signed = JSON.parse(signPayload.mock.calls[0][0]);
   expect(signed).toMatchObject({ address: ADDRESS, handle: "alice", proof_url: "https://x.com/alice/status/1790000000000000000" });
   expect(chainApi.registerDelegate).toHaveBeenCalledWith({ ...signed, signature: "c2ln", pub_key: "cHVi" });
+});
+
+it("hides the registration form while the chain has proxy delegation off", async () => {
+  vi.mocked(chainApi.getDelegateByAddress).mockResolvedValue(null);
+  vi.mocked(chainApi.getProtocolCapabilities).mockResolvedValueOnce({});
+  await act(async () => {
+    root.render(<DelegatePage wallet={wallet} />);
+    await settle();
+  });
+  expect(container.textContent).toContain("hasn't enabled proxy delegation");
+  expect(container.querySelector("#delegate-handle")).toBeNull();
 });
 
 it("sends a ballot's choices in proposal order after a confirmation", async () => {

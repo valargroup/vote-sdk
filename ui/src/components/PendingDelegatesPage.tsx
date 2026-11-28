@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, ExternalLink, Inbox, Loader2, RefreshCw } from "lucide-react";
 import * as chainApi from "../api/chain";
 import * as cosmosTx from "../api/cosmosTx";
+import { useProxyDelegationSupported } from "../hooks/useProxyDelegationSupported";
 import type { UseWallet } from "../hooks/useWallet";
 import { delegateMarker } from "../utils/delegate";
 import { CopyButton } from "./CopyButton";
@@ -18,6 +19,7 @@ function formatUnix(ts: number): string {
  * Approvals page.
  */
 export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
+  const supported = useProxyDelegationSupported();
   const [rows, setRows] = useState<chainApi.PendingDelegate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,10 +40,11 @@ export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
   }, []);
 
   useEffect(() => {
+    if (!supported) return;
     void load(false);
     const id = setInterval(() => void load(true), 10_000);
     return () => clearInterval(id);
-  }, [load]);
+  }, [load, supported]);
 
   const propose = async (row: chainApi.PendingDelegate) => {
     if (!wallet.signer) return;
@@ -85,7 +88,8 @@ export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
           <button
             type="button"
             onClick={() => void load(false)}
-            className="p-2 hover:bg-surface-3 rounded-lg text-text-muted hover:text-text-secondary cursor-pointer"
+            disabled={!supported}
+            className="p-2 hover:bg-surface-3 rounded-lg text-text-muted hover:text-text-secondary cursor-pointer disabled:opacity-40"
             title="Refresh"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
@@ -105,7 +109,12 @@ export function PendingDelegatesPage({ wallet }: { wallet: UseWallet }) {
           </div>
         )}
 
-        {loading && rows.length === 0 && (
+        {supported === false && (
+          <p className="text-xs text-text-muted text-center py-12">
+            This chain hasn&apos;t enabled proxy delegation, so it has no delegate queue.
+          </p>
+        )}
+        {supported !== false && loading && rows.length === 0 && (
           <div className="flex items-center justify-center py-16">
             <Loader2 size={22} className="text-text-muted animate-spin" />
           </div>

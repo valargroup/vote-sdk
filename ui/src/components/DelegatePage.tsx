@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Vote, Wallet } from "lucide-react";
 import * as chainApi from "../api/chain";
 import * as cosmosTx from "../api/cosmosTx";
+import { useProxyDelegationSupported } from "../hooks/useProxyDelegationSupported";
 import type { UseWallet } from "../hooks/useWallet";
 import { delegateMarker, delegateRequestText, isDelegateHandle, parseXPostUrl } from "../utils/delegate";
 import { CopyButton } from "./CopyButton";
@@ -57,6 +58,7 @@ function errorText(err: unknown): string {
  */
 export function DelegatePage({ wallet }: { wallet: UseWallet }) {
   const address = wallet.address;
+  const proxySupported = useProxyDelegationSupported();
   const [status, setStatus] = useState<DelegateStatus | null>(null);
   const [statusError, setStatusError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -129,6 +131,9 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
           {wallet.error && <p className="text-[10px] text-danger">{wallet.error}</p>}
           {statusError && <p className="text-[10px] text-danger">{statusError}</p>}
           {address && status && <StatusLine status={status} />}
+          {proxySupported === false && (
+            <p className="text-[11px] text-text-muted">This chain hasn&apos;t enabled proxy delegation, so it can&apos;t register delegates yet.</p>
+          )}
           {address && !status && !statusError && (
             <p className="text-[11px] text-text-muted inline-flex items-center gap-1">
               <Loader2 size={12} className="animate-spin" /> Reading your registry status...
@@ -136,7 +141,7 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
           )}
         </section>
 
-        {address && status && status.kind !== "live" && (
+        {proxySupported && address && status && status.kind !== "live" && (
           <RegisterSection wallet={wallet} address={address} pending={status.kind === "pending" ? status.request : null} onSent={refresh} />
         )}
 

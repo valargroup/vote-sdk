@@ -10,6 +10,8 @@ const ADDRESS = "sv1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc546l6ah";
 
 vi.mock("../api/chain", () => ({
   getApiBase: () => "https://vote.example",
+  getProtocolCapabilities: vi.fn(async () => ({ proxy_delegation_version: 1 })),
+  supportsProxyDelegation: () => true,
   getPendingDelegates: vi.fn(async () => [
     {
       address: ADDRESS,
