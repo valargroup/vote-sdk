@@ -87,6 +87,28 @@ it("hides the registration form while the chain has proxy delegation off", async
   expect(container.querySelector("#delegate-handle")).toBeNull();
 });
 
+it("drops a status read that finishes after Keplr switched accounts", async () => {
+  const other = "sv1zqfrzgqdxxqr6qa3f5j7wn4p8l3e2c7yhwkkwr";
+  let finishFirst!: (entry: chainApi.ProxyDelegateEntry) => void;
+  vi.mocked(chainApi.getDelegateByAddress).mockImplementation((address) =>
+    address === ADDRESS ? new Promise((resolve) => (finishFirst = resolve)) : Promise.resolve(null),
+  );
+  await act(async () => {
+    root.render(<DelegatePage wallet={wallet} />);
+    await settle();
+  });
+  await act(async () => {
+    root.render(<DelegatePage wallet={{ ...wallet, address: other }} />);
+    await settle();
+  });
+  await act(async () => {
+    finishFirst({ index: 17, address: ADDRESS, handle: "alice", proof_id: "1" });
+    await settle();
+  });
+  expect(container.textContent).toContain("Not registered.");
+  expect(button("Retire")).toBeUndefined();
+});
+
 it("sends a ballot's choices in proposal order after a confirmation", async () => {
   vi.mocked(chainApi.getDelegateByAddress).mockResolvedValue({ index: 17, address: ADDRESS, handle: "alice", proof_id: "1" });
   vi.mocked(chainApi.listRounds).mockResolvedValue({

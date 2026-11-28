@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Vote, Wallet } from "lucide-react";
 import * as chainApi from "../api/chain";
 import * as cosmosTx from "../api/cosmosTx";
@@ -59,32 +59,35 @@ function errorText(err: unknown): string {
 export function DelegatePage({ wallet }: { wallet: UseWallet }) {
   const address = wallet.address;
   const proxySupported = useProxyDelegationSupported();
-  const [status, setStatus] = useState<DelegateStatus | null>(null);
+  // A status is kept with the address it was read for, and a read that
+  // finishes after Keplr switched accounts is dropped.
+  const [loaded, setLoaded] = useState<{ address: string; status: DelegateStatus } | null>(null);
+  const connected = useRef(address);
   const [statusError, setStatusError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!address) {
-      setStatus(null);
-      return;
-    }
+    if (!address) return;
     setLoading(true);
     setStatusError("");
     try {
-      setStatus(await loadDelegateStatus(address));
+      const status = await loadDelegateStatus(address);
+      if (connected.current === address) setLoaded({ address, status });
     } catch (err) {
-      setStatusError(errorText(err));
+      if (connected.current === address) setStatusError(errorText(err));
     } finally {
-      setLoading(false);
+      if (connected.current === address) setLoading(false);
     }
   }, [address]);
 
   useEffect(() => {
-    setStatus(null);
+    connected.current = address;
     void refresh();
-  }, [refresh]);
+  }, [address, refresh]);
 
-  const live = status?.kind === "live" ? status.entry : null;
+  const status = loaded?.address === address ? loaded.status : null;
+  // Ballot and retire sign with the connected account, so they act only on its own entry.
+  const live = status?.kind === "live" && status.entry.address === address ? status.entry : null;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -147,8 +150,8 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
 
         {address && live && (
           <>
-            <BallotsSection wallet={wallet} address={address} entry={live} />
-            <RetireSection wallet={wallet} address={address} entry={live} onRetired={refresh} />
+            <BallotsSection wallet={wallet} entry={live} />
+            <RetireSection wallet={wallet} entry={live} onRetired={refresh} />
           </>
         )}
       </div>
@@ -298,7 +301,7 @@ function sameAccount(address: string) {
 }
 
 /** The ballot of a live entry on each active proxy delegation round. */
-function BallotsSection({ wallet, address, entry }: { wallet: UseWallet; address: string; entry: chainApi.ProxyDelegateEntry }) {
+function BallotsSection({ wallet, entry }: { wallet: UseWallet; entry: chainApi.ProxyDelegateEntry }) {
   const [rounds, setRounds] = useState<chainApi.ChainRound[] | null>(null);
   const [error, setError] = useState("");
 
@@ -329,7 +332,7 @@ function BallotsSection({ wallet, address, entry }: { wallet: UseWallet; address
       {rounds && rounds.length === 0 && <p className="px-5 py-3 text-[11px] text-text-muted">No proxy delegation round is open.</p>}
       <div className="divide-y divide-border-subtle">
         {rounds?.map((round) => (
-          <RoundBallot key={round.vote_round_id} wallet={wallet} address={address} entry={entry} round={round} />
+          <RoundBallot key={round.vote_round_id} wallet={wallet} entry={entry} round={round} />
         ))}
       </div>
     </section>
@@ -339,12 +342,10 @@ function BallotsSection({ wallet, address, entry }: { wallet: UseWallet; address
 /** One round's stored ballot, or the form that sends it. */
 function RoundBallot({
   wallet,
-  address,
   entry,
   round,
 }: {
   wallet: UseWallet;
-  address: string;
   entry: chainApi.ProxyDelegateEntry;
   round: chainApi.ChainRound;
 }) {
@@ -377,7 +378,7 @@ function RoundBallot({
     setError("");
     try {
       const options = proposals.map((_, i) => choices[i]);
-      const result = await cosmosTx.submitDelegateBallot(chainApi.getApiBase(), wallet.signer, roundId, options, sameAccount(address));
+      const result = await cosmosTx.submitDelegateBallot(chainApi.getApiBase(), wallet.signer, roundId, options, sameAccount(entry.address));
       if (result.code !== 0) throw new Error(result.log || `Transaction failed with code ${result.code}`);
       setConfirming(false);
       await loadBallot();
@@ -446,12 +447,10 @@ function RoundBallot({
 /** Retires an ACTIVE entry for good, after a confirmation. */
 function RetireSection({
   wallet,
-  address,
   entry,
   onRetired,
 }: {
   wallet: UseWallet;
-  address: string;
   entry: chainApi.ProxyDelegateEntry;
   onRetired: () => Promise<void>;
 }) {
@@ -465,7 +464,7 @@ function RetireSection({
     setSending(true);
     setError("");
     try {
-      const result = await cosmosTx.retireDelegate(chainApi.getApiBase(), wallet.signer, sameAccount(address));
+      const result = await cosmosTx.retireDelegate(chainApi.getApiBase(), wallet.signer, sameAccount(entry.address));
       if (result.code !== 0) throw new Error(result.log || `Transaction failed with code ${result.code}`);
       await onRetired();
     } catch (err) {
