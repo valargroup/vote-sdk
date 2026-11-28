@@ -83,46 +83,21 @@ who proposes the action, and once the coordinator threshold is met the native
 
 ## Proxy Delegation Actions
 
-Four payloads manage proxy delegation (`docs/proxy-delegation/contracts-v1.md`
-sections 2.4 and 5.5). Until proxy delegation is enabled at the v1.7.0
-upgrade, the chain rejects all four payloads as unsupported.
+Four payloads manage proxy delegation: `MsgRegisterDelegate`,
+`MsgSetProxyDelegationParams`, `MsgSetProxyDelegationPause` and
+`MsgSetDelegateStatus`. Their fields, effects, error codes and events are in
+`docs/proxy-delegation/contracts-v1.md` sections 2.4 and 5.5. Until proxy
+delegation is enabled at the v1.7.0 upgrade, the chain rejects all four
+payloads as unsupported.
 
-**Approval floor.** The four payloads execute only with at least
-`max(2, threshold)` distinct current coordinator approvals. They never execute
-inside the proposing transaction, even at threshold 1, so proxy delegation
-needs at least two vote managers in the coordinator policy. Other actions keep
-their threshold.
+**Approval floor.** These actions need `max(2, threshold)` approvals, so they
+never execute inside the proposing transaction and need at least two vote
+managers in the coordinator policy.
 
-`MsgRegisterDelegate` registers a delegate's `sv1` account with its X handle
-and the id of its marker post, `MsgSetProxyDelegationParams` sets
-`max_delegates` (0 closes registration), `MsgSetProxyDelegationPause` pauses
-new delegation batches, and `MsgSetDelegateStatus` suspends, lifts or retires
-delegates. Their fields, bounds, error codes and events are in contracts-v1
-sections 2.4 and 5.5.
-
-**Registering a delegate.** The proposer reads the delegate's X post first:
-its whole text must be `zcash-vote-delegate v1 <address>` with the delegate's
-own address, and the post must belong to the handle being registered. The
-approver checks the same post. The chain checks neither; it only keeps one
-live entry per handle and per address.
-
-From the CLI:
-
-```bash
-svoted tx vote propose-register-delegate <sv1-address> <handle> <post-id> --from <key>
-svoted tx vote set-proxy-delegation-params --max-delegates 2000 --from <key>
-svoted tx vote set-proxy-delegation-pause true --from <key>
-svoted tx vote set-delegate-status suspend --delegate 17 --delegate 18 --reason 1 --from <key>
-svoted tx vote set-delegate-status lift --delegate 17 --reason 4 --from <key>
-svoted tx vote set-delegate-status retire --delegate 18 --reason 2 --from <key>
-```
-
-Each command only proposes the action, which then waits for other
-coordinators to approve it with `approve-coordinator-action`.
-
-A delegate retires its own entry with a standard transaction signed by its
-account, `svoted tx vote retire-delegate --from <key>`; a suspended entry
-cannot retire itself.
+**Registering a delegate.** Before proposing or approving
+`MsgRegisterDelegate`, read the delegate's X post: it must be the marker for
+the delegate's address (contracts-v1 section 11.5) and belong to the handle
+being registered. The chain checks neither.
 
 ## Actions Outside Coordinator Multisig
 
