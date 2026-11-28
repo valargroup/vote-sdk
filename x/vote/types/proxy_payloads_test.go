@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	errorsmod "cosmossdk.io/errors"
-	"github.com/cosmos/cosmos-sdk/types/bech32"
 	"github.com/stretchr/testify/require"
 
 	svtest "github.com/valargroup/vote-sdk/testutil"
@@ -39,9 +38,9 @@ func validStatusPayload() *types.MsgSetDelegateStatus {
 	}
 }
 
-// TestMsgRegisterDelegateValidateBasic checks the register payload's §2.5
-// rules, every failure code 9 (§6): the canonical sv address of a 20-byte
-// account, and a canonical X handle and post id.
+// TestMsgRegisterDelegateValidateBasic checks that the register payload
+// applies its §2.5 rules, one failure per field, each code 9 (§6). The
+// vector tests cover each canonical form in full.
 func TestMsgRegisterDelegateValidateBasic(t *testing.T) {
 	address := proxytest.Bech32(proxytest.Address("alice"))
 	valid := func() *types.MsgRegisterDelegate {
@@ -49,27 +48,15 @@ func TestMsgRegisterDelegateValidateBasic(t *testing.T) {
 	}
 	require.NoError(t, valid().ValidateBasic())
 
-	long, err := bech32.ConvertAndEncode("sv", make([]byte, 32))
-	require.NoError(t, err)
-	otherPrefix, err := bech32.ConvertAndEncode("cosmos", proxytest.Address("alice"))
-	require.NoError(t, err)
 	for _, c := range []struct {
 		name   string
 		mutate func(*types.MsgRegisterDelegate)
 		want   string
 	}{
 		{"empty creator", func(m *types.MsgRegisterDelegate) { m.Creator = "" }, "creator"},
-		{"address not bech32", func(m *types.MsgRegisterDelegate) { m.Address = "sv1" }, "is not bech32"},
-		{"address of 32 bytes", func(m *types.MsgRegisterDelegate) { m.Address = long }, "must be 20 bytes under prefix sv"},
-		{"address under another prefix", func(m *types.MsgRegisterDelegate) { m.Address = otherPrefix }, "must be 20 bytes under prefix sv"},
 		{"uppercase address", func(m *types.MsgRegisterDelegate) { m.Address = strings.ToUpper(address) }, "not in canonical lowercase form"},
-		{"empty handle", func(m *types.MsgRegisterDelegate) { m.Handle = "" }, "handle must be 1..15 bytes, got 0"},
-		{"16-byte handle", func(m *types.MsgRegisterDelegate) { m.Handle = "a123456789012345" }, "got 16"},
 		{"uppercase handle", func(m *types.MsgRegisterDelegate) { m.Handle = "Alice" }, `handle "Alice" is not canonical`},
-		{"GitHub handle", func(m *types.MsgRegisterDelegate) { m.Handle = "alice-example" }, "not canonical"},
 		{"proof id with a leading zero", func(m *types.MsgRegisterDelegate) { m.ProofId = "0179" }, `proof_id "0179" has a leading zero`},
-		{"21-digit proof id", func(m *types.MsgRegisterDelegate) { m.ProofId = "123456789012345678901" }, "got 21"},
-		{"gist id", func(m *types.MsgRegisterDelegate) { m.ProofId = "abcdef" }, "not canonical"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			msg := valid()
