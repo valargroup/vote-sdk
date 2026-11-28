@@ -19,7 +19,6 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - Times are unix seconds (`uint64`) taken from block time.
 - Hex is lowercase, except `tx_hash`, which is uppercase. Base64 is standard with padding.
 - Wallet list signatures (§12.3) are Ed25519, verified with ZIP-215 rules: CometBFT `crypto/ed25519` in Go, `ed25519-zebra` or `ed25519-consensus` in Rust. The chain verifies no Ed25519 signature.
-  - **Signature failures**, in CometBFT's order: the public key does not decode (`PublicKeyNotOnCurve`), `S` is not canonical (`ScalarNotCanonical`), `R` does not decode (`CommitmentNotOnCurve`), the equation fails (`EquationMismatch`).
 
 **Errors surface their registered code.** `cosmossdk.io/errors` derives the ABCI code by following `Cause()`, not Go's `Unwrap()`, so an error wrapped with `fmt.Errorf("%w", ...)` reports code 1 in codespace `undefined`. So:
 - every error reachable from 0x09, the delegate messages and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare;
@@ -761,7 +760,7 @@ The vector set is three files. Each has one home repo and is copied wherever ano
 
 | File | Home | SHA-256 |
 |---|---|---|
-| `proxy_delegation_v1.json`, the client file | zcash_voting, `zcash_vote_delegate/test-vectors/` | `a29cc11236a4f96de60abe5e3484227d5888a2463db32f9e61937a73bf2caeaa` |
+| `proxy_delegation_v1.json`, the client file | zcash_voting, `zcash_vote_delegate/test-vectors/` | `fea10cc1a191e163b377d8d62f2b364c816c05cab892212e805842d624a32339` |
 | `proxy_delegation_chain_v1.json`, the chain file | vote-sdk, `testutil/testdata/` | `cbeaa12d18039607950516aa06cd511e24aac9300152ea3d9dc74b61ba6c8fbf` |
 | `proxy_delegation_circuit_v1.json`, the circuit file | voting-circuits, `test-vectors/` | `6293658ba866a7738f5d34ae5364559938b8f3b3b8175bbd77ac6b3431e5b883` |
 

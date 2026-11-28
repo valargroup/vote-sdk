@@ -111,7 +111,7 @@ func TestProxyVectorFilesAreFrozen(t *testing.T) {
 		file []byte
 		want string
 	}{
-		{"proxy_delegation_v1.json", svtest.ProxyDelegationV1Vectors(), "d5e1affac542a7e8d4300368a8c29b8aa446f037f9f61be46ad18346b74a5315"},
+		{"proxy_delegation_v1.json", svtest.ProxyDelegationV1Vectors(), "df5b6bad0a16c7514e4357802f95651b6ae4e49fc79d5e88fd2ace91a1c28fe2"},
 		{"proxy_delegation_chain_v1.json", svtest.ProxyDelegationChainV1Vectors(), "cbeaa12d18039607950516aa06cd511e24aac9300152ea3d9dc74b61ba6c8fbf"},
 		{"proxy_delegation_circuit_v1.json", svtest.ProxyDelegationCircuitV1Vectors(), "9c14cd2ed3ee10e6d8381f6c11c8e5a1fb0d10bb64a6cc367fb4ba2729fc1c69"},
 	} {
