@@ -12,11 +12,8 @@ import { base64ToBytes, bytesToBase64 } from "../utils/attestEntry";
 import { parseWalletListDraft, walletListPayload } from "../utils/walletList";
 
 // The vizor_list vector: Vizor's two-row list for zvote-1, signed by the
-// deterministic "valargroup" test key. Typed here rather than from the JSON,
-// so a vendored file in another format fails the test, not the type check.
-const VECTOR = (clientVectors as unknown as {
-  wallet_list_payload: Array<{ inputs: { signer_secret_seed: string }; expected: { document: string | null } }>;
-}).wallet_list_payload[0];
+// deterministic "valargroup" test key.
+const VECTOR = clientVectors.wallet_list_payload[0];
 const DOCUMENT = VECTOR.expected.document!;
 const LIST = parseWalletListDraft(DOCUMENT).list;
 const SEED = Uint8Array.from(VECTOR.inputs.signer_secret_seed.match(/../g)!, (byte) => parseInt(byte, 16));
