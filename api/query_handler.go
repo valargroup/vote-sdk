@@ -82,9 +82,9 @@ func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Conte
 	router.Handle("/shielded-vote/v1/delegates", trace(requireProxyEnabled(qh.handleProxyDelegates))).Methods("GET")
 	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(requireProxyEnabled(qh.handleProxyDelegateByAddress))).Methods("GET")
 	router.Handle("/shielded-vote/v1/delegates/{index}", trace(requireProxyEnabled(qh.handleProxyDelegate))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegate-ballots/{round_id}", trace(http.HandlerFunc(qh.handleDelegateBallots))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegate-ballots/{round_id}", trace(requireProxyEnabled(qh.handleDelegateBallots))).Methods("GET")
 	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(requireProxyEnabled(qh.handleProxyDelegationParams))).Methods("GET")
-	router.Handle("/shielded-vote/v1/height", trace(http.HandlerFunc(qh.handleHeight))).Methods("GET")
+	router.Handle("/shielded-vote/v1/height", trace(requireProxyEnabled(qh.handleHeight))).Methods("GET")
 }
 
 // queryHandler handles query REST endpoints by delegating to the gRPC query
@@ -199,9 +199,6 @@ type latestTreeWithHeight struct {
 // {"height":"<decimal>"}: ABCI Info's last_block_height, the version a
 // latest-state query reads (contracts-v1 §8).
 func (qh *queryHandler) handleHeight(w http.ResponseWriter, r *http.Request) {
-	if !ensureProxyDelegationEnabled(w) {
-		return
-	}
 	node, err := qh.clientCtx.GetNode()
 	if err != nil {
 		writeQueryError(w, err)
@@ -517,9 +514,6 @@ func newDelegateEntryJSON(entry *types.ProxyDelegateEntry) *delegateEntryJSON {
 // handleDelegateBallots serves a page of a round's delegate ballots
 // (DelegateBallots, contracts-v1 §8).
 func (qh *queryHandler) handleDelegateBallots(w http.ResponseWriter, r *http.Request) {
-	if !ensureProxyDelegationEnabled(w) {
-		return
-	}
 	roundID := parseRoundID(w, r)
 	if roundID == nil {
 		return
@@ -532,14 +526,8 @@ func (qh *queryHandler) handleDelegateBallots(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-
 	req := &types.QueryDelegateBallotsRequest{VoteRoundId: roundID, StartAfter: startAfter, Limit: limit}
-	resp := &types.QueryDelegateBallotsResponse{}
-	if err := qh.abciQuery("/svote.v1.Query/DelegateBallots", req, resp); err != nil {
-		writeQueryError(w, err)
-		return
-	}
-	writeProtoJSON(w, resp)
+	qh.serveQuery(w, "/svote.v1.Query/DelegateBallots", req, &types.QueryDelegateBallotsResponse{})
 }
 
 // handleProxyDelegationParams serves the registry params and the next
