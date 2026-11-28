@@ -19,7 +19,6 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - Times are unix seconds (`uint64`) taken from block time.
 - Hex is lowercase, except `tx_hash`, which is uppercase. Base64 is standard with padding.
 - Wallet list signatures (§12.3) are Ed25519, verified with ZIP-215 rules: CometBFT `crypto/ed25519` in Go, `ed25519-zebra` or `ed25519-consensus` in Rust. The chain verifies no Ed25519 signature.
-  - **Key rule.** A signer key must decode to a curve point (`NotOnCurve`), re-encode to the same bytes (`NonCanonical`), not be of small order (`SmallOrder`) and be torsion-free, `[ℓ]A = O` (`NotTorsionFree`), checked in that order.
   - **Signature failures**, in CometBFT's order: the public key does not decode (`PublicKeyNotOnCurve`), `S` is not canonical (`ScalarNotCanonical`), `R` does not decode (`CommitmentNotOnCurve`), the equation fails (`EquationMismatch`).
 
 **Errors surface their registered code.** `cosmossdk.io/errors` derives the ABCI code by following `Cause()`, not Go's `Unwrap()`, so an error wrapped with `fmt.Errorf("%w", ...)` reports code 1 in codespace `undefined`. So:
@@ -619,7 +618,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 3. an index, `17` or `#17`, in canonical decimal of at least 1;
 4. a fingerprint: 16 bech32 characters in either case, grouped by `-` or not.
 
-An address or fingerprint matches the cached live entry with that address, and an index matches its entry. The wallet never fetches a post.
+An address or fingerprint matches that address's live entry, or its newest retired entry when it has none, and an index matches its entry. The wallet never fetches a post.
 
 There is no handle index and no server-side search: the handle a wallet shows at confirm comes from the proven entry.
 
