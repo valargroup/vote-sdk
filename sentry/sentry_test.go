@@ -157,7 +157,7 @@ func TestScrubSensitiveRequestEvent(t *testing.T) {
 // TestScrubEventDropsRequestBodyQueryAndCookies checks that no event keeps a
 // request body, query string or cookie, on any route.
 func TestScrubEventDropsRequestBodyQueryAndCookies(t *testing.T) {
-	for _, route := range []string{"/shielded-vote/v1/reveal-share", "/shielded-vote/v1/delegate-op", "/api/voting-config"} {
+	for _, route := range []string{"/shielded-vote/v1/reveal-share", "/shielded-vote/v1/proxy-delegation-batch", "/api/voting-config"} {
 		event := scrubEvent(&sentrylib.Event{Request: &sentrylib.Request{
 			URL:         "https://chain.example" + route,
 			Method:      "POST",
@@ -557,7 +557,7 @@ func TestRouteTracingReducesRequestsToRoute(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	router.Handle("/shielded-vote/v1/delegates/{index}", handler).Methods(http.MethodGet)
-	router.Handle("/shielded-vote/v1/delegate-op", handler).Methods(http.MethodPost)
+	router.Handle("/shielded-vote/v1/proxy-delegation-batch", handler).Methods(http.MethodPost)
 
 	// Built, not written out, so source lines Sentry quotes from this file
 	// in the panic's stack trace never contain it.
@@ -565,8 +565,8 @@ func TestRouteTracingReducesRequestsToRoute(t *testing.T) {
 	for _, req := range []*http.Request{
 		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/"+index+"?start_after="+index, nil),
 		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/"+index+"?panic=1", nil),
-		httptest.NewRequest(http.MethodPost, "/shielded-vote/v1/delegate-op",
-			strings.NewReader(`{"ballot":{"delegate_index":`+index+`}}`)),
+		httptest.NewRequest(http.MethodPost, "/shielded-vote/v1/proxy-delegation-batch",
+			strings.NewReader(`{"expiry_height":`+index+`}`)),
 	} {
 		router.ServeHTTP(httptest.NewRecorder(), req)
 	}
@@ -576,8 +576,8 @@ func TestRouteTracingReducesRequestsToRoute(t *testing.T) {
 		t.Fatalf("sent %d events, want 3 transactions and 1 panic", len(events))
 	}
 	routes := map[string]bool{
-		"http://example.com/shielded-vote/v1/delegates/{index}": true,
-		"http://example.com/shielded-vote/v1/delegate-op":       true,
+		"http://example.com/shielded-vote/v1/delegates/{index}":      true,
+		"http://example.com/shielded-vote/v1/proxy-delegation-batch": true,
 	}
 	for _, event := range events {
 		if event.Request == nil {

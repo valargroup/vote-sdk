@@ -363,9 +363,10 @@ func StartSpan(ctx context.Context, operation, description string, tags map[stri
 // http.server transaction, as sentryhttp does, but by its gorilla/mux route
 // template, such as "GET /shielded-vote/v1/share-status/{roundId}/{nullifier}",
 // never by the raw path, which carries round ids, nullifiers, hashes and
-// delegate indices and keys (plan PRV-6). The template names the transaction
-// and is the URL of every event the request reports, its transaction and any
-// panic. It recovers panics, re-panicking when repanic is set.
+// delegate indices and addresses (plan PRV-6). The template names the
+// transaction and is the URL of every event the request reports, its
+// transaction and any panic. It recovers panics, re-panicking when repanic is
+// set.
 func RouteTracing(repanic bool) func(http.Handler) http.Handler {
 	traced := sentryhttp.New(sentryhttp.Options{Repanic: repanic})
 	return func(next http.Handler) http.Handler {
