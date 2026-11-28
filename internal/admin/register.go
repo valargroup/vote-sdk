@@ -25,7 +25,10 @@ type registerPayloadWire struct {
 	Timestamp       int64  `json:"timestamp"`
 }
 
-func marshalRegisterPayloadWire(payload registerPayloadWire) ([]byte, error) {
+// marshalRegisterPayloadWire writes a join or delegate request's signed
+// text: payload as compact JSON in its struct's field order, without HTML
+// escaping, as the request's signer builds it.
+func marshalRegisterPayloadWire(payload any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

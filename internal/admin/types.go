@@ -1,15 +1,16 @@
 // Package admin proxies canonical voting config and exposes HTTP endpoints for
-// validator join registration (pending queue in SQLite).
+// validator join and proxy delegate registration (pending queues in SQLite).
 package admin
 
 import "time"
 
 // PendingRegistrationTTL is how long an operator remains in the pending join
-// queue before the row expires (SQLite; not configurable).
+// queue, or a delegate in the pending delegate queue, before the row expires
+// (SQLite; not configurable).
 const PendingRegistrationTTL = 7 * 24 * time.Hour
 
-// PendingEvictionSweepInterval is how often expired pending_registrations rows
-// are deleted (not configurable).
+// PendingEvictionSweepInterval is how often expired pending_registrations and
+// pending_delegates rows are deleted (not configurable).
 const PendingEvictionSweepInterval = time.Hour
 
 // VotingConfigRefreshInterval is how often the admin re-fetches static
@@ -73,4 +74,16 @@ type PendingRegistration struct {
 	Moniker         string `json:"moniker"`
 	RequestedAt     int64  `json:"requested_at"`
 	ExpiresAt       int64  `json:"expires_at"`
+}
+
+// PendingDelegate is a row in pending_delegates and the API shape for
+// GET /api/pending-delegates: a delegate's signed request for coordinators
+// to register it (proxy delegation contracts-v1, revised registration).
+type PendingDelegate struct {
+	Address     string `json:"address"`
+	Handle      string `json:"handle"`
+	ProofURL    string `json:"proof_url"`
+	ProofID     string `json:"proof_id"`
+	RequestedAt int64  `json:"requested_at"`
+	ExpiresAt   int64  `json:"expires_at"`
 }

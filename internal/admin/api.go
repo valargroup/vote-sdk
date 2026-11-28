@@ -14,7 +14,7 @@ func RegisterRoutes(
 	getAdmin func() *Admin,
 	logger log.Logger,
 ) {
-	h := &apiHandler{getAdmin: getAdmin, logger: logger}
+	h := &apiHandler{getAdmin: getAdmin, logger: logger, router: router}
 	router.HandleFunc("/api/voting-config", h.handleGetVotingConfig).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/pir-update-proposal", h.handlePIRUpdateProposal).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/pir-update-prs", h.handlePIRUpdatePR).Methods("POST", "OPTIONS")
@@ -22,11 +22,16 @@ func RegisterRoutes(
 	router.HandleFunc("/api/config-prs", h.handleCreateConfigPR).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/register-validator", h.handleRegisterValidator).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/pending-validators", h.handleGetPendingValidators).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/register-delegate", h.handleRegisterDelegate).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/pending-delegates", h.handleGetPendingDelegates).Methods("GET", "OPTIONS")
 }
 
 type apiHandler struct {
 	getAdmin func() *Admin
 	logger   log.Logger
+	// router serves the node's own REST routes, which the delegate queue
+	// reads in process (see liveDelegateIndex).
+	router http.Handler
 }
 
 func corsHeaders(w http.ResponseWriter) {

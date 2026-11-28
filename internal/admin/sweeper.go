@@ -7,8 +7,8 @@ import (
 	"cosmossdk.io/log"
 )
 
-// RunPendingSweeper periodically deletes expired pending_registrations rows.
-// It blocks until ctx is cancelled.
+// RunPendingSweeper periodically deletes expired pending_registrations and
+// pending_delegates rows. It blocks until ctx is cancelled.
 func RunPendingSweeper(ctx context.Context, a *Admin, interval time.Duration, logger log.Logger) {
 	if a == nil || a.Store() == nil || interval <= 0 {
 		return
