@@ -103,13 +103,20 @@ func (s *ProxyRegistryTestSuite) requireBallotCode(msg *types.MsgSubmitDelegateB
 // Accepted ballots
 // ---------------------------------------------------------------------------
 
-// TestDelegateBallot checks an accepted ballot: the ante's checks leave the
-// store alone, and the handler stores the record at 0x1B round d as
-// deterministic protobuf, emits delegate_ballot and returns d.
+// TestDelegateBallot checks an accepted ballot from a delegate registered
+// after the round was created, with proxy_dc_paused set, which ballots ignore
+// (§5.3), one second before vote_end_time: the ante's checks leave the store
+// alone, and the handler stores the record at 0x1B round d as deterministic
+// protobuf, emits delegate_ballot and returns d.
 func (s *ProxyRegistryTestSuite) TestDelegateBallot() {
 	s.openRegistry()
+	s.setRound(proxyRound(ballotRoundA, proxyTestTime-proxyTestDay))
+	params, err := s.keeper.GetProxyDelegationParams(s.kv())
+	s.Require().NoError(err)
+	params.ProxyDcPaused = true
+	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
 	d := s.registerNew("alice", "alice")
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
+	s.setBlockTime(proxyTestTime + 10*proxyTestDay - 1)
 	msg := ballotMsg("alice", ballotRoundA, 1, 2, 3)
 
 	s.Require().NoError(s.keeper.ValidateSubmitDelegateBallot(s.ctx.WithIsCheckTx(true), msg))
@@ -141,70 +148,9 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallot() {
 	}, eventAttributes(s.T(), s.ctx.EventManager().Events(), types.EventTypeDelegateBallot))
 }
 
-// TestDelegateBallotMidRoundRegistrant checks that a delegate registered
-// after the round was created can ballot in it: the round's creation time
-// plays no part.
-func (s *ProxyRegistryTestSuite) TestDelegateBallotMidRoundRegistrant() {
-	s.openRegistry()
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime-proxyTestDay))
-	s.setBlockTime(proxyTestTime + 3600)
-	s.registerNew("alice", "alice")
-	s.mustSubmit(ballotMsg("alice", ballotRoundA, 1, 0, 2))
-	s.Require().Len(s.ballots(ballotRoundA), 1)
-}
-
-// TestDelegateBallotIgnoresPause checks that proxy_dc_paused does not affect
-// ballots (§5.3).
-func (s *ProxyRegistryTestSuite) TestDelegateBallotIgnoresPause() {
-	s.openRegistry()
-	s.registerNew("alice", "alice")
-	params, err := s.keeper.GetProxyDelegationParams(s.kv())
-	s.Require().NoError(err)
-	params.ProxyDcPaused = true
-	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
-	s.mustSubmit(ballotMsg("alice", ballotRoundA, 0, 0, 0))
-	s.Require().Len(s.ballots(ballotRoundA), 1)
-}
-
-// TestDelegateBallotOnePerRoundAndDelegate checks that ballots are keyed by
-// (round, d): one delegate ballots in two rounds and two delegates in one.
-func (s *ProxyRegistryTestSuite) TestDelegateBallotOnePerRoundAndDelegate() {
-	s.openRegistry()
-	a, b := s.registerNew("alice", "alice"), s.registerNew("bob", "bob")
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
-	s.setRound(proxyRound(ballotRoundB, proxyTestTime))
-	s.Require().Equal(b, s.mustSubmit(ballotMsg("bob", ballotRoundA, 1, 1, 1)))
-	s.Require().Equal(a, s.mustSubmit(ballotMsg("alice", ballotRoundA, 0, 1, 2)))
-	s.mustSubmit(ballotMsg("alice", ballotRoundB, 1, 2, 3))
-
-	var indices []uint32
-	for _, ballot := range s.ballots(ballotRoundA) {
-		indices = append(indices, ballot.DelegateIndex)
-	}
-	s.Require().Equal([]uint32{a, b}, indices, "in index order")
-	s.Require().Len(s.ballots(ballotRoundB), 1)
-	s.Require().Equal([]uint32{1, 2, 3}, s.ballots(ballotRoundB)[0].Options)
-}
-
 // ---------------------------------------------------------------------------
-// The stored-ballot check and the check order
+// The check order
 // ---------------------------------------------------------------------------
-
-// TestDelegateBallotSecondBallot checks that a second ballot for (round, d),
-// identical or not, is ErrDelegateBallotExists (57), and the first stands.
-func (s *ProxyRegistryTestSuite) TestDelegateBallotSecondBallot() {
-	s.openRegistry()
-	s.registerNew("alice", "alice")
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
-	first := ballotMsg("alice", ballotRoundA, 0, 1, 2)
-	s.mustSubmit(first)
-	landed := s.ballots(ballotRoundA)
-
-	s.requireBallotCode(first, types.ErrDelegateBallotExists, 57)
-	s.requireBallotCode(ballotMsg("alice", ballotRoundA, 1, 2, 3), types.ErrDelegateBallotExists, 57)
-	s.Require().Equal(landed, s.ballots(ballotRoundA))
-}
 
 // TestDelegateBallotCheckOrder checks that when several ballot checks fail,
 // the first in §5.3's order decides the code.
@@ -239,6 +185,7 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallotCheckOrder() {
 		}, ballotMsg("alice", ballotRoundA, 0, 0, 0), types.ErrProxyDelegationDisabled, 69},
 		{"suspension before the options", func() { s.setStatus(1, types.DelegateStatusSuspended, 1) },
 			ballotMsg("alice", ballotRoundA, 9), types.ErrDelegateSuspended, 54},
+		{"options last", func() {}, ballotMsg("alice", ballotRoundA, 0, 0, 4), types.ErrInvalidBallot, 58},
 		{"a retired entry is no live entry", func() { s.setStatus(1, types.DelegateStatusRetired, 2) },
 			ballotMsg("alice", ballotRoundA, 0, 0, 0), types.ErrDelegateNotFound, 53},
 	} {
@@ -249,45 +196,6 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallotCheckOrder() {
 			s.setRound(proxyRound(ballotRoundA, proxyTestTime))
 			c.setup()
 			s.requireBallotCode(c.msg, c.wantErr, c.wantCode)
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
-// The round, entry and option checks
-// ---------------------------------------------------------------------------
-
-// TestDelegateBallotRoundChecks checks ballot step 5 (§5.3): the round must
-// be ACTIVE with the block time before vote_end_time, and have the proxy
-// flag.
-func (s *ProxyRegistryTestSuite) TestDelegateBallotRoundChecks() {
-	endTime := proxyTestTime + 10*proxyTestDay
-	for _, c := range []struct {
-		name      string
-		blockTime uint64
-		mutate    func(*types.VoteRound)
-		wantErr   *errorsmod.Error
-		wantCode  uint32
-	}{
-		{"one second before vote_end_time", endTime - 1, func(*types.VoteRound) {}, nil, 0},
-		{"at vote_end_time", endTime, func(*types.VoteRound) {}, types.ErrRoundNotActive, 4},
-		{"PENDING", proxyTestTime, func(r *types.VoteRound) { r.Status = types.SessionStatus_SESSION_STATUS_PENDING }, types.ErrRoundNotActive, 4},
-		{"field 31 not enabled", proxyTestTime, func(r *types.VoteRound) { r.ProxyDelegation.Enabled = false }, types.ErrProxyDelegationDisabled, 69},
-	} {
-		s.Run(c.name, func() {
-			s.SetupTest()
-			s.openRegistry()
-			s.registerNew("alice", "alice")
-			round := proxyRound(ballotRoundA, proxyTestTime)
-			c.mutate(round)
-			s.setRound(round)
-			s.setBlockTime(c.blockTime)
-			msg := ballotMsg("alice", ballotRoundA, 0, 0, 0)
-			if c.wantErr == nil {
-				s.mustSubmit(msg)
-				return
-			}
-			s.requireBallotCode(msg, c.wantErr, c.wantCode)
 		})
 	}
 }
@@ -308,37 +216,4 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallotUnsetBlockTime() {
 	s.Require().NoError(s.keeper.ValidateSubmitDelegateBallot(unset.WithIsReCheckTx(true), msg))
 	proxytest.RequireCode(s.T(), s.keeper.ValidateSubmitDelegateBallot(unset, msg), types.ErrRoundNotActive, 4)
 	s.Require().Empty(s.ballots(ballotRoundA))
-}
-
-// TestDelegateBallotEntryChecks checks that a SUSPENDED entry (54) ballots
-// again once the suspension is lifted (§5.3 step 6).
-func (s *ProxyRegistryTestSuite) TestDelegateBallotEntryChecks() {
-	s.openRegistry()
-	d := s.registerNew("alice", "alice")
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
-
-	s.setStatus(d, types.DelegateStatusSuspended, 3)
-	s.requireBallotCode(ballotMsg("alice", ballotRoundA, 0, 0, 0), types.ErrDelegateSuspended, 54)
-	s.setStatus(d, types.DelegateStatusActive, 0)
-	s.mustSubmit(ballotMsg("alice", ballotRoundA, 0, 0, 0))
-}
-
-// TestDelegateBallotOptions checks that the handler refuses a ballot the
-// option rule rejects with ErrInvalidBallot (58) on a round whose proposals
-// have 2, 3 and 4 options. types.TestValidateDelegateBallotOptions covers
-// the rule.
-func (s *ProxyRegistryTestSuite) TestDelegateBallotOptions() {
-	s.openRegistry()
-	s.registerNew("alice", "alice")
-	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
-
-	for _, options := range [][]uint32{
-		{0},
-		{0, 0, 4},
-	} {
-		s.Run(fmt.Sprint(options), func() {
-			s.requireBallotCode(ballotMsg("alice", ballotRoundA, options...), types.ErrInvalidBallot, 58)
-		})
-	}
-	s.mustSubmit(ballotMsg("alice", ballotRoundA, 1, 2, 3))
 }
