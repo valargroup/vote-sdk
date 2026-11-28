@@ -1,14 +1,17 @@
 package types
 
-import errorsmod "cosmossdk.io/errors"
+import (
+	errorsmod "cosmossdk.io/errors"
+	"github.com/cosmos/cosmos-sdk/types/bech32"
+)
 
 // MaxProxyDelegationDCs is the most DCs one 0x09 batch carries: one per DC
 // slot (contracts-v1 §2.1, §10).
 const MaxProxyDelegationDCs = 8
 
 // ProxyDelegationVersion is capability field 4 once proxy delegation is
-// enabled: tags 0x09 and 0x0B with 8 DC slots per registration
-// (contracts-v1 §8). It is 0 while dormant.
+// enabled: tag 0x09 with 8 DC slots per registration, and the delegate
+// messages (contracts-v1 §8). It is 0 while dormant.
 const ProxyDelegationVersion uint32 = 1
 
 // PoolProposalID is the proposal id of a pool share: a 0x04 reveal with it
@@ -21,29 +24,17 @@ const PoolProposalID uint32 = 0
 // depth 24 (contracts-v1 §5.1 step 5).
 const ProxyMaxTreePosition uint64 = 1<<24 - 1
 
-// MaxDelegateAttestations is the most verifier attestations one delegate
-// registration carries (contracts-v1 §2.2).
-const MaxDelegateAttestations = 16
+// DelegateAddressHRP is the bech32 prefix of a delegate's account address,
+// the chain's account prefix (contracts-v1 §2.5).
+const DelegateAddressHRP = "sv"
 
-// MaxDelegateAttestationSeconds is the longest validity window of a delegate
-// attestation: 72 hours (contracts-v1 §2.5).
-const MaxDelegateAttestationSeconds uint64 = 259200
-
-// DelegateProviderX is the provider code of an X account (contracts-v1 §2.2).
-const DelegateProviderX uint32 = 1
-
-// DelegateProviderGitHub is the provider code of a GitHub account
-// (contracts-v1 §2.2).
-const DelegateProviderGitHub uint32 = 2
+// DelegateAddressLen is the length of a delegate's account address.
+const DelegateAddressLen = 20
 
 // MaxDelegates is the largest max_delegates the params accept, so the
 // largest registry (contracts-v1 §2.5), the size routing at the tally
 // transition is measured up to.
 const MaxDelegates uint32 = 2000
-
-// MaxProxyVerifiers is the most verifiers the registry params list
-// (contracts-v1 §2.4).
-const MaxProxyVerifiers = 16
 
 // The status of a delegate entry (contracts-v1 §3.1). A live entry is ACTIVE
 // or SUSPENDED; RETIRED is final.
@@ -66,11 +57,11 @@ const (
 
 // The public reason codes of MsgSetDelegateStatus (contracts-v1 §2.4).
 const (
-	DelegateStatusReasonImpersonation  uint32 = 1
-	DelegateStatusReasonKeyLost        uint32 = 2
-	DelegateStatusReasonLegal          uint32 = 3
-	DelegateStatusReasonVerifierReview uint32 = 4
-	DelegateStatusReasonOther          uint32 = 99
+	DelegateStatusReasonImpersonation     uint32 = 1
+	DelegateStatusReasonKeyLost           uint32 = 2
+	DelegateStatusReasonLegal             uint32 = 3
+	DelegateStatusReasonCoordinatorReview uint32 = 4
+	DelegateStatusReasonOther             uint32 = 99
 )
 
 // MinProxyCoordinatorApprovals is the approval floor of contracts-v1 §5.5:
@@ -78,58 +69,63 @@ const (
 // vote-manager approvals, so they never execute in the proposing tx.
 const MinProxyCoordinatorApprovals uint32 = 2
 
-// ValidateDelegateHandle checks that handle is the canonical form of an
-// account name at provider (contracts-v1 §2.5): for X, 1 to 15 bytes of
-// [a-z0-9_]; for GitHub, 1 to 39 bytes of [a-z0-9-] with no leading or
-// trailing hyphen. A failure is ErrInvalidField.
-func ValidateDelegateHandle(provider uint32, handle string) error {
-	var (
-		maxLen int
-		extra  byte
-	)
-	switch provider {
-	case DelegateProviderX:
-		maxLen, extra = 15, '_'
-	case DelegateProviderGitHub:
-		maxLen, extra = 39, '-'
-	default:
-		return errorsmod.Wrapf(ErrInvalidField, "provider must be %d or %d, got %d", DelegateProviderX, DelegateProviderGitHub, provider)
-	}
-	if n := len(handle); n == 0 || n > maxLen {
-		return errorsmod.Wrapf(ErrInvalidField, "handle must be 1..%d bytes, got %d", maxLen, n)
+// ValidateDelegateHandle checks that handle is the canonical form of an X
+// account name (contracts-v1 §2.5): 1 to 15 bytes of [a-z0-9_]. A failure is
+// ErrInvalidField.
+func ValidateDelegateHandle(handle string) error {
+	if n := len(handle); n == 0 || n > 15 {
+		return errorsmod.Wrapf(ErrInvalidField, "handle must be 1..15 bytes, got %d", n)
 	}
 	for i := 0; i < len(handle); i++ {
-		if c := handle[i]; !isLowerAlnum(c) && c != extra {
+		if c := handle[i]; !isLowerAlnum(c) && c != '_' {
 			return errorsmod.Wrapf(ErrInvalidField, "handle %q is not canonical", handle)
 		}
-	}
-	if provider == DelegateProviderGitHub && (handle[0] == '-' || handle[len(handle)-1] == '-') {
-		return errorsmod.Wrapf(ErrInvalidField, "handle %q starts or ends with a hyphen", handle)
 	}
 	return nil
 }
 
-// ValidateDelegateProofID checks that proofID is the canonical id of a proof
-// at provider (contracts-v1 §2.5): for X, the post id as 1 to 20 decimal
-// digits with no leading zero; for GitHub, the gist id as 1 to 40 bytes of
-// [0-9a-f]. A failure is ErrInvalidField.
-func ValidateDelegateProofID(provider uint32, proofID string) error {
-	maxLen, isDigit := 20, func(c byte) bool { return c >= '0' && c <= '9' }
-	if provider == DelegateProviderGitHub {
-		maxLen, isDigit = 40, func(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' }
-	}
-	if n := len(proofID); n == 0 || n > maxLen {
-		return errorsmod.Wrapf(ErrInvalidField, "proof_id must be 1..%d bytes, got %d", maxLen, n)
+// ValidateDelegateProofID checks that proofID is the canonical id of an X
+// post (contracts-v1 §2.5): 1 to 20 decimal digits with no leading zero. A
+// failure is ErrInvalidField.
+func ValidateDelegateProofID(proofID string) error {
+	if n := len(proofID); n == 0 || n > 20 {
+		return errorsmod.Wrapf(ErrInvalidField, "proof_id must be 1..20 bytes, got %d", n)
 	}
 	for i := 0; i < len(proofID); i++ {
-		if !isDigit(proofID[i]) {
+		if c := proofID[i]; c < '0' || c > '9' {
 			return errorsmod.Wrapf(ErrInvalidField, "proof_id %q is not canonical", proofID)
 		}
 	}
-	if provider == DelegateProviderX && proofID[0] == '0' {
+	if proofID[0] == '0' {
 		return errorsmod.Wrapf(ErrInvalidField, "proof_id %q has a leading zero", proofID)
 	}
 	return nil
+}
+
+// ParseDelegateAddress decodes a delegate's account address
+// (contracts-v1 §2.5): classic bech32 with HRP sv over exactly 20 bytes, in
+// its canonical lowercase form. A failure is ErrInvalidField.
+func ParseDelegateAddress(address string) ([]byte, error) {
+	hrp, decoded, err := bech32.DecodeAndConvert(address)
+	if err != nil {
+		return nil, errorsmod.Wrapf(ErrInvalidField, "address %q is not bech32: %v", address, err)
+	}
+	if hrp != DelegateAddressHRP || len(decoded) != DelegateAddressLen {
+		return nil, errorsmod.Wrapf(ErrInvalidField, "address %q must be %d bytes under prefix %s", address, DelegateAddressLen, DelegateAddressHRP)
+	}
+	if canonical, err := FormatDelegateAddress(decoded); err != nil || canonical != address {
+		return nil, errorsmod.Wrapf(ErrInvalidField, "address %q is not in canonical lowercase form", address)
+	}
+	return decoded, nil
+}
+
+// FormatDelegateAddress returns the canonical bech32 form of a 20-byte
+// account address under prefix sv.
+func FormatDelegateAddress(address []byte) (string, error) {
+	if len(address) != DelegateAddressLen {
+		return "", errorsmod.Wrapf(ErrInvalidField, "address must be %d bytes, got %d", DelegateAddressLen, len(address))
+	}
+	return bech32.ConvertAndEncode(DelegateAddressHRP, address)
 }
 
 // isLowerAlnum reports whether c is in [a-z0-9].

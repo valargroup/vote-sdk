@@ -36,7 +36,8 @@ const (
 	Msg_ProposeCoordinatorAction_FullMethodName     = "/svote.v1.Msg/ProposeCoordinatorAction"
 	Msg_ApproveCoordinatorAction_FullMethodName     = "/svote.v1.Msg/ApproveCoordinatorAction"
 	Msg_ProxyDelegationBatch_FullMethodName         = "/svote.v1.Msg/ProxyDelegationBatch"
-	Msg_DelegateOp_FullMethodName                   = "/svote.v1.Msg/DelegateOp"
+	Msg_SubmitDelegateBallot_FullMethodName         = "/svote.v1.Msg/SubmitDelegateBallot"
+	Msg_RetireDelegate_FullMethodName               = "/svote.v1.Msg/RetireDelegate"
 )
 
 // MsgClient is the client API for Msg service.
@@ -65,7 +66,8 @@ type MsgClient interface {
 	ProposeCoordinatorAction(ctx context.Context, in *MsgProposeCoordinatorAction, opts ...grpc.CallOption) (*MsgProposeCoordinatorActionResponse, error)
 	ApproveCoordinatorAction(ctx context.Context, in *MsgApproveCoordinatorAction, opts ...grpc.CallOption) (*MsgApproveCoordinatorActionResponse, error)
 	ProxyDelegationBatch(ctx context.Context, in *MsgProxyDelegationBatch, opts ...grpc.CallOption) (*MsgProxyDelegationBatchResponse, error)
-	DelegateOp(ctx context.Context, in *MsgDelegateOp, opts ...grpc.CallOption) (*MsgDelegateOpResponse, error)
+	SubmitDelegateBallot(ctx context.Context, in *MsgSubmitDelegateBallot, opts ...grpc.CallOption) (*MsgSubmitDelegateBallotResponse, error)
+	RetireDelegate(ctx context.Context, in *MsgRetireDelegate, opts ...grpc.CallOption) (*MsgRetireDelegateResponse, error)
 }
 
 type msgClient struct {
@@ -246,10 +248,20 @@ func (c *msgClient) ProxyDelegationBatch(ctx context.Context, in *MsgProxyDelega
 	return out, nil
 }
 
-func (c *msgClient) DelegateOp(ctx context.Context, in *MsgDelegateOp, opts ...grpc.CallOption) (*MsgDelegateOpResponse, error) {
+func (c *msgClient) SubmitDelegateBallot(ctx context.Context, in *MsgSubmitDelegateBallot, opts ...grpc.CallOption) (*MsgSubmitDelegateBallotResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MsgDelegateOpResponse)
-	err := c.cc.Invoke(ctx, Msg_DelegateOp_FullMethodName, in, out, cOpts...)
+	out := new(MsgSubmitDelegateBallotResponse)
+	err := c.cc.Invoke(ctx, Msg_SubmitDelegateBallot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) RetireDelegate(ctx context.Context, in *MsgRetireDelegate, opts ...grpc.CallOption) (*MsgRetireDelegateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgRetireDelegateResponse)
+	err := c.cc.Invoke(ctx, Msg_RetireDelegate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +294,8 @@ type MsgServer interface {
 	ProposeCoordinatorAction(context.Context, *MsgProposeCoordinatorAction) (*MsgProposeCoordinatorActionResponse, error)
 	ApproveCoordinatorAction(context.Context, *MsgApproveCoordinatorAction) (*MsgApproveCoordinatorActionResponse, error)
 	ProxyDelegationBatch(context.Context, *MsgProxyDelegationBatch) (*MsgProxyDelegationBatchResponse, error)
-	DelegateOp(context.Context, *MsgDelegateOp) (*MsgDelegateOpResponse, error)
+	SubmitDelegateBallot(context.Context, *MsgSubmitDelegateBallot) (*MsgSubmitDelegateBallotResponse, error)
+	RetireDelegate(context.Context, *MsgRetireDelegate) (*MsgRetireDelegateResponse, error)
 	mustEmbedUnimplementedMsgServer()
 }
 
@@ -344,8 +357,11 @@ func (UnimplementedMsgServer) ApproveCoordinatorAction(context.Context, *MsgAppr
 func (UnimplementedMsgServer) ProxyDelegationBatch(context.Context, *MsgProxyDelegationBatch) (*MsgProxyDelegationBatchResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProxyDelegationBatch not implemented")
 }
-func (UnimplementedMsgServer) DelegateOp(context.Context, *MsgDelegateOp) (*MsgDelegateOpResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method DelegateOp not implemented")
+func (UnimplementedMsgServer) SubmitDelegateBallot(context.Context, *MsgSubmitDelegateBallot) (*MsgSubmitDelegateBallotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitDelegateBallot not implemented")
+}
+func (UnimplementedMsgServer) RetireDelegate(context.Context, *MsgRetireDelegate) (*MsgRetireDelegateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RetireDelegate not implemented")
 }
 func (UnimplementedMsgServer) mustEmbedUnimplementedMsgServer() {}
 func (UnimplementedMsgServer) testEmbeddedByValue()             {}
@@ -674,20 +690,38 @@ func _Msg_ProxyDelegationBatch_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Msg_DelegateOp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MsgDelegateOp)
+func _Msg_SubmitDelegateBallot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSubmitDelegateBallot)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(MsgServer).DelegateOp(ctx, in)
+		return srv.(MsgServer).SubmitDelegateBallot(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Msg_DelegateOp_FullMethodName,
+		FullMethod: Msg_SubmitDelegateBallot_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MsgServer).DelegateOp(ctx, req.(*MsgDelegateOp))
+		return srv.(MsgServer).SubmitDelegateBallot(ctx, req.(*MsgSubmitDelegateBallot))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_RetireDelegate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgRetireDelegate)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).RetireDelegate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_RetireDelegate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).RetireDelegate(ctx, req.(*MsgRetireDelegate))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -768,8 +802,12 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Msg_ProxyDelegationBatch_Handler,
 		},
 		{
-			MethodName: "DelegateOp",
-			Handler:    _Msg_DelegateOp_Handler,
+			MethodName: "SubmitDelegateBallot",
+			Handler:    _Msg_SubmitDelegateBallot_Handler,
+		},
+		{
+			MethodName: "RetireDelegate",
+			Handler:    _Msg_RetireDelegate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

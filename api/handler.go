@@ -154,9 +154,6 @@ func (s CryptoReadinessStatus) ready() bool {
 //	POST /shielded-vote/v1/cast-vote-batch        → MsgCastVoteBatch
 //	POST /shielded-vote/v1/delegate-and-cast-vote-batch → MsgDelegateAndCastVoteBatch
 //	POST /shielded-vote/v1/reveal-share           → MsgRevealShare
-//	POST /shielded-vote/v1/delegate-op            → MsgDelegateOp
-//
-// The last answers 404 while proxy delegation is dormant.
 //
 // MsgSubmitTally is proposer-only (auto-injected via PrepareProposal) and
 // has no REST endpoint.
@@ -177,7 +174,6 @@ func (h *Handler) RegisterTxRoutes(router *mux.Router) {
 	router.Handle("/shielded-vote/v1/cast-vote-batch", trace(http.HandlerFunc(h.handleCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/delegate-and-cast-vote-batch", trace(http.HandlerFunc(h.handleDelegateAndCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/reveal-share", trace(http.HandlerFunc(h.handleRevealShare))).Methods("POST")
-	router.Handle("/shielded-vote/v1/delegate-op", trace(requireProxyEnabled(h.handleDelegateOp))).Methods("POST")
 
 	router.Handle("/shielded-vote/v1/snapshot-data/{height}", trace(http.HandlerFunc(h.handleSnapshotData))).Methods("GET")
 
@@ -248,19 +244,6 @@ func (h *Handler) handleRevealShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable, wantsCodespace(r))
-}
-
-// handleDelegateOp submits a 0x0B delegate op (contracts-v1 §8). Its body
-// always carries codespace.
-func (h *Handler) handleDelegateOp(w http.ResponseWriter, r *http.Request) {
-	if !h.ensureCryptoReady(w) {
-		return
-	}
-	msg := &types.MsgDelegateOp{}
-	if !h.decodeAndValidateCanonicalJSON(w, r, msg) {
-		return
-	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable, true)
 }
 
 // requireProxyEnabled answers 404 instead of calling next unless
@@ -541,8 +524,8 @@ func (r *BroadcastResult) body(withCodespace bool) any {
 // node, and translates the result into the REST response contract. Ambiguous
 // transport failures are reconciled by cometBroadcastTxSyncWithRetry before an
 // HTTP 502 is returned to the client. The body carries codespace only when
-// withCodespace is set: always on the proxy delegation endpoints, and on the
-// existing ones only when the request opts in (contracts-v1 §0).
+// withCodespace is set, which the existing endpoints do only when the request
+// opts in (contracts-v1 §0).
 //
 // clientKey labels the delegation circuit key the client reported on a
 // delegation route (clientDelegationKeyNotApplicable elsewhere). When such a

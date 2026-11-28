@@ -15,33 +15,26 @@ func (ms msgServer) ProxyDelegationBatch(context.Context, *types.MsgProxyDelegat
 	return nil, types.ErrProxyDelegationDisabled
 }
 
-// DelegateOp handles MsgDelegateOp, tag 0x0B (contracts-v1 §5.3). A closed
-// gate is ErrProxyDelegationDisabled. Otherwise it re-runs ValidateBasic and
-// every check of the op, signatures included, then applies the register or
-// retire and returns the index of the entry it touched. A ballot is not
+// SubmitDelegateBallot handles MsgSubmitDelegateBallot (contracts-v1 §5.3).
+// A closed gate is ErrProxyDelegationDisabled, and delegate ballots are not
 // accepted yet.
-func (ms msgServer) DelegateOp(goCtx context.Context, msg *types.MsgDelegateOp) (*types.MsgDelegateOpResponse, error) {
+func (ms msgServer) SubmitDelegateBallot(goCtx context.Context, msg *types.MsgSubmitDelegateBallot) (*types.MsgSubmitDelegateBallotResponse, error) {
+	if err := ms.k.ValidateSubmitDelegateBallot(goCtx, msg); err != nil {
+		return nil, err
+	}
+	return nil, errDelegateBallotsNotAccepted()
+}
+
+// RetireDelegate handles MsgRetireDelegate (contracts-v1 §5.3). A closed gate
+// is ErrProxyDelegationDisabled. Otherwise it re-runs the retire checks,
+// retires the signer's live entry and returns its index.
+func (ms msgServer) RetireDelegate(goCtx context.Context, msg *types.MsgRetireDelegate) (*types.MsgRetireDelegateResponse, error) {
 	if !types.ProxyDelegationEnabled {
 		return nil, types.ErrProxyDelegationDisabled
 	}
-	if err := msg.ValidateBasic(); err != nil {
-		return nil, err
-	}
-	ctx := sdk.UnwrapSDKContext(goCtx)
-	var (
-		delegateIndex uint32
-		err           error
-	)
-	switch {
-	case msg.Register != nil:
-		delegateIndex, err = ms.k.executeDelegateRegister(ctx, msg.Register)
-	case msg.Retire != nil:
-		delegateIndex, err = ms.k.executeDelegateRetire(ctx, msg.Retire)
-	default: // ValidateBasic leaves only the ballot.
-		err = errDelegateBallotsNotAccepted()
-	}
+	delegateIndex, err := ms.k.retireDelegate(sdk.UnwrapSDKContext(goCtx), msg)
 	if err != nil {
 		return nil, err
 	}
-	return &types.MsgDelegateOpResponse{DelegateIndex: delegateIndex}, nil
+	return &types.MsgRetireDelegateResponse{DelegateIndex: delegateIndex}, nil
 }

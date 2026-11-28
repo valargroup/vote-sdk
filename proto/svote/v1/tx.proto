@@ -30,7 +30,8 @@ service Msg {
   rpc ProposeCoordinatorAction(MsgProposeCoordinatorAction) returns (MsgProposeCoordinatorActionResponse);
   rpc ApproveCoordinatorAction(MsgApproveCoordinatorAction) returns (MsgApproveCoordinatorActionResponse);
   rpc ProxyDelegationBatch(MsgProxyDelegationBatch) returns (MsgProxyDelegationBatchResponse);
-  rpc DelegateOp(MsgDelegateOp) returns (MsgDelegateOpResponse);
+  rpc SubmitDelegateBallot(MsgSubmitDelegateBallot) returns (MsgSubmitDelegateBallotResponse);
+  rpc RetireDelegate(MsgRetireDelegate) returns (MsgRetireDelegateResponse);
 }
 
 // MsgCreateVotingSession creates a new voting session.
@@ -375,57 +376,45 @@ message MsgProxyDelegationBatchResponse {
   bytes batch_digest = 1; // D1 with expiry_height = 0 (§4.1)
 }
 
-// DelegateAttestation is one verifier's attestation of a delegate registration.
-message DelegateAttestation {
-  uint32 verifier_id = 1;
-  uint64 not_before = 2;  // unix seconds
-  uint64 expires_at = 3;  // unix seconds, at most 72 h after not_before
-  bytes sig = 4;          // 64, Ed25519 over ATTEST by the verifier's params key
-}
+// MsgSubmitDelegateBallot is a delegate's one public, complete vote for a
+// round, sent by the address of its live entry (§2.2).
+message MsgSubmitDelegateBallot {
+  option (cosmos.msg.v1.signer) = "creator";
 
-// DelegateRegister registers a new delegate entry (§2.2).
-message DelegateRegister {
-  bytes dk = 1;                // 32, the Ed25519 delegate key
-  uint32 provider = 2;         // 1 = X, 2 = GitHub
-  string handle = 3;           // canonical (§2.5)
-  string proof_id = 4;         // canonical: the X post id or the gist id (§2.5)
-  repeated DelegateAttestation attestations = 5; // 1..16
-  bytes dk_sig = 6;            // 64, Ed25519 over REGISTER by dk
-}
-
-// DelegateRetire retires a delegate entry with its own key.
-message DelegateRetire {
-  uint32 delegate_index = 1;
-  bytes dk_sig = 2;            // 64, Ed25519 over RETIRE by the entry's dk
-}
-
-// DelegateBallot is a delegate's one public, complete vote for a round.
-message DelegateBallot {
-  bytes vote_round_id = 1;     // 32
-  uint32 delegate_index = 2;
+  string creator = 1;          // bech32 sv1, the live entry's address
+  bytes vote_round_id = 2;     // 32
   repeated uint32 options = 3; // options[i] is the choice on proposal i + 1
-  bytes dk_sig = 4;            // 64, Ed25519 over BALLOT by the entry's dk
 }
 
-// MsgDelegateOp, tag 0x0B, carries a delegate register, retire or ballot (§2.2).
-// Exactly one of register, retire and ballot is set.
-message MsgDelegateOp {
-  DelegateRegister register = 1;
-  DelegateRetire retire = 2;
-  DelegateBallot ballot = 3;
+message MsgSubmitDelegateBallotResponse {
+  uint32 delegate_index = 1;
 }
 
-message MsgDelegateOpResponse {
-  uint32 delegate_index = 1; // the entry the op touched; for a new entry, its assigned index
+// MsgRetireDelegate retires the signer's live entry (§2.2).
+message MsgRetireDelegate {
+  option (cosmos.msg.v1.signer) = "creator";
+
+  string creator = 1;
 }
 
-// MsgSetProxyDelegationParams is a coordinator payload (§2.4). ProxyVerifier
-// is defined in types.proto.
+message MsgRetireDelegateResponse {
+  uint32 delegate_index = 1;
+}
+
+// MsgRegisterDelegate is a coordinator payload (§2.4) that registers a
+// delegate entry for an account.
+message MsgRegisterDelegate {
+  string creator = 1;  // the proposing coordinator
+  string address = 2;  // bech32 sv1 of a 20-byte account
+  string handle = 3;   // canonical X handle (§2.5)
+  string proof_id = 4; // canonical X post id (§2.5)
+}
+
+// MsgSetProxyDelegationParams is a coordinator payload (§2.4).
 message MsgSetProxyDelegationParams {
   string creator = 1;
-  repeated ProxyVerifier verifiers = 2; // 0..16; empty turns registration off
-  uint32 verifier_threshold = 3;        // 1..len(verifiers); 0 only when verifiers is empty
-  uint32 max_delegates = 4;             // 0..2000
+  reserved 2, 3;
+  uint32 max_delegates = 4; // 0..2000; 0 closes registration
 }
 
 // MsgSetProxyDelegationPause is a coordinator payload (§2.4).
@@ -439,5 +428,5 @@ message MsgSetDelegateStatus {
   string creator = 1;
   repeated uint32 delegate_indexes = 2; // 1..64, each >= 1, unique
   uint32 action = 3;                    // 1 suspend, 2 lift, 3 retire
-  uint32 reason = 4;                    // 1 impersonation, 2 key lost or compromised, 3 legal, 4 verifier review, 99 other
+  uint32 reason = 4;                    // 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other
 }

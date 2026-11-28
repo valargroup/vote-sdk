@@ -1,12 +1,11 @@
 // Package proxytest holds the fixtures the proxy delegation tests share:
-// deterministic keys and scalars, proxy rounds, signed 0x0B ops and store
-// dumps. It imports neither the keeper nor the app, so the keeper's internal
+// deterministic addresses and scalars, proxy rounds, delegate registrations
+// and store dumps. It imports neither the keeper nor the app, so the keeper's internal
 // tests can use it too.
 package proxytest
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"fmt"
 	"testing"
@@ -39,30 +38,29 @@ func SkipUnlessEnabled(t testing.TB) {
 	}
 }
 
-// Key derives a deterministic Ed25519 key from label.
-func Key(label string) ed25519.PrivateKey {
-	seed := sha256.Sum256([]byte("vote-sdk proxy test/" + label))
-	return ed25519.NewKeyFromSeed(seed[:])
+// Address derives a deterministic 20-byte account address from label.
+func Address(label string) []byte {
+	sum := sha256.Sum256([]byte("vote-sdk proxy test/" + label))
+	return sum[:types.DelegateAddressLen]
 }
 
-// Pub returns priv's 32-byte public key.
-func Pub(priv ed25519.PrivateKey) []byte {
-	return priv.Public().(ed25519.PublicKey)
+// Bech32 returns the canonical sv1 string of a 20-byte address.
+func Bech32(address []byte) string {
+	s, err := types.FormatDelegateAddress(address)
+	if err != nil {
+		panic(err)
+	}
+	return s
 }
 
-// Verifier is verifier id's signing key.
-func Verifier(id uint32) ed25519.PrivateKey {
-	return Key(fmt.Sprintf("verifier/%d", id))
-}
-
-// Registration returns the registration fields of dk for the X account
-// handle, with a fixed proof post, and no signatures.
-func Registration(dk ed25519.PrivateKey, handle string) *types.DelegateRegister {
-	return &types.DelegateRegister{
-		Dk:       Pub(dk),
-		Provider: types.DelegateProviderX,
-		Handle:   handle,
-		ProofId:  "1790000000000000000",
+// Registration returns creator's register payload for the account address
+// with the X account handle and a fixed proof post.
+func Registration(creator string, address []byte, handle string) *types.MsgRegisterDelegate {
+	return &types.MsgRegisterDelegate{
+		Creator: creator,
+		Address: Bech32(address),
+		Handle:  handle,
+		ProofId: "1790000000000000000",
 	}
 }
 
@@ -100,72 +98,6 @@ func Round(roundID []byte, optionCounts ...int) *types.VoteRound {
 		Proposals:       Proposals(optionCounts...),
 		ProxyDelegation: &types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 1},
 	}
-}
-
-// Attestation signs verifier id's attestation of fields on chainID, valid on
-// [notBefore, expiresAt).
-func Attestation(chainID string, id uint32, fields *types.DelegateRegister, notBefore, expiresAt uint64) *types.DelegateAttestation {
-	digest, err := types.ComputeDelegateAttestDigest(chainID, fields, notBefore, expiresAt)
-	if err != nil {
-		panic(err)
-	}
-	return &types.DelegateAttestation{
-		VerifierId: id,
-		NotBefore:  notBefore,
-		ExpiresAt:  expiresAt,
-		Sig:        ed25519.Sign(Verifier(id), digest),
-	}
-}
-
-// RegisterOp builds the register op for fields on chainID, with dk_sig by dk
-// and one Attestation per verifier id over [notBefore, expiresAt).
-func RegisterOp(chainID string, fields *types.DelegateRegister, dk ed25519.PrivateKey, notBefore, expiresAt uint64, verifierIDs ...uint32) *types.MsgDelegateOp {
-	digest, err := types.ComputeDelegateRegisterDigest(chainID, fields)
-	if err != nil {
-		panic(err)
-	}
-	op := &types.DelegateRegister{
-		Dk:       fields.Dk,
-		Provider: fields.Provider,
-		Handle:   fields.Handle,
-		ProofId:  fields.ProofId,
-		DkSig:    ed25519.Sign(dk, digest),
-	}
-	for _, id := range verifierIDs {
-		op.Attestations = append(op.Attestations, Attestation(chainID, id, fields, notBefore, expiresAt))
-	}
-	return &types.MsgDelegateOp{Register: op}
-}
-
-// RetireOp builds the op retiring entry index on chainID, signed by its key
-// dk.
-func RetireOp(chainID string, index uint32, dk ed25519.PrivateKey) *types.MsgDelegateOp {
-	digest, err := types.ComputeDelegateRetireDigest(chainID, index, Pub(dk))
-	if err != nil {
-		panic(err)
-	}
-	return &types.MsgDelegateOp{Retire: &types.DelegateRetire{DelegateIndex: index, DkSig: ed25519.Sign(dk, digest)}}
-}
-
-// BallotSig signs delegate d's ballot of options in roundID on chainID with
-// dk.
-func BallotSig(chainID string, roundID []byte, d uint32, dk ed25519.PrivateKey, options ...uint32) []byte {
-	digest, err := types.ComputeDelegateBallotDigest(chainID, roundID, d, options)
-	if err != nil {
-		panic(err)
-	}
-	return ed25519.Sign(dk, digest)
-}
-
-// BallotOp builds delegate d's ballot of options in roundID on chainID,
-// signed by dk.
-func BallotOp(chainID string, roundID []byte, d uint32, dk ed25519.PrivateKey, options ...uint32) *types.MsgDelegateOp {
-	return &types.MsgDelegateOp{Ballot: &types.DelegateBallot{
-		VoteRoundId:   roundID,
-		DelegateIndex: d,
-		Options:       options,
-		DkSig:         BallotSig(chainID, roundID, d, dk, options...),
-	}}
 }
 
 // Values returns every key and value in kv under the given prefixes, by raw

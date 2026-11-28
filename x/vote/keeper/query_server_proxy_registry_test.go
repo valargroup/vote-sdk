@@ -1,6 +1,8 @@
 package keeper_test
 
 import (
+	"strings"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -57,7 +59,7 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegatesPaging() {
 // for an unknown index, 0 included (§8).
 func (s *ProxyRegistryTestSuite) TestProxyDelegateQuery() {
 	s.openRegistry()
-	d := s.registerNew(proxytest.Key("alice/1"), "alice")
+	d := s.registerNew("alice", "alice")
 
 	resp, err := s.queries.ProxyDelegate(s.ctx, &types.QueryProxyDelegateRequest{DelegateIndex: d})
 	s.Require().NoError(err)
@@ -69,27 +71,44 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegateQuery() {
 	}
 }
 
-// TestProxyDelegateByKeyQuery checks ProxyDelegateByKey: any key ever
-// registered names its entry, a retired one included, which is how a client
-// tells a landed registration from a reused key (§6, code 61).
-func (s *ProxyRegistryTestSuite) TestProxyDelegateByKeyQuery() {
+// TestProxyDelegateByAddressQuery checks ProxyDelegateByAddress (§8): an
+// address names its live entry, suspended or not, never a retired one; an
+// address without a live entry is NotFound and a malformed one is
+// InvalidArgument.
+func (s *ProxyRegistryTestSuite) TestProxyDelegateByAddressQuery() {
 	s.openRegistry()
-	k1, k2 := proxytest.Key("alice/1"), proxytest.Key("alice/2")
-	s.registerNew(proxytest.Key("bob/1"), "bob")
-	retired := s.registerNew(k1, "alice")
-	s.mustDeliver(s.retireOp(retired, k1))
-	live := s.registerNew(k2, "alice")
-
-	for index, key := range map[uint32][]byte{retired: proxytest.Pub(k1), live: proxytest.Pub(k2)} {
-		resp, err := s.queries.ProxyDelegateByKey(s.ctx, &types.QueryProxyDelegateByKeyRequest{Dk: key})
-		s.Require().NoError(err)
-		s.Require().True(proto.Equal(s.entry(index), resp.Delegate))
+	byAddress := func(address string) (*types.ProxyDelegateEntry, codes.Code) {
+		resp, err := s.queries.ProxyDelegateByAddress(s.ctx, &types.QueryProxyDelegateByAddressRequest{Address: address})
+		return resp.GetDelegate(), status.Code(err)
 	}
+	alice := proxytest.Bech32(proxytest.Address("alice"))
 
-	_, err := s.queries.ProxyDelegateByKey(s.ctx, &types.QueryProxyDelegateByKeyRequest{Dk: proxytest.Pub(proxytest.Key("nobody"))})
-	s.Require().Equal(codes.NotFound, status.Code(err), "error: %v", err)
-	_, err = s.queries.ProxyDelegateByKey(s.ctx, &types.QueryProxyDelegateByKeyRequest{Dk: make([]byte, 31)})
-	s.Require().Equal(codes.InvalidArgument, status.Code(err), "error: %v", err)
+	first := s.registerNew("alice", "alice")
+	got, code := byAddress(alice)
+	s.Require().Equal(codes.OK, code)
+	s.Require().True(proto.Equal(s.entry(first), got))
+	s.setStatus(first, types.DelegateStatusSuspended, 1)
+	got, _ = byAddress(alice)
+	s.Require().Equal(types.DelegateStatusSuspended, got.GetStatus())
+
+	s.setStatus(first, types.DelegateStatusRetired, 1)
+	_, code = byAddress(alice)
+	s.Require().Equal(codes.NotFound, code)
+	second := s.registerNew("alice", "alice_2")
+	got, _ = byAddress(alice)
+	s.Require().Equal(second, got.GetIndex())
+
+	for name, c := range map[string]struct {
+		address string
+		want    codes.Code
+	}{
+		"an address without an entry": {proxytest.Bech32(proxytest.Address("bob")), codes.NotFound},
+		"an uppercase address":        {strings.ToUpper(alice), codes.InvalidArgument},
+		"not an address":              {"alice", codes.InvalidArgument},
+	} {
+		_, code := byAddress(c.address)
+		s.Require().Equal(c.want, code, name)
+	}
 }
 
 // TestProxyDelegateByHandleQuery checks ProxyDelegateByHandle (§8): a handle
@@ -98,39 +117,30 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegateByKeyQuery() {
 // InvalidArgument.
 func (s *ProxyRegistryTestSuite) TestProxyDelegateByHandleQuery() {
 	s.openRegistry()
-	k1 := proxytest.Key("alice/1")
-	byHandle := func(provider uint32, handle string) (*types.ProxyDelegateEntry, codes.Code) {
-		resp, err := s.queries.ProxyDelegateByHandle(s.ctx, &types.QueryProxyDelegateByHandleRequest{Provider: provider, Handle: handle})
+	byHandle := func(handle string) (*types.ProxyDelegateEntry, codes.Code) {
+		resp, err := s.queries.ProxyDelegateByHandle(s.ctx, &types.QueryProxyDelegateByHandleRequest{Handle: handle})
 		return resp.GetDelegate(), status.Code(err)
 	}
-	const x, github = types.DelegateProviderX, types.DelegateProviderGitHub
 
-	first := s.registerNew(k1, "alice")
-	got, code := byHandle(x, "alice")
+	first := s.registerNew("alice", "alice")
+	got, code := byHandle("alice")
 	s.Require().Equal(codes.OK, code)
 	s.Require().True(proto.Equal(s.entry(first), got))
 	s.setStatus(first, types.DelegateStatusSuspended, 1)
-	got, _ = byHandle(x, "alice")
+	got, _ = byHandle("alice")
 	s.Require().Equal(types.DelegateStatusSuspended, got.GetStatus())
 
 	s.setStatus(first, types.DelegateStatusRetired, 1)
-	_, code = byHandle(x, "alice")
+	_, code = byHandle("alice")
 	s.Require().Equal(codes.NotFound, code)
-	second := s.registerNew(proxytest.Key("alice/2"), "alice")
-	got, _ = byHandle(x, "alice")
+	second := s.registerNew("alice/2", "alice")
+	got, _ = byHandle("alice")
 	s.Require().Equal(second, got.GetIndex())
 
-	for name, c := range map[string]struct {
-		provider uint32
-		handle   string
-		want     codes.Code
-	}{
-		"the same name at GitHub": {github, "alice", codes.NotFound},
-		"an uppercase handle":     {x, "Alice", codes.InvalidArgument},
-	} {
-		_, code := byHandle(c.provider, c.handle)
-		s.Require().Equal(c.want, code, name)
-	}
+	_, code = byHandle("bob")
+	s.Require().Equal(codes.NotFound, code)
+	_, code = byHandle("Alice")
+	s.Require().Equal(codes.InvalidArgument, code)
 }
 
 // TestProxyDelegationParamsQuery checks ProxyDelegationParams: the defaults on
@@ -143,9 +153,9 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegationParamsQuery() {
 	s.Require().Equal(uint32(1), resp.NextDelegateIndex)
 	s.requireNoRegistryKeys()
 
-	s.setParams(1, 500, 1, 2)
-	s.registerNew(proxytest.Key("alice/1"), "alice")
-	s.registerNew(proxytest.Key("bob/1"), "bob")
+	s.setParams(500)
+	s.registerNew("alice", "alice")
+	s.registerNew("bob", "bob")
 	params, err := s.keeper.GetProxyDelegationParams(s.kv())
 	s.Require().NoError(err)
 	params.ProxyDcPaused = true

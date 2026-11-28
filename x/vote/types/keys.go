@@ -220,14 +220,14 @@ var (
 	// Under 0x1A, sub-prefix 0x05 and those from 0x07 stay unused.
 	ProxyDelegateEntryPrefix = []byte{0x1A, 0x01}
 
-	// ProxyUsedDelegateKeyPrefix records every delegate key ever registered,
-	// so none is reused:
-	//   0x1A 0x02 || dk (32 bytes) -> big-endian uint32 delegate_index
-	ProxyUsedDelegateKeyPrefix = []byte{0x1A, 0x02}
+	// ProxyDelegateAddressPrefix records the live entry of each account
+	// address, written at register and deleted at retire:
+	//   0x1A 0x02 || address (20 bytes) -> big-endian uint32 delegate_index
+	ProxyDelegateAddressPrefix = []byte{0x1A, 0x02}
 
 	// ProxyDelegateHandlePrefix records the live entry of each handle,
 	// written at register and deleted at retire:
-	//   0x1A 0x03 || provider (1 byte) || handle -> big-endian uint32 delegate_index
+	//   0x1A 0x03 || handle -> big-endian uint32 delegate_index
 	ProxyDelegateHandlePrefix = []byte{0x1A, 0x03}
 
 	// ProxyNextDelegateIndexKey stores the next delegate index to assign:
@@ -297,25 +297,24 @@ func ProxyDelegateEntryKey(delegateIndex uint32) []byte {
 	return appendUint32BE(key, delegateIndex)
 }
 
-// ProxyUsedDelegateKeyKey returns the store key that records delegate key dk
-// as registered. A dk that is not 32 bytes is ErrInvalidField.
-// Format: 0x1A 0x02 || dk (32 B)
-func ProxyUsedDelegateKeyKey(dk []byte) ([]byte, error) {
-	if len(dk) != 32 {
-		return nil, errorsmod.Wrapf(ErrInvalidField, "dk must be 32 bytes, got %d", len(dk))
+// ProxyDelegateAddressKey returns the store key that records the live entry
+// of an account address. An address that is not 20 bytes is ErrInvalidField.
+// Format: 0x1A 0x02 || address (20 B)
+func ProxyDelegateAddressKey(address []byte) ([]byte, error) {
+	if len(address) != DelegateAddressLen {
+		return nil, errorsmod.Wrapf(ErrInvalidField, "address must be %d bytes, got %d", DelegateAddressLen, len(address))
 	}
-	key := make([]byte, 0, len(ProxyUsedDelegateKeyPrefix)+32)
-	key = append(key, ProxyUsedDelegateKeyPrefix...)
-	return append(key, dk...), nil
+	key := make([]byte, 0, len(ProxyDelegateAddressPrefix)+DelegateAddressLen)
+	key = append(key, ProxyDelegateAddressPrefix...)
+	return append(key, address...), nil
 }
 
 // ProxyDelegateHandleKey returns the store key that records the live entry of
-// a canonical handle at provider.
-// Format: 0x1A 0x03 || provider (1 B) || handle
-func ProxyDelegateHandleKey(provider uint32, handle string) []byte {
-	key := make([]byte, 0, len(ProxyDelegateHandlePrefix)+1+len(handle))
+// a canonical handle.
+// Format: 0x1A 0x03 || handle
+func ProxyDelegateHandleKey(handle string) []byte {
+	key := make([]byte, 0, len(ProxyDelegateHandlePrefix)+len(handle))
 	key = append(key, ProxyDelegateHandlePrefix...)
-	key = append(key, byte(provider))
 	return append(key, handle...)
 }
 

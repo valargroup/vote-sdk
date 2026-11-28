@@ -112,23 +112,9 @@ func (s *ProxyRegistryTestSuite) requireParams(want *types.ProxyDelegationParams
 	s.Require().True(proto.Equal(want, s.params()), "params:\nwant %v\ngot  %v", want, s.params())
 }
 
-// proxyVerifiers lists verifierIDs keyed by proxytest.Verifier.
-func proxyVerifiers(verifierIDs ...uint32) []*types.ProxyVerifier {
-	var verifiers []*types.ProxyVerifier
-	for _, id := range verifierIDs {
-		verifiers = append(verifiers, &types.ProxyVerifier{VerifierId: id, Pubkey: proxytest.Pub(proxytest.Verifier(id))})
-	}
-	return verifiers
-}
-
-// paramsPayload is manager A's params payload listing verifierIDs.
-func paramsPayload(threshold, maxDelegates uint32, verifierIDs ...uint32) *types.MsgSetProxyDelegationParams {
-	return &types.MsgSetProxyDelegationParams{
-		Creator:           proxyManagerA,
-		Verifiers:         proxyVerifiers(verifierIDs...),
-		VerifierThreshold: threshold,
-		MaxDelegates:      maxDelegates,
-	}
+// paramsPayload is manager A's params payload.
+func paramsPayload(maxDelegates uint32) *types.MsgSetProxyDelegationParams {
+	return &types.MsgSetProxyDelegationParams{Creator: proxyManagerA, MaxDelegates: maxDelegates}
 }
 
 // pausePayload is manager A's pause payload.
@@ -167,21 +153,15 @@ func statusEvent(index, action, reason uint32) map[string]string {
 	}
 }
 
-// TestProxyParamsPayload checks that the params payload replaces the verifier
-// set, threshold and max_delegates, never touches the pause, and emits
-// proxy_delegation_params (§5.5, §7).
+// TestProxyParamsPayload checks that the params payload replaces
+// max_delegates, never touches the pause, and emits proxy_delegation_params
+// (§5.5, §7).
 func (s *ProxyRegistryTestSuite) TestProxyParamsPayload() {
-	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), &types.ProxyDelegationParams{
-		Verifiers:         proxyVerifiers(1, 2),
-		VerifierThreshold: 2,
-		MaxDelegates:      100,
-		ProxyDcPaused:     true,
-	}))
+	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), &types.ProxyDelegationParams{MaxDelegates: 100, ProxyDcPaused: true}))
 
-	events := s.mustExecute(paramsPayload(1, 5, 3))
-	s.requireParams(&types.ProxyDelegationParams{Verifiers: proxyVerifiers(3), VerifierThreshold: 1, MaxDelegates: 5, ProxyDcPaused: true})
-	s.Require().Equal(map[string]string{"verifier_count": "1", "verifier_threshold": "1", "max_delegates": "5"},
-		eventAttributes(s.T(), events, types.EventTypeProxyDelegationParams))
+	events := s.mustExecute(paramsPayload(5))
+	s.requireParams(&types.ProxyDelegationParams{MaxDelegates: 5, ProxyDcPaused: true})
+	s.Require().Equal(map[string]string{"max_delegates": "5"}, eventAttributes(s.T(), events, types.EventTypeProxyDelegationParams))
 }
 
 // TestProxyPausePayload checks that the pause payload sets proxy_dc_paused
@@ -192,8 +172,8 @@ func (s *ProxyRegistryTestSuite) TestProxyPausePayload() {
 	s.requireParams(&types.ProxyDelegationParams{ProxyDcPaused: true})
 	s.Require().Equal(map[string]string{"paused": "true"}, eventAttributes(s.T(), events, types.EventTypeProxyDelegationPause))
 
-	s.mustExecute(paramsPayload(1, 100, 1))
-	want := &types.ProxyDelegationParams{Verifiers: proxyVerifiers(1), VerifierThreshold: 1, MaxDelegates: 100, ProxyDcPaused: true}
+	s.mustExecute(paramsPayload(100))
+	want := &types.ProxyDelegationParams{MaxDelegates: 100, ProxyDcPaused: true}
 	s.requireParams(want)
 
 	events = s.mustExecute(pausePayload(false))
@@ -216,7 +196,7 @@ const (
 // status (§5.5): suspend sets a live entry SUSPENDED with the reason, lift
 // sets a SUSPENDED entry ACTIVE with no reason and leaves an ACTIVE one
 // alone, and retire sets a live entry RETIRED with the reason and frees its
-// handle. Suspending or lifting a RETIRED entry is ErrDelegateRetired (55),
+// address and handle. Suspending or lifting a RETIRED entry is ErrDelegateRetired (55),
 // and retiring one changes nothing.
 func (s *ProxyRegistryTestSuite) TestDelegateStatusPayload_Transitions() {
 	const active, suspended, retired = types.DelegateStatusActive, types.DelegateStatusSuspended, types.DelegateStatusRetired
@@ -255,11 +235,12 @@ func (s *ProxyRegistryTestSuite) TestDelegateStatusPayload_Transitions() {
 			entry := s.entry(1)
 			s.Require().Equal(c.want, entry.Status)
 			s.Require().Equal(c.wantReason, entry.StatusReason)
-			index, live, err := s.keeper.GetProxyDelegateByHandle(s.kv(), entry.Provider, entry.Handle)
-			s.Require().NoError(err)
-			s.Require().Equal(c.want != retired, live, "a handle record exactly while the entry is live")
-			if live {
-				s.Require().Equal(uint32(1), index)
+			for name, owner := range map[string]uint32{"address": s.addressOwner("seeded/1"), "handle": s.handleOwner(entry.Handle)} {
+				live := uint32(0)
+				if c.want != retired {
+					live = 1
+				}
+				s.Require().Equal(live, owner, "a %s record exactly while the entry is live", name)
 			}
 			s.requireEntry(untouched)
 		})
@@ -304,13 +285,15 @@ func (s *ProxyRegistryTestSuite) TestDelegateStatusPayload_Atomic() {
 // manager executes the payload, which the coordinator events wrap (§7).
 func (s *ProxyRegistryTestSuite) TestProxyPayloadsApprovalFloor() {
 	s.seedEntries(1, 1)
+	s.setParams(100)
 	for _, c := range []struct {
 		name      string
 		payload   proto.Message
 		eventType string
 		applied   func() bool
 	}{
-		{"params", paramsPayload(1, 9, 1), types.EventTypeProxyDelegationParams, func() bool { return s.params().MaxDelegates == 9 }},
+		{"register", registration("alice", "alice"), types.EventTypeDelegateRegistered, func() bool { return s.addressOwner("alice") == 2 }},
+		{"params", paramsPayload(9), types.EventTypeProxyDelegationParams, func() bool { return s.params().MaxDelegates == 9 }},
 		{"pause", pausePayload(true), types.EventTypeProxyDelegationPause, func() bool { return s.params().ProxyDcPaused }},
 		{"status", statusPayload(suspend, types.DelegateStatusReasonOther, 1), types.EventTypeDelegateStatus,
 			func() bool { return s.entry(1).Status == types.DelegateStatusSuspended }},
@@ -351,7 +334,10 @@ func (s *ProxyRegistryTestSuite) TestProxyPayloadProposalErrors() {
 	s.setManagers(1, proxyManagerA, proxyManagerB)
 	next, err := s.keeper.GetNextCoordinatorActionID(s.kv())
 	s.Require().NoError(err)
-	proxytest.RequireCode(s.T(), s.propose(proxyManagerA, paramsPayload(2, 9, 1)).err, types.ErrInvalidProxyParams, 68)
+	proxytest.RequireCode(s.T(), s.propose(proxyManagerA, paramsPayload(types.MaxDelegates+1)).err, types.ErrInvalidProxyParams, 68)
+	invalid := registration("alice", "alice")
+	invalid.Address = "sv1"
+	proxytest.RequireCode(s.T(), s.propose(proxyManagerA, invalid).err, types.ErrInvalidField, 9)
 	after, err := s.keeper.GetNextCoordinatorActionID(s.kv())
 	s.Require().NoError(err)
 	s.Require().Equal(next, after, "no action is stored")
@@ -369,7 +355,7 @@ func (s *ProxyRegistryTestSuite) TestProxyPayloadExecutionRevalidates() {
 	createdAt := s.blockTime()
 	s.Require().NoError(s.keeper.SetCoordinatorAction(s.kv(), &types.CoordinatorAction{
 		ActionId:  7,
-		Payload:   coordinatorPayloadForMessage(s.T(), paramsPayload(3, 9, 1)),
+		Payload:   coordinatorPayloadForMessage(s.T(), paramsPayload(types.MaxDelegates+1)),
 		Proposer:  proxyManagerA,
 		Approvals: []string{proxyManagerA},
 		Status:    types.CoordinatorActionStatus_COORDINATOR_ACTION_STATUS_PENDING,

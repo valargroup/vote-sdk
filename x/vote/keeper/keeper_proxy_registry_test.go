@@ -21,26 +21,20 @@ import (
 // (contracts-v1 §3.2).
 func (s *ProxyRegistryTestSuite) TestRegistryStoreLayout() {
 	kv := s.kv()
-	dk := proxytest.Pub(proxytest.Key("layout"))
+	address := proxytest.Address("layout")
 	entry := &types.ProxyDelegateEntry{
 		Index:            300,
-		Dk:               dk,
-		Provider:         types.DelegateProviderGitHub,
+		Address:          address,
 		Handle:           "layout",
-		ProofId:          "0123abcd",
+		ProofId:          "1790000000000000000",
 		Status:           types.DelegateStatusSuspended,
 		StatusReason:     4,
 		RegisteredHeight: 7,
 	}
-	params := &types.ProxyDelegationParams{
-		Verifiers:         []*types.ProxyVerifier{{VerifierId: 9, Pubkey: proxytest.Pub(proxytest.Verifier(9))}},
-		VerifierThreshold: 1,
-		MaxDelegates:      2_000,
-		ProxyDcPaused:     true,
-	}
+	params := &types.ProxyDelegationParams{MaxDelegates: 2_000, ProxyDcPaused: true}
 	s.Require().NoError(s.keeper.SetProxyDelegateEntry(kv, entry))
-	s.Require().NoError(s.keeper.SetProxyUsedDelegateKey(kv, dk, 300))
-	s.Require().NoError(s.keeper.SetProxyDelegateByHandle(kv, entry.Provider, entry.Handle, 300))
+	s.Require().NoError(s.keeper.SetProxyDelegateByAddress(kv, address, 300))
+	s.Require().NoError(s.keeper.SetProxyDelegateByHandle(kv, entry.Handle, 300))
 	s.Require().NoError(s.keeper.SetProxyNextDelegateIndex(kv, 301))
 	s.Require().NoError(s.keeper.SetProxyDelegationParams(kv, params))
 
@@ -53,8 +47,8 @@ func (s *ProxyRegistryTestSuite) TestRegistryStoreLayout() {
 		key, value []byte
 	}{
 		{[]byte{0x1A, 0x01, 0, 0, 0x01, 0x2c}, deterministic(entry)},
-		{append([]byte{0x1A, 0x02}, dk...), []byte{0, 0, 0x01, 0x2c}},
-		{append([]byte{0x1A, 0x03, 0x02}, "layout"...), []byte{0, 0, 0x01, 0x2c}},
+		{append([]byte{0x1A, 0x02}, address...), []byte{0, 0, 0x01, 0x2c}},
+		{append([]byte{0x1A, 0x03}, "layout"...), []byte{0, 0, 0x01, 0x2c}},
 		{[]byte{0x1A, 0x04}, []byte{0, 0, 0x01, 0x2d}},
 		{[]byte{0x1A, 0x06}, deterministic(params)},
 	} {
@@ -74,8 +68,7 @@ func (s *ProxyRegistryTestSuite) TestRegistryEntryValueVectors() {
 			Name   string `json:"name"`
 			Inputs struct {
 				Index            uint32 `json:"index"`
-				DK               string `json:"dk"`
-				Provider         uint32 `json:"provider"`
+				Address          string `json:"address"`
 				Handle           string `json:"handle"`
 				ProofID          string `json:"proof_id"`
 				Status           uint32 `json:"status"`
@@ -95,15 +88,17 @@ func (s *ProxyRegistryTestSuite) TestRegistryEntryValueVectors() {
 			in := c.Inputs
 			entry := &types.ProxyDelegateEntry{
 				Index:            in.Index,
-				Dk:               routingVectorHex(s.T(), in.DK),
-				Provider:         in.Provider,
+				Address:          routingVectorHex(s.T(), in.Address),
 				Handle:           in.Handle,
 				ProofId:          in.ProofID,
 				Status:           in.Status,
 				StatusReason:     in.StatusReason,
 				RegisteredHeight: in.RegisteredHeight,
 			}
-			s.Require().NoError(types.ValidateEd25519Key(entry.Dk), "every stored key passes the key rule")
+			// Every case is an entry a registration can write.
+			s.Require().Len(entry.Address, types.DelegateAddressLen)
+			s.Require().NoError(types.ValidateDelegateHandle(entry.Handle))
+			s.Require().NoError(types.ValidateDelegateProofID(entry.ProofId))
 			kv := s.kv()
 			s.Require().NoError(s.keeper.SetProxyDelegateEntry(kv, entry))
 			stored, err := kv.Get(types.ProxyDelegateEntryKey(in.Index))
@@ -139,15 +134,15 @@ func (s *ProxyRegistryTestSuite) TestIterateProxyDelegateEntries() {
 	s.Require().Empty(collect(math.MaxUint32, -1))
 }
 
-// TestRegistryStoreRejectsCorruptValues checks that a used-key or next_index
-// value that is not four bytes is an error, not a silent misread.
+// TestRegistryStoreRejectsCorruptValues checks that an address record or
+// next_index value that is not four bytes is an error, not a silent misread.
 func (s *ProxyRegistryTestSuite) TestRegistryStoreRejectsCorruptValues() {
 	kv := s.kv()
-	dk := proxytest.Pub(proxytest.Key("corrupt"))
-	usedKey, err := types.ProxyUsedDelegateKeyKey(dk)
+	address := proxytest.Address("corrupt")
+	addressKey, err := types.ProxyDelegateAddressKey(address)
 	s.Require().NoError(err)
-	s.Require().NoError(kv.Set(usedKey, []byte{1, 2, 3}))
-	_, _, err = s.keeper.GetProxyUsedDelegateKey(kv, dk)
+	s.Require().NoError(kv.Set(addressKey, []byte{1, 2, 3}))
+	_, _, err = s.keeper.GetProxyDelegateByAddress(kv, address)
 	s.Require().ErrorContains(err, "expected 4")
 
 	s.Require().NoError(kv.Set(types.ProxyNextDelegateIndexKey, binary.BigEndian.AppendUint64(nil, 2)))

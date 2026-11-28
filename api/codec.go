@@ -15,7 +15,7 @@ import (
 
 // Vote transaction type tags. The first byte of the wire format identifies
 // the message type. Tags 0x02–0x07 are vote-round transactions that use
-// ZKP/RedPallas authentication, and 0x09 and 0x0B carry proxy delegation once
+// ZKP/RedPallas authentication, and 0x09 carries proxy delegation batches once
 // it is enabled. Tags 0x08, 0x0D, and 0x0E are ceremony/tally tags
 // auto-injected by PrepareProposal that also use the custom wire format.
 //
@@ -36,12 +36,8 @@ const (
 
 	// TagProxyDelegationBatch carries MsgProxyDelegationBatch
 	// (docs/proxy-delegation/contracts-v1.md §1). It is a vote tag only while
-	// types.ProxyDelegationEnabled is set.
+	// types.ProxyDelegationEnabled is set. Tags 0x0B and 0x0C stay unassigned.
 	TagProxyDelegationBatch byte = 0x09
-
-	// TagDelegateOp carries MsgDelegateOp (contracts-v1 §1), gated like
-	// TagProxyDelegationBatch. Tag 0x0C stays unassigned.
-	TagDelegateOp byte = 0x0B
 
 	// Auto-injected by PrepareProposal; never client-signed.
 	TagAckExecutiveAuthorityKey byte = 0x08
@@ -64,11 +60,10 @@ func IsCustomTag(b byte) bool {
 }
 
 // IsVoteTag returns true if b is a vote-round transaction type tag: 0x02–0x07,
-// and 0x09 and 0x0B while proxy delegation is enabled.
+// and 0x09 while proxy delegation is enabled.
 // MsgCreateVotingSession is submitted through coordinator action approval.
 func IsVoteTag(b byte) bool {
-	switch b {
-	case TagProxyDelegationBatch, TagDelegateOp:
+	if b == TagProxyDelegationBatch {
 		return types.ProxyDelegationEnabled
 	}
 	return b >= TagDelegateVote && b <= TagDelegateAndCastVoteBatch
@@ -84,8 +79,8 @@ func IsCeremonyTag(b byte) bool {
 		b == TagSubmitPartialDecryption
 }
 
-// TagForMessage returns the wire-format tag for a VoteMessage. The proxy
-// delegation Msgs have no tag while proxy delegation is dormant.
+// TagForMessage returns the wire-format tag for a VoteMessage.
+// MsgProxyDelegationBatch has no tag while proxy delegation is dormant.
 func TagForMessage(msg types.VoteMessage) (byte, error) {
 	switch msg.(type) {
 	case *types.MsgDelegateVote:
@@ -103,11 +98,6 @@ func TagForMessage(msg types.VoteMessage) (byte, error) {
 	case *types.MsgProxyDelegationBatch:
 		if types.ProxyDelegationEnabled {
 			return TagProxyDelegationBatch, nil
-		}
-		return 0, errorsmod.Wrapf(types.ErrProxyDelegationDisabled, "no wire tag for %T", msg)
-	case *types.MsgDelegateOp:
-		if types.ProxyDelegationEnabled {
-			return TagDelegateOp, nil
 		}
 		return 0, errorsmod.Wrapf(types.ErrProxyDelegationDisabled, "no wire tag for %T", msg)
 	default:
@@ -137,9 +127,9 @@ func EncodeVoteTx(msg types.VoteMessage) ([]byte, error) {
 
 // DecodeVoteTx decodes raw wire-format bytes into a tag and VoteMessage.
 // Returns an error if the bytes are too short, the tag is invalid, or
-// protobuf decoding fails. Tags 0x06, 0x07, 0x09 and 0x0B also require the
-// canonical encoding (see requiresCanonicalEncoding); 0x09 and 0x0B are
-// invalid while proxy delegation is dormant.
+// protobuf decoding fails. Tags 0x06, 0x07 and 0x09 also require the
+// canonical encoding (see requiresCanonicalEncoding); 0x09 is invalid while
+// proxy delegation is dormant.
 func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	if len(raw) < 2 {
 		return 0, nil, fmt.Errorf("vote tx too short: %d bytes", len(raw))
@@ -165,10 +155,6 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	case TagProxyDelegationBatch:
 		if types.ProxyDelegationEnabled {
 			msg = &types.MsgProxyDelegationBatch{}
-		}
-	case TagDelegateOp:
-		if types.ProxyDelegationEnabled {
-			msg = &types.MsgDelegateOp{}
 		}
 	}
 	if msg == nil {
@@ -201,10 +187,10 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 
 // requiresCanonicalEncoding reports whether tag's body must have no unknown
 // fields at any depth and equal its deterministic re-encoding: the atomic
-// batch tags, and 0x09 and 0x0B, which contracts-v1 §1 treats like them.
+// batch tags, and 0x09, which contracts-v1 §1 treats like them.
 func requiresCanonicalEncoding(tag byte) bool {
 	switch tag {
-	case TagCastVoteBatch, TagDelegateAndCastVoteBatch, TagProxyDelegationBatch, TagDelegateOp:
+	case TagCastVoteBatch, TagDelegateAndCastVoteBatch, TagProxyDelegationBatch:
 		return true
 	}
 	return false

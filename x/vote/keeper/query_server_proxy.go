@@ -67,35 +67,37 @@ func (qs queryServer) ProxyDelegate(goCtx context.Context, req *types.QueryProxy
 	return &types.QueryProxyDelegateResponse{Delegate: entry}, nil
 }
 
-// ProxyDelegateByKey returns the entry a delegate key was registered to
-// (contracts-v1 §8). A key never registered is NotFound.
-func (qs queryServer) ProxyDelegateByKey(goCtx context.Context, req *types.QueryProxyDelegateByKeyRequest) (*types.QueryProxyDelegateByKeyResponse, error) {
+// ProxyDelegateByAddress returns the live entry of an account address
+// (contracts-v1 §8). An address that is not a canonical sv address of 20
+// bytes is InvalidArgument, and one without a live entry is NotFound.
+func (qs queryServer) ProxyDelegateByAddress(goCtx context.Context, req *types.QueryProxyDelegateByAddressRequest) (*types.QueryProxyDelegateByAddressResponse, error) {
 	if !types.ProxyDelegationEnabled {
 		return nil, errProxyDelegationQueryDormant()
 	}
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
-	if len(req.Dk) != 32 {
-		return nil, status.Errorf(codes.InvalidArgument, "dk must be exactly 32 bytes, got %d", len(req.Dk))
+	address, err := types.ParseDelegateAddress(req.Address)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	kvStore := qs.k.OpenKVStore(sdk.UnwrapSDKContext(goCtx))
-	delegateIndex, found, err := qs.k.GetProxyUsedDelegateKey(kvStore, req.Dk)
+	delegateIndex, found, err := qs.k.GetProxyDelegateByAddress(kvStore, address)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to look up delegate key: %v", err)
+		return nil, status.Errorf(codes.Internal, "failed to look up address: %v", err)
 	}
 	if !found {
-		return nil, status.Errorf(codes.NotFound, "delegate key %x was never registered", req.Dk)
+		return nil, status.Errorf(codes.NotFound, "address %s has no live delegate entry", req.Address)
 	}
 	entry, err := proxyQueryEntry(qs.k, kvStore, delegateIndex)
 	if err != nil {
 		return nil, err
 	}
-	return &types.QueryProxyDelegateByKeyResponse{Delegate: entry}, nil
+	return &types.QueryProxyDelegateByAddressResponse{Delegate: entry}, nil
 }
 
-// ProxyDelegateByHandle returns the live entry registered to a canonical
-// handle at a provider (contracts-v1 §8). A handle that is not canonical is
+// ProxyDelegateByHandle returns the live entry registered to a canonical X
+// handle (contracts-v1 §8). A handle that is not canonical is
 // InvalidArgument, and one without a live entry is NotFound.
 func (qs queryServer) ProxyDelegateByHandle(goCtx context.Context, req *types.QueryProxyDelegateByHandleRequest) (*types.QueryProxyDelegateByHandleResponse, error) {
 	if !types.ProxyDelegationEnabled {
@@ -104,16 +106,16 @@ func (qs queryServer) ProxyDelegateByHandle(goCtx context.Context, req *types.Qu
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
-	if err := types.ValidateDelegateHandle(req.Provider, req.Handle); err != nil {
+	if err := types.ValidateDelegateHandle(req.Handle); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	kvStore := qs.k.OpenKVStore(sdk.UnwrapSDKContext(goCtx))
-	delegateIndex, found, err := qs.k.GetProxyDelegateByHandle(kvStore, req.Provider, req.Handle)
+	delegateIndex, found, err := qs.k.GetProxyDelegateByHandle(kvStore, req.Handle)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to look up handle: %v", err)
 	}
 	if !found {
-		return nil, status.Errorf(codes.NotFound, "provider %d handle %q has no live delegate entry", req.Provider, req.Handle)
+		return nil, status.Errorf(codes.NotFound, "handle %q has no live delegate entry", req.Handle)
 	}
 	entry, err := proxyQueryEntry(qs.k, kvStore, delegateIndex)
 	if err != nil {

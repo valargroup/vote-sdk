@@ -171,21 +171,20 @@ func (k *Keeper) InitGenesis(kvStore store.KVStore, genesis *types.GenesisState)
 }
 
 // initProxyDelegationGenesis writes the validated delegate registry, which is
-// the entries and the params when set. It rebuilds
-// each entry's used-key record, each live entry's handle record, and
-// next_index as one more than the highest entry index, which stays absent,
-// reading as 1, without entries (contracts-v1 §9).
+// the entries and the params when set. It rebuilds each live entry's address
+// and handle records, and next_index as one more than the highest entry
+// index, which stays absent, reading as 1, without entries (contracts-v1 §9).
 func (k *Keeper) initProxyDelegationGenesis(kvStore store.KVStore, genesis *types.GenesisState) error {
 	next := uint32(1)
 	for _, entry := range genesis.ProxyDelegates {
 		if err := k.SetProxyDelegateEntry(kvStore, entry); err != nil {
 			return fmt.Errorf("proxy delegate %d: %w", entry.Index, err)
 		}
-		if err := k.SetProxyUsedDelegateKey(kvStore, entry.Dk, entry.Index); err != nil {
-			return fmt.Errorf("proxy delegate %d: %w", entry.Index, err)
-		}
 		if entry.Status != types.DelegateStatusRetired {
-			if err := k.SetProxyDelegateByHandle(kvStore, entry.Provider, entry.Handle, entry.Index); err != nil {
+			if err := k.SetProxyDelegateByAddress(kvStore, entry.Address, entry.Index); err != nil {
+				return fmt.Errorf("proxy delegate %d: %w", entry.Index, err)
+			}
+			if err := k.SetProxyDelegateByHandle(kvStore, entry.Handle, entry.Index); err != nil {
 				return fmt.Errorf("proxy delegate %d: %w", entry.Index, err)
 			}
 		}
@@ -331,7 +330,7 @@ func (k *Keeper) ExportGenesis(kvStore store.KVStore) (*types.GenesisState, erro
 }
 
 // exportProxyDelegationGenesis adds the delegate registry (0x1A) to gs, which
-// is every entry and the params when set (contracts-v1 §9). The used-key and
+// is every entry and the params when set (contracts-v1 §9). The address and
 // handle records and next_index are not exported; import rebuilds them from
 // the entries.
 func (k *Keeper) exportProxyDelegationGenesis(kvStore store.KVStore, gs *types.GenesisState) error {

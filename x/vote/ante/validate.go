@@ -13,8 +13,7 @@
 //  5. RedPallas signature verification — skipped on RecheckTx
 //  6. ZKP verification — skipped on RecheckTx
 //
-// A 0x0B delegate op replaces steps 2-6 with its own checks; see
-// keeper.ValidateDelegateOp. A 0x09 batch is not accepted yet
+// A 0x09 batch is not accepted yet
 // (docs/proxy-delegation/contracts-v1.md §5.1).
 package ante
 
@@ -80,11 +79,8 @@ func ValidateVoteTx(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper
 
 	// Proxy delegation is dormant (docs/proxy-delegation/contracts-v1.md
 	// §5.1 step 1, §9), so its gate precedes every other check.
-	switch msg.(type) {
-	case *types.MsgProxyDelegationBatch, *types.MsgDelegateOp:
-		if !types.ProxyDelegationEnabled {
-			return types.ErrProxyDelegationDisabled
-		}
+	if _, ok := msg.(*types.MsgProxyDelegationBatch); ok && !types.ProxyDelegationEnabled {
+		return types.ErrProxyDelegationDisabled
 	}
 
 	// 1. Basic field validation (stateless).
@@ -94,13 +90,6 @@ func ValidateVoteTx(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper
 		return fmt.Errorf("basic validation failed: %w", err)
 	}
 
-	// A 0x0B op has no top-level round. It runs its own checks in §5.3
-	// order, and its Ed25519 signatures everywhere but RecheckTx.
-	if op, ok := msg.(*types.MsgDelegateOp); ok {
-		return observation.observe("delegate_op_validation", func() error {
-			return k.ValidateDelegateOp(ctx, op, !opts.IsRecheck)
-		})
-	}
 	// A 0x09 batch is not accepted yet.
 	if _, ok := msg.(*types.MsgProxyDelegationBatch); ok {
 		return errorsmod.Wrap(types.ErrProxyDelegationDisabled, "0x09 batches are not accepted yet")

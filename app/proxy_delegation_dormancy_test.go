@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
 	voteapi "github.com/valargroup/vote-sdk/api"
@@ -22,10 +23,11 @@ import (
 
 // TestProxyDelegationDormant checks end to end that everything proxy
 // delegation adds stays off while the gate is closed (contracts-v1 §9): 0x09
-// and 0x0B bodies go to the standard decoder, which refuses them as before;
-// the three proxy coordinator payloads decode in a signed proposal but are
-// unsupported actions; a proxy-flagged round is refused with code 69; the
-// capability fields and registry queries are absent; and nothing is stored.
+// bodies, and 0x0B ones, go to the standard decoder, which refuses them as
+// before; signed delegate messages decode but answer code 69; the four proxy
+// coordinator payloads decode in a signed proposal but are unsupported
+// actions; a proxy-flagged round is refused with code 69; the capability
+// fields and registry queries are absent; and nothing is stored.
 func TestProxyDelegationDormant(t *testing.T) {
 	ta := testutil.SetupTestApp(t)
 	batch := &types.MsgProxyDelegationBatch{
@@ -42,16 +44,9 @@ func TestProxyDelegationDormant(t *testing.T) {
 		}},
 		ExpiryHeight: 100,
 	}
-	op := &types.MsgDelegateOp{Retire: &types.DelegateRetire{
-		DelegateIndex: 1,
-		DkSig:         bytes.Repeat([]byte{0x22}, 64),
-	}}
-	for tag, msg := range map[byte]proto.Message{
-		voteapi.TagProxyDelegationBatch: batch,
-		voteapi.TagDelegateOp:           op,
-	} {
-		body, err := (proto.MarshalOptions{Deterministic: true}).Marshal(msg)
-		require.NoError(t, err)
+	body, err := (proto.MarshalOptions{Deterministic: true}).Marshal(batch)
+	require.NoError(t, err)
+	for _, tag := range []byte{voteapi.TagProxyDelegationBatch, 0x0B} {
 		txBytes := append([]byte{tag}, body...)
 		_, err = ta.TxDecode(txBytes)
 		require.ErrorIs(t, err, sdkerrors.ErrTxDecode, "tag 0x%02x", tag)
@@ -67,8 +62,22 @@ func TestProxyDelegationDormant(t *testing.T) {
 	}
 
 	manager := ta.ValidatorAccAddr()
+	for _, msg := range []sdk.Msg{
+		&types.MsgSubmitDelegateBallot{Creator: manager, VoteRoundId: bytes.Repeat([]byte{0x01}, 32), Options: []uint32{0}},
+		&types.MsgRetireDelegate{Creator: manager},
+	} {
+		txBytes := ta.MustBuildSignedCeremonyTx(msg)
+		check := ta.CheckTxSync(txBytes)
+		require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), check.Code, check.Log)
+		require.Equal(t, types.ModuleName, check.Codespace)
+		result := ta.DeliverVoteTx(txBytes)
+		require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), result.Code, result.Log)
+		require.Equal(t, types.ModuleName, result.Codespace)
+	}
+
 	ta.SeedVoteManagers(manager)
 	for _, payload := range []proto.Message{
+		&types.MsgRegisterDelegate{Creator: manager, Address: manager, Handle: "alice", ProofId: "1790000000000000000"},
 		&types.MsgSetProxyDelegationParams{Creator: manager, MaxDelegates: 5},
 		&types.MsgSetProxyDelegationPause{Creator: manager, Paused: true},
 		&types.MsgSetDelegateStatus{

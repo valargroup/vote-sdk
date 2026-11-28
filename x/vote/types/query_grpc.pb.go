@@ -40,7 +40,7 @@ const (
 	Query_ProtocolCapabilities_FullMethodName      = "/svote.v1.Query/ProtocolCapabilities"
 	Query_ProxyDelegates_FullMethodName            = "/svote.v1.Query/ProxyDelegates"
 	Query_ProxyDelegate_FullMethodName             = "/svote.v1.Query/ProxyDelegate"
-	Query_ProxyDelegateByKey_FullMethodName        = "/svote.v1.Query/ProxyDelegateByKey"
+	Query_ProxyDelegateByAddress_FullMethodName    = "/svote.v1.Query/ProxyDelegateByAddress"
 	Query_ProxyDelegateByHandle_FullMethodName     = "/svote.v1.Query/ProxyDelegateByHandle"
 	Query_DelegateBallots_FullMethodName           = "/svote.v1.Query/DelegateBallots"
 	Query_ProxyDelegationParams_FullMethodName     = "/svote.v1.Query/ProxyDelegationParams"
@@ -97,8 +97,8 @@ type QueryClient interface {
 	ProxyDelegates(ctx context.Context, in *QueryProxyDelegatesRequest, opts ...grpc.CallOption) (*QueryProxyDelegatesResponse, error)
 	// ProxyDelegate returns one proxy delegate entry by index.
 	ProxyDelegate(ctx context.Context, in *QueryProxyDelegateRequest, opts ...grpc.CallOption) (*QueryProxyDelegateResponse, error)
-	// ProxyDelegateByKey returns the entry a delegate key was registered to.
-	ProxyDelegateByKey(ctx context.Context, in *QueryProxyDelegateByKeyRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByKeyResponse, error)
+	// ProxyDelegateByAddress returns the live entry of an account address.
+	ProxyDelegateByAddress(ctx context.Context, in *QueryProxyDelegateByAddressRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByAddressResponse, error)
 	// ProxyDelegateByHandle returns the live entry registered to a handle.
 	ProxyDelegateByHandle(ctx context.Context, in *QueryProxyDelegateByHandleRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByHandleResponse, error)
 	// DelegateBallots pages through a round's delegate ballots by delegate index.
@@ -325,10 +325,10 @@ func (c *queryClient) ProxyDelegate(ctx context.Context, in *QueryProxyDelegateR
 	return out, nil
 }
 
-func (c *queryClient) ProxyDelegateByKey(ctx context.Context, in *QueryProxyDelegateByKeyRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByKeyResponse, error) {
+func (c *queryClient) ProxyDelegateByAddress(ctx context.Context, in *QueryProxyDelegateByAddressRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByAddressResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(QueryProxyDelegateByKeyResponse)
-	err := c.cc.Invoke(ctx, Query_ProxyDelegateByKey_FullMethodName, in, out, cOpts...)
+	out := new(QueryProxyDelegateByAddressResponse)
+	err := c.cc.Invoke(ctx, Query_ProxyDelegateByAddress_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -416,8 +416,8 @@ type QueryServer interface {
 	ProxyDelegates(context.Context, *QueryProxyDelegatesRequest) (*QueryProxyDelegatesResponse, error)
 	// ProxyDelegate returns one proxy delegate entry by index.
 	ProxyDelegate(context.Context, *QueryProxyDelegateRequest) (*QueryProxyDelegateResponse, error)
-	// ProxyDelegateByKey returns the entry a delegate key was registered to.
-	ProxyDelegateByKey(context.Context, *QueryProxyDelegateByKeyRequest) (*QueryProxyDelegateByKeyResponse, error)
+	// ProxyDelegateByAddress returns the live entry of an account address.
+	ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error)
 	// ProxyDelegateByHandle returns the live entry registered to a handle.
 	ProxyDelegateByHandle(context.Context, *QueryProxyDelegateByHandleRequest) (*QueryProxyDelegateByHandleResponse, error)
 	// DelegateBallots pages through a round's delegate ballots by delegate index.
@@ -497,8 +497,8 @@ func (UnimplementedQueryServer) ProxyDelegates(context.Context, *QueryProxyDeleg
 func (UnimplementedQueryServer) ProxyDelegate(context.Context, *QueryProxyDelegateRequest) (*QueryProxyDelegateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProxyDelegate not implemented")
 }
-func (UnimplementedQueryServer) ProxyDelegateByKey(context.Context, *QueryProxyDelegateByKeyRequest) (*QueryProxyDelegateByKeyResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ProxyDelegateByKey not implemented")
+func (UnimplementedQueryServer) ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProxyDelegateByAddress not implemented")
 }
 func (UnimplementedQueryServer) ProxyDelegateByHandle(context.Context, *QueryProxyDelegateByHandleRequest) (*QueryProxyDelegateByHandleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProxyDelegateByHandle not implemented")
@@ -908,20 +908,20 @@ func _Query_ProxyDelegate_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Query_ProxyDelegateByKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(QueryProxyDelegateByKeyRequest)
+func _Query_ProxyDelegateByAddress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryProxyDelegateByAddressRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(QueryServer).ProxyDelegateByKey(ctx, in)
+		return srv.(QueryServer).ProxyDelegateByAddress(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Query_ProxyDelegateByKey_FullMethodName,
+		FullMethod: Query_ProxyDelegateByAddress_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(QueryServer).ProxyDelegateByKey(ctx, req.(*QueryProxyDelegateByKeyRequest))
+		return srv.(QueryServer).ProxyDelegateByAddress(ctx, req.(*QueryProxyDelegateByAddressRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1072,8 +1072,8 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Query_ProxyDelegate_Handler,
 		},
 		{
-			MethodName: "ProxyDelegateByKey",
-			Handler:    _Query_ProxyDelegateByKey_Handler,
+			MethodName: "ProxyDelegateByAddress",
+			Handler:    _Query_ProxyDelegateByAddress_Handler,
 		},
 		{
 			MethodName: "ProxyDelegateByHandle",

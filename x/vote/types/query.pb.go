@@ -62,7 +62,7 @@ type QueryProtocolCapabilitiesResponse struct {
 	AtomicCastVoteBatch                   bool                   `protobuf:"varint,1,opt,name=atomic_cast_vote_batch,json=atomicCastVoteBatch,proto3" json:"atomic_cast_vote_batch,omitempty"`
 	AtomicDelegateAndCastVoteBatch        bool                   `protobuf:"varint,2,opt,name=atomic_delegate_and_cast_vote_batch,json=atomicDelegateAndCastVoteBatch,proto3" json:"atomic_delegate_and_cast_vote_batch,omitempty"`
 	AtomicDelegateAndCastVoteBatchWireTag uint32                 `protobuf:"varint,3,opt,name=atomic_delegate_and_cast_vote_batch_wire_tag,json=atomicDelegateAndCastVoteBatchWireTag,proto3" json:"atomic_delegate_and_cast_vote_batch_wire_tag,omitempty"`
-	// 0 = off, 1 = tags 0x09 and 0x0B with 8 DC slots per registration.
+	// 0 = off, 1 = tag 0x09 with 8 DC slots per registration, and the delegate messages.
 	ProxyDelegationVersion uint32 `protobuf:"varint,4,opt,name=proxy_delegation_version,json=proxyDelegationVersion,proto3" json:"proxy_delegation_version,omitempty"`
 	// Names zkp1 to zkp4.
 	CircuitFingerprints []*CircuitFingerprint `protobuf:"bytes,5,rep,name=circuit_fingerprints,json=circuitFingerprints,proto3" json:"circuit_fingerprints,omitempty"`
@@ -2074,27 +2074,27 @@ func (x *QueryProxyDelegateResponse) GetDelegate() *ProxyDelegateEntry {
 	return nil
 }
 
-type QueryProxyDelegateByKeyRequest struct {
+type QueryProxyDelegateByAddressRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Dk            []byte                 `protobuf:"bytes,1,opt,name=dk,proto3" json:"dk,omitempty"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *QueryProxyDelegateByKeyRequest) Reset() {
-	*x = QueryProxyDelegateByKeyRequest{}
+func (x *QueryProxyDelegateByAddressRequest) Reset() {
+	*x = QueryProxyDelegateByAddressRequest{}
 	mi := &file_svote_v1_query_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *QueryProxyDelegateByKeyRequest) String() string {
+func (x *QueryProxyDelegateByAddressRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*QueryProxyDelegateByKeyRequest) ProtoMessage() {}
+func (*QueryProxyDelegateByAddressRequest) ProtoMessage() {}
 
-func (x *QueryProxyDelegateByKeyRequest) ProtoReflect() protoreflect.Message {
+func (x *QueryProxyDelegateByAddressRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_svote_v1_query_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2106,39 +2106,39 @@ func (x *QueryProxyDelegateByKeyRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use QueryProxyDelegateByKeyRequest.ProtoReflect.Descriptor instead.
-func (*QueryProxyDelegateByKeyRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use QueryProxyDelegateByAddressRequest.ProtoReflect.Descriptor instead.
+func (*QueryProxyDelegateByAddressRequest) Descriptor() ([]byte, []int) {
 	return file_svote_v1_query_proto_rawDescGZIP(), []int{44}
 }
 
-func (x *QueryProxyDelegateByKeyRequest) GetDk() []byte {
+func (x *QueryProxyDelegateByAddressRequest) GetAddress() string {
 	if x != nil {
-		return x.Dk
+		return x.Address
 	}
-	return nil
+	return ""
 }
 
-type QueryProxyDelegateByKeyResponse struct {
+type QueryProxyDelegateByAddressResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Delegate      *ProxyDelegateEntry    `protobuf:"bytes,1,opt,name=delegate,proto3" json:"delegate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *QueryProxyDelegateByKeyResponse) Reset() {
-	*x = QueryProxyDelegateByKeyResponse{}
+func (x *QueryProxyDelegateByAddressResponse) Reset() {
+	*x = QueryProxyDelegateByAddressResponse{}
 	mi := &file_svote_v1_query_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *QueryProxyDelegateByKeyResponse) String() string {
+func (x *QueryProxyDelegateByAddressResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*QueryProxyDelegateByKeyResponse) ProtoMessage() {}
+func (*QueryProxyDelegateByAddressResponse) ProtoMessage() {}
 
-func (x *QueryProxyDelegateByKeyResponse) ProtoReflect() protoreflect.Message {
+func (x *QueryProxyDelegateByAddressResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_svote_v1_query_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2150,12 +2150,12 @@ func (x *QueryProxyDelegateByKeyResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use QueryProxyDelegateByKeyResponse.ProtoReflect.Descriptor instead.
-func (*QueryProxyDelegateByKeyResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use QueryProxyDelegateByAddressResponse.ProtoReflect.Descriptor instead.
+func (*QueryProxyDelegateByAddressResponse) Descriptor() ([]byte, []int) {
 	return file_svote_v1_query_proto_rawDescGZIP(), []int{45}
 }
 
-func (x *QueryProxyDelegateByKeyResponse) GetDelegate() *ProxyDelegateEntry {
+func (x *QueryProxyDelegateByAddressResponse) GetDelegate() *ProxyDelegateEntry {
 	if x != nil {
 		return x.Delegate
 	}
@@ -2364,8 +2364,7 @@ func (x *QueryProxyDelegationParamsResponse) GetNextDelegateIndex() uint32 {
 
 type QueryProxyDelegateByHandleRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      uint32                 `protobuf:"varint,1,opt,name=provider,proto3" json:"provider,omitempty"`
-	Handle        string                 `protobuf:"bytes,2,opt,name=handle,proto3" json:"handle,omitempty"`
+	Handle        string                 `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2398,13 +2397,6 @@ func (x *QueryProxyDelegateByHandleRequest) ProtoReflect() protoreflect.Message 
 // Deprecated: Use QueryProxyDelegateByHandleRequest.ProtoReflect.Descriptor instead.
 func (*QueryProxyDelegateByHandleRequest) Descriptor() ([]byte, []int) {
 	return file_svote_v1_query_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *QueryProxyDelegateByHandleRequest) GetProvider() uint32 {
-	if x != nil {
-		return x.Provider
-	}
-	return 0
 }
 
 func (x *QueryProxyDelegateByHandleRequest) GetHandle() string {
@@ -2577,10 +2569,10 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"\x19QueryProxyDelegateRequest\x12%\n" +
 	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\"V\n" +
 	"\x1aQueryProxyDelegateResponse\x128\n" +
-	"\bdelegate\x18\x01 \x01(\v2\x1c.svote.v1.ProxyDelegateEntryR\bdelegate\"0\n" +
-	"\x1eQueryProxyDelegateByKeyRequest\x12\x0e\n" +
-	"\x02dk\x18\x01 \x01(\fR\x02dk\"[\n" +
-	"\x1fQueryProxyDelegateByKeyResponse\x128\n" +
+	"\bdelegate\x18\x01 \x01(\v2\x1c.svote.v1.ProxyDelegateEntryR\bdelegate\">\n" +
+	"\"QueryProxyDelegateByAddressRequest\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"_\n" +
+	"#QueryProxyDelegateByAddressResponse\x128\n" +
 	"\bdelegate\x18\x01 \x01(\v2\x1c.svote.v1.ProxyDelegateEntryR\bdelegate\"x\n" +
 	"\x1bQueryDelegateBallotsRequest\x12\"\n" +
 	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\x12\x1f\n" +
@@ -2593,12 +2585,11 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"!QueryProxyDelegationParamsRequest\"\x8d\x01\n" +
 	"\"QueryProxyDelegationParamsResponse\x127\n" +
 	"\x06params\x18\x01 \x01(\v2\x1f.svote.v1.ProxyDelegationParamsR\x06params\x12.\n" +
-	"\x13next_delegate_index\x18\x02 \x01(\rR\x11nextDelegateIndex\"W\n" +
-	"!QueryProxyDelegateByHandleRequest\x12\x1a\n" +
-	"\bprovider\x18\x01 \x01(\rR\bprovider\x12\x16\n" +
-	"\x06handle\x18\x02 \x01(\tR\x06handle\"^\n" +
+	"\x13next_delegate_index\x18\x02 \x01(\rR\x11nextDelegateIndex\";\n" +
+	"!QueryProxyDelegateByHandleRequest\x12\x16\n" +
+	"\x06handle\x18\x01 \x01(\tR\x06handle\"^\n" +
 	"\"QueryProxyDelegateByHandleResponse\x128\n" +
-	"\bdelegate\x18\x01 \x01(\v2\x1c.svote.v1.ProxyDelegateEntryR\bdelegate2\xfb\x12\n" +
+	"\bdelegate\x18\x01 \x01(\v2\x1c.svote.v1.ProxyDelegateEntryR\bdelegate2\x87\x13\n" +
 	"\x05Query\x12e\n" +
 	"\x16CommitmentTreeAtHeight\x12$.svote.v1.QueryCommitmentTreeRequest\x1a%.svote.v1.QueryCommitmentTreeResponse\x12[\n" +
 	"\x14LatestCommitmentTree\x12 .svote.v1.QueryLatestTreeRequest\x1a!.svote.v1.QueryLatestTreeResponse\x12N\n" +
@@ -2622,8 +2613,8 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"\rRoundOverview\x12#.svote.v1.QueryRoundOverviewRequest\x1a$.svote.v1.QueryRoundOverviewResponse\x12o\n" +
 	"\x14ProtocolCapabilities\x12*.svote.v1.QueryProtocolCapabilitiesRequest\x1a+.svote.v1.QueryProtocolCapabilitiesResponse\x12]\n" +
 	"\x0eProxyDelegates\x12$.svote.v1.QueryProxyDelegatesRequest\x1a%.svote.v1.QueryProxyDelegatesResponse\x12Z\n" +
-	"\rProxyDelegate\x12#.svote.v1.QueryProxyDelegateRequest\x1a$.svote.v1.QueryProxyDelegateResponse\x12i\n" +
-	"\x12ProxyDelegateByKey\x12(.svote.v1.QueryProxyDelegateByKeyRequest\x1a).svote.v1.QueryProxyDelegateByKeyResponse\x12r\n" +
+	"\rProxyDelegate\x12#.svote.v1.QueryProxyDelegateRequest\x1a$.svote.v1.QueryProxyDelegateResponse\x12u\n" +
+	"\x16ProxyDelegateByAddress\x12,.svote.v1.QueryProxyDelegateByAddressRequest\x1a-.svote.v1.QueryProxyDelegateByAddressResponse\x12r\n" +
 	"\x15ProxyDelegateByHandle\x12+.svote.v1.QueryProxyDelegateByHandleRequest\x1a,.svote.v1.QueryProxyDelegateByHandleResponse\x12`\n" +
 	"\x0fDelegateBallots\x12%.svote.v1.QueryDelegateBallotsRequest\x1a&.svote.v1.QueryDelegateBallotsResponse\x12r\n" +
 	"\x15ProxyDelegationParams\x12+.svote.v1.QueryProxyDelegationParamsRequest\x1a,.svote.v1.QueryProxyDelegationParamsResponseB-Z+github.com/valargroup/vote-sdk/x/vote/typesb\x06proto3"
@@ -2686,8 +2677,8 @@ var file_svote_v1_query_proto_goTypes = []any{
 	(*QueryProxyDelegatesResponse)(nil),            // 41: svote.v1.QueryProxyDelegatesResponse
 	(*QueryProxyDelegateRequest)(nil),              // 42: svote.v1.QueryProxyDelegateRequest
 	(*QueryProxyDelegateResponse)(nil),             // 43: svote.v1.QueryProxyDelegateResponse
-	(*QueryProxyDelegateByKeyRequest)(nil),         // 44: svote.v1.QueryProxyDelegateByKeyRequest
-	(*QueryProxyDelegateByKeyResponse)(nil),        // 45: svote.v1.QueryProxyDelegateByKeyResponse
+	(*QueryProxyDelegateByAddressRequest)(nil),     // 44: svote.v1.QueryProxyDelegateByAddressRequest
+	(*QueryProxyDelegateByAddressResponse)(nil),    // 45: svote.v1.QueryProxyDelegateByAddressResponse
 	(*QueryDelegateBallotsRequest)(nil),            // 46: svote.v1.QueryDelegateBallotsRequest
 	(*QueryDelegateBallotsResponse)(nil),           // 47: svote.v1.QueryDelegateBallotsResponse
 	(*QueryProxyDelegationParamsRequest)(nil),      // 48: svote.v1.QueryProxyDelegationParamsRequest
@@ -2730,7 +2721,7 @@ var file_svote_v1_query_proto_depIdxs = []int32{
 	54, // 17: svote.v1.QueryRoundOverviewResponse.current_rounds:type_name -> svote.v1.VoteRound
 	63, // 18: svote.v1.QueryProxyDelegatesResponse.delegates:type_name -> svote.v1.ProxyDelegateEntry
 	63, // 19: svote.v1.QueryProxyDelegateResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
-	63, // 20: svote.v1.QueryProxyDelegateByKeyResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
+	63, // 20: svote.v1.QueryProxyDelegateByAddressResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
 	64, // 21: svote.v1.QueryDelegateBallotsResponse.ballots:type_name -> svote.v1.DelegateBallotRecord
 	65, // 22: svote.v1.QueryProxyDelegationParamsResponse.params:type_name -> svote.v1.ProxyDelegationParams
 	63, // 23: svote.v1.QueryProxyDelegateByHandleResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
@@ -2755,7 +2746,7 @@ var file_svote_v1_query_proto_depIdxs = []int32{
 	0,  // 42: svote.v1.Query.ProtocolCapabilities:input_type -> svote.v1.QueryProtocolCapabilitiesRequest
 	40, // 43: svote.v1.Query.ProxyDelegates:input_type -> svote.v1.QueryProxyDelegatesRequest
 	42, // 44: svote.v1.Query.ProxyDelegate:input_type -> svote.v1.QueryProxyDelegateRequest
-	44, // 45: svote.v1.Query.ProxyDelegateByKey:input_type -> svote.v1.QueryProxyDelegateByKeyRequest
+	44, // 45: svote.v1.Query.ProxyDelegateByAddress:input_type -> svote.v1.QueryProxyDelegateByAddressRequest
 	50, // 46: svote.v1.Query.ProxyDelegateByHandle:input_type -> svote.v1.QueryProxyDelegateByHandleRequest
 	46, // 47: svote.v1.Query.DelegateBallots:input_type -> svote.v1.QueryDelegateBallotsRequest
 	48, // 48: svote.v1.Query.ProxyDelegationParams:input_type -> svote.v1.QueryProxyDelegationParamsRequest
@@ -2780,7 +2771,7 @@ var file_svote_v1_query_proto_depIdxs = []int32{
 	1,  // 67: svote.v1.Query.ProtocolCapabilities:output_type -> svote.v1.QueryProtocolCapabilitiesResponse
 	41, // 68: svote.v1.Query.ProxyDelegates:output_type -> svote.v1.QueryProxyDelegatesResponse
 	43, // 69: svote.v1.Query.ProxyDelegate:output_type -> svote.v1.QueryProxyDelegateResponse
-	45, // 70: svote.v1.Query.ProxyDelegateByKey:output_type -> svote.v1.QueryProxyDelegateByKeyResponse
+	45, // 70: svote.v1.Query.ProxyDelegateByAddress:output_type -> svote.v1.QueryProxyDelegateByAddressResponse
 	51, // 71: svote.v1.Query.ProxyDelegateByHandle:output_type -> svote.v1.QueryProxyDelegateByHandleResponse
 	47, // 72: svote.v1.Query.DelegateBallots:output_type -> svote.v1.QueryDelegateBallotsResponse
 	49, // 73: svote.v1.Query.ProxyDelegationParams:output_type -> svote.v1.QueryProxyDelegationParamsResponse

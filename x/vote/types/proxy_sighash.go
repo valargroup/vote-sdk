@@ -7,16 +7,10 @@ import (
 	"golang.org/x/crypto/blake2b"
 )
 
-// Proxy delegation digest domains (docs/proxy-delegation/contracts-v1.md §4).
-// Domains are hashed raw, without a length prefix, so every SVOTE_ domain
-// must stay prefix-free (§4.3).
-const (
-	ProxyDelegationBatchSighashDomain = "SVOTE_PROXY_DELEGATION_BATCH_SIGHASH_V1"
-	ProxyDelegateRegisterDomain       = "SVOTE_PROXY_DELEGATE_REGISTER_V1"
-	ProxyDelegateAttestDomain         = "SVOTE_PROXY_DELEGATE_ATTEST_V1"
-	ProxyDelegateRetireDomain         = "SVOTE_PROXY_DELEGATE_RETIRE_V1"
-	ProxyDelegateBallotDomain         = "SVOTE_PROXY_DELEGATE_BALLOT_V1"
-)
+// ProxyDelegationBatchSighashDomain is D1's digest domain
+// (docs/proxy-delegation/contracts-v1.md §4). Domains are hashed raw, without
+// a length prefix, so every SVOTE_ domain must stay prefix-free (§4.3).
+const ProxyDelegationBatchSighashDomain = "SVOTE_PROXY_DELEGATION_BATCH_SIGHASH_V1"
 
 // ComputeProxyDelegationBatchSighash returns D1, which every DC's
 // vote_auth_sig signs (contracts-v1 §4.1):
@@ -82,67 +76,6 @@ func computeProxyDelegationBatchSighash(chainID string, msg *MsgProxyDelegationB
 	return h.Sum(nil), nil
 }
 
-// ComputeDelegateRegisterDigest returns REGISTER (contracts-v1 §4.2) over
-// op's dk, provider, handle and proof_id, which dk signs as dk_sig.
-func ComputeDelegateRegisterDigest(chainID string, op *DelegateRegister) ([]byte, error) {
-	h, err := newProxyDigest(ProxyDelegateRegisterDomain, chainID)
-	if err != nil {
-		return nil, err
-	}
-	if err := writeRegistration(h, op); err != nil {
-		return nil, err
-	}
-	return h.Sum(nil), nil
-}
-
-// ComputeDelegateAttestDigest returns ATTEST (contracts-v1 §4.2), which a
-// verifier signs: op's REGISTER fields plus the attestation's validity window.
-func ComputeDelegateAttestDigest(chainID string, op *DelegateRegister, notBefore, expiresAt uint64) ([]byte, error) {
-	h, err := newProxyDigest(ProxyDelegateAttestDomain, chainID)
-	if err != nil {
-		return nil, err
-	}
-	if err := writeRegistration(h, op); err != nil {
-		return nil, err
-	}
-	writeU64As32(h, notBefore)
-	writeU64As32(h, expiresAt)
-	return h.Sum(nil), nil
-}
-
-// ComputeDelegateRetireDigest returns RETIRE (contracts-v1 §4.2), which the
-// entry's key dk signs as dk_sig.
-func ComputeDelegateRetireDigest(chainID string, delegateIndex uint32, dk []byte) ([]byte, error) {
-	h, err := newProxyDigest(ProxyDelegateRetireDomain, chainID)
-	if err != nil {
-		return nil, err
-	}
-	writeU32As32(h, delegateIndex)
-	if err := writeExact32(h, "dk", dk); err != nil {
-		return nil, err
-	}
-	return h.Sum(nil), nil
-}
-
-// ComputeDelegateBallotDigest returns BALLOT (contracts-v1 §4.2), which the
-// entry's key signs as dk_sig. options[i] is the choice on proposal
-// i + 1.
-func ComputeDelegateBallotDigest(chainID string, voteRoundID []byte, delegateIndex uint32, options []uint32) ([]byte, error) {
-	h, err := newProxyDigest(ProxyDelegateBallotDomain, chainID)
-	if err != nil {
-		return nil, err
-	}
-	if err := writeExact32(h, "vote_round_id", voteRoundID); err != nil {
-		return nil, err
-	}
-	writeU32As32(h, delegateIndex)
-	writeU32As32(h, uint32(len(options)))
-	for _, option := range options {
-		writeU32As32(h, option)
-	}
-	return h.Sum(nil), nil
-}
-
 // newProxyDigest starts a contracts-v1 §4 digest: unkeyed BLAKE2b-256 over
 // the raw domain, then lp8(chain_id).
 func newProxyDigest(domain, chainID string) (hash.Hash, error) {
@@ -152,17 +85,4 @@ func newProxyDigest(domain, chainID string) (hash.Hash, error) {
 		return nil, err
 	}
 	return h, nil
-}
-
-// writeRegistration appends the fields of op that REGISTER and ATTEST
-// share, in their digest order.
-func writeRegistration(h hash.Hash, op *DelegateRegister) error {
-	if err := writeExact32(h, "dk", op.GetDk()); err != nil {
-		return err
-	}
-	writeU32As32(h, op.GetProvider())
-	if err := writeLP8(h, "handle", []byte(op.GetHandle())); err != nil {
-		return err
-	}
-	return writeLP8(h, "proof_id", []byte(op.GetProofId()))
 }

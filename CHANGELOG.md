@@ -12,8 +12,13 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   `types.ProxyDelegationEnabled`, which stays false in production builds
   (`-tags proxyenabled` opens it for tests). The contract is
   [docs/proxy-delegation/contracts-v1.md](docs/proxy-delegation/contracts-v1.md).
-  With the gate closed every new tag, payload, query and REST route answers as
-  if it did not exist, and existing failures keep their codes. Clients may now
+  A delegate is a vote chain account: two coordinators register it with its X
+  handle through the new `MsgRegisterDelegate` action, and it retires with
+  `MsgRetireDelegate`, a standard transaction its account signs
+  (`svoted tx vote propose-register-delegate` and `retire-delegate`). The
+  registry is served by index, `sv1` address and handle. With the gate closed
+  every new tag, message, payload, query and REST route answers as if it did
+  not exist, and existing failures keep their codes. Clients may now
   send `X-Svote-Codespace: 1` on the existing submission endpoints and
   `/tx/{hash}` to get `codespace` in the answer; without the header the bodies
   are unchanged.

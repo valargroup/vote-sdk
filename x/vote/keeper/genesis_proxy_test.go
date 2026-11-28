@@ -30,15 +30,16 @@ func registryGenesis(gs *types.GenesisState) *types.GenesisState {
 
 // TestProxyRegistryGenesisRoundTrip checks export and import of the entries
 // and the params (contracts-v1 §9) through the module's JSON: the export
-// imports to the same raw state, with the key records, the live entries'
-// handle records and next_index rebuilt, and keeps working.
+// imports to the same raw state, with the live entries' address and handle
+// records and next_index rebuilt, and keeps working.
 func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisRoundTrip() {
-	s.setParams(1, 50, 1, 2)
-	alice := s.registerNew(proxytest.Key("alice/1"), "alice")
-	bob := s.registerNew(proxytest.Key("bob/1"), "bob")
-	s.registerNew(proxytest.Key("carol/1"), "carol")
-	s.mustDeliver(s.retireOp(alice, proxytest.Key("alice/1")))
-	s.Require().Equal(uint32(4), s.registerNew(proxytest.Key("alice/2"), "alice"))
+	s.setParams(50)
+	s.registerNew("alice", "alice")
+	bob := s.registerNew("bob", "bob")
+	s.registerNew("carol", "carol")
+	_, err := s.retire(retireMsg("alice"))
+	s.Require().NoError(err)
+	s.Require().Equal(uint32(4), s.registerNew("alice", "alice"))
 	s.setStatus(bob, types.DelegateStatusSuspended, 1)
 	params, err := s.keeper.GetProxyDelegationParams(s.kv())
 	s.Require().NoError(err)
@@ -67,16 +68,15 @@ func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisRoundTrip() {
 	s.Require().NoError(s.keeper.InitGenesis(s.kv(), &imported))
 	s.Require().Equal(original, s.registryKV(), "the import rebuilds the same raw registry")
 	s.Require().Equal(uint32(4), s.handleOwner("alice"), "the live entry, not the retired one")
+	s.Require().Equal(uint32(4), s.addressOwner("alice"))
 	s.Require().Equal(uint32(5), s.nextIndex())
 	reexported, err := s.keeper.ExportGenesis(s.kv())
 	s.Require().NoError(err)
 	s.Require().True(proto.Equal(registryGenesis(exported), registryGenesis(reexported)))
 
-	s.Require().Equal(uint32(5), s.registerNew(proxytest.Key("dave/1"), "dave"))
-	_, err = s.deliver(s.registerOp(newEntryRegistration(proxytest.Key("alice/1"), "mallory"), 1))
-	proxytest.RequireCode(s.T(), err, types.ErrDelegateKeyReused, 61)
-	_, err = s.deliver(s.registerOp(newEntryRegistration(proxytest.Key("bob/2"), "bob"), 1))
-	proxytest.RequireCode(s.T(), err, types.ErrHandleTaken, 62)
+	s.Require().Equal(uint32(5), s.registerNew("dave", "dave"))
+	proxytest.RequireCode(s.T(), s.execute(registration("alice", "mallory")).err, types.ErrDelegateAddressInUse, 61)
+	proxytest.RequireCode(s.T(), s.execute(registration("bob/2", "bob")).err, types.ErrHandleTaken, 62)
 }
 
 // TestProxyRegistryGenesisWithoutRegistry checks a store without registry
@@ -100,11 +100,10 @@ func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisWithoutRegistry() {
 func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidRegistry() {
 	entry := func(index uint32, handle string) *types.ProxyDelegateEntry {
 		return &types.ProxyDelegateEntry{
-			Index:    index,
-			Dk:       proxytest.Pub(proxytest.Key(fmt.Sprintf("genesis/%d", index))),
-			Provider: types.DelegateProviderX,
-			Handle:   handle,
-			ProofId:  "1790000000000000000",
+			Index:   index,
+			Address: proxytest.Address(fmt.Sprintf("genesis/%d", index)),
+			Handle:  handle,
+			ProofId: "1790000000000000000",
 		}
 	}
 	valid := func() *types.GenesisState {
@@ -116,12 +115,12 @@ func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidRegistry() {
 	s.Require().NoError(s.keeper.InitGenesis(s.kv(), valid()))
 
 	for name, mutate := range map[string]func(gs *types.GenesisState){
-		"an index gap":                    func(gs *types.GenesisState) { gs.ProxyDelegates[1].Index = 3 },
-		"two entries with one key":        func(gs *types.GenesisState) { gs.ProxyDelegates[1].Dk = gs.ProxyDelegates[0].Dk },
-		"two live entries for one handle": func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a" },
-		"params that fail the key rule": func(gs *types.GenesisState) {
-			gs.ProxyParams = &types.ProxyDelegationParams{Verifiers: []*types.ProxyVerifier{{VerifierId: 1, Pubkey: make([]byte, 32)}}, VerifierThreshold: 1}
-		},
+		"an index gap":                     func(gs *types.GenesisState) { gs.ProxyDelegates[1].Index = 3 },
+		"an address of 32 bytes":           func(gs *types.GenesisState) { gs.ProxyDelegates[1].Address = make([]byte, 32) },
+		"two live entries for one address": func(gs *types.GenesisState) { gs.ProxyDelegates[1].Address = gs.ProxyDelegates[0].Address },
+		"two live entries for one handle":  func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a" },
+		"a GitHub handle":                  func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a-b" },
+		"invalid params":                   func(gs *types.GenesisState) { gs.ProxyParams = &types.ProxyDelegationParams{MaxDelegates: 2001} },
 	} {
 		s.Run(name, func() {
 			s.SetupTest()

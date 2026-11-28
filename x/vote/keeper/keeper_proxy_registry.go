@@ -13,9 +13,9 @@ import (
 )
 
 // The proxy delegate registry under prefix 0x1A
-// (docs/proxy-delegation/contracts-v1.md §3.2): entries, every key ever
-// registered, the live entry of each handle, next_index and the params. Message values are deterministic
-// protobuf and integers are big-endian.
+// (docs/proxy-delegation/contracts-v1.md §3.2): entries, the live entry of
+// each address and of each handle, next_index and the params. Message values
+// are deterministic protobuf and integers are big-endian.
 
 // GetProxyDelegateEntry returns entry delegateIndex, or ErrDelegateNotFound
 // when the registry has none.
@@ -43,13 +43,41 @@ func (k *Keeper) SetProxyDelegateEntry(kvStore store.KVStore, entry *types.Proxy
 	return kvStore.Set(types.ProxyDelegateEntryKey(entry.Index), bz)
 }
 
-// GetProxyUsedDelegateKey returns the index of the entry dk was registered
-// to, and false if dk was never registered.
-func (k *Keeper) GetProxyUsedDelegateKey(kvStore store.KVStore, dk []byte) (uint32, bool, error) {
-	key, err := types.ProxyUsedDelegateKeyKey(dk)
+// GetProxyDelegateByAddress returns the index of the live entry of a
+// 20-byte account address, and false if the address has none.
+func (k *Keeper) GetProxyDelegateByAddress(kvStore store.KVStore, address []byte) (uint32, bool, error) {
+	key, err := types.ProxyDelegateAddressKey(address)
 	if err != nil {
 		return 0, false, err
 	}
+	return getProxyLiveRecord(kvStore, key)
+}
+
+// SetProxyDelegateByAddress records entry delegateIndex as the live entry of
+// a 20-byte account address.
+func (k *Keeper) SetProxyDelegateByAddress(kvStore store.KVStore, address []byte, delegateIndex uint32) error {
+	key, err := types.ProxyDelegateAddressKey(address)
+	if err != nil {
+		return err
+	}
+	return kvStore.Set(key, binary.BigEndian.AppendUint32(nil, delegateIndex))
+}
+
+// GetProxyDelegateByHandle returns the index of the live entry of a
+// canonical handle, and false if the handle has none.
+func (k *Keeper) GetProxyDelegateByHandle(kvStore store.KVStore, handle string) (uint32, bool, error) {
+	return getProxyLiveRecord(kvStore, types.ProxyDelegateHandleKey(handle))
+}
+
+// SetProxyDelegateByHandle records entry delegateIndex as the live entry of a
+// canonical handle.
+func (k *Keeper) SetProxyDelegateByHandle(kvStore store.KVStore, handle string, delegateIndex uint32) error {
+	return kvStore.Set(types.ProxyDelegateHandleKey(handle), binary.BigEndian.AppendUint32(nil, delegateIndex))
+}
+
+// getProxyLiveRecord reads the live-entry record at key: the entry's index,
+// and false if the record is absent.
+func getProxyLiveRecord(kvStore store.KVStore, key []byte) (uint32, bool, error) {
 	bz, err := kvStore.Get(key)
 	if err != nil {
 		return 0, false, err
@@ -59,41 +87,9 @@ func (k *Keeper) GetProxyUsedDelegateKey(kvStore store.KVStore, dk []byte) (uint
 	}
 	delegateIndex, err := decodeUint32BE(bz)
 	if err != nil {
-		return 0, false, errorsmod.Wrapf(err, "used delegate key %x", dk)
+		return 0, false, errorsmod.Wrapf(err, "live entry record %x", key)
 	}
 	return delegateIndex, true, nil
-}
-
-// SetProxyUsedDelegateKey records dk as registered to entry delegateIndex.
-func (k *Keeper) SetProxyUsedDelegateKey(kvStore store.KVStore, dk []byte, delegateIndex uint32) error {
-	key, err := types.ProxyUsedDelegateKeyKey(dk)
-	if err != nil {
-		return err
-	}
-	return kvStore.Set(key, binary.BigEndian.AppendUint32(nil, delegateIndex))
-}
-
-// GetProxyDelegateByHandle returns the index of the live entry of a
-// canonical handle at provider, and false if the handle has none.
-func (k *Keeper) GetProxyDelegateByHandle(kvStore store.KVStore, provider uint32, handle string) (uint32, bool, error) {
-	bz, err := kvStore.Get(types.ProxyDelegateHandleKey(provider, handle))
-	if err != nil {
-		return 0, false, err
-	}
-	if bz == nil {
-		return 0, false, nil
-	}
-	delegateIndex, err := decodeUint32BE(bz)
-	if err != nil {
-		return 0, false, errorsmod.Wrapf(err, "provider %d handle %q", provider, handle)
-	}
-	return delegateIndex, true, nil
-}
-
-// SetProxyDelegateByHandle records entry delegateIndex as the live entry of a
-// canonical handle at provider.
-func (k *Keeper) SetProxyDelegateByHandle(kvStore store.KVStore, provider uint32, handle string, delegateIndex uint32) error {
-	return kvStore.Set(types.ProxyDelegateHandleKey(provider, handle), binary.BigEndian.AppendUint32(nil, delegateIndex))
 }
 
 // GetProxyNextDelegateIndex returns next_index, the index the next new entry
@@ -120,8 +116,8 @@ func (k *Keeper) SetProxyNextDelegateIndex(kvStore store.KVStore, next uint32) e
 }
 
 // GetProxyDelegationParams returns the registry params. Absent reads as the
-// zero value: unpaused, no verifiers and max_delegates = 0, so registration
-// stays closed until coordinators set params (contracts-v1 §9).
+// zero value: unpaused with max_delegates = 0, so registration stays closed
+// until coordinators set params (contracts-v1 §9).
 func (k *Keeper) GetProxyDelegationParams(kvStore store.KVStore) (*types.ProxyDelegationParams, error) {
 	bz, err := kvStore.Get(types.ProxyDelegationParamsKey)
 	if err != nil {

@@ -2793,31 +2793,31 @@ func (x *MsgProxyDelegationBatchResponse) GetBatchDigest() []byte {
 	return nil
 }
 
-// DelegateAttestation is one verifier's attestation of a delegate registration.
-type DelegateAttestation struct {
+// MsgSubmitDelegateBallot is a delegate's one public, complete vote for a
+// round, sent by the address of its live entry (§2.2).
+type MsgSubmitDelegateBallot struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	VerifierId    uint32                 `protobuf:"varint,1,opt,name=verifier_id,json=verifierId,proto3" json:"verifier_id,omitempty"`
-	NotBefore     uint64                 `protobuf:"varint,2,opt,name=not_before,json=notBefore,proto3" json:"not_before,omitempty"` // unix seconds
-	ExpiresAt     uint64                 `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // unix seconds, at most 72 h after not_before
-	Sig           []byte                 `protobuf:"bytes,4,opt,name=sig,proto3" json:"sig,omitempty"`                               // 64, Ed25519 over ATTEST by the verifier's params key
+	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`                              // bech32 sv1, the live entry's address
+	VoteRoundId   []byte                 `protobuf:"bytes,2,opt,name=vote_round_id,json=voteRoundId,proto3" json:"vote_round_id,omitempty"` // 32
+	Options       []uint32               `protobuf:"varint,3,rep,packed,name=options,proto3" json:"options,omitempty"`                      // options[i] is the choice on proposal i + 1
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DelegateAttestation) Reset() {
-	*x = DelegateAttestation{}
+func (x *MsgSubmitDelegateBallot) Reset() {
+	*x = MsgSubmitDelegateBallot{}
 	mi := &file_svote_v1_tx_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DelegateAttestation) String() string {
+func (x *MsgSubmitDelegateBallot) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DelegateAttestation) ProtoMessage() {}
+func (*MsgSubmitDelegateBallot) ProtoMessage() {}
 
-func (x *DelegateAttestation) ProtoReflect() protoreflect.Message {
+func (x *MsgSubmitDelegateBallot) ProtoReflect() protoreflect.Message {
 	mi := &file_svote_v1_tx_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2829,272 +2829,54 @@ func (x *DelegateAttestation) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DelegateAttestation.ProtoReflect.Descriptor instead.
-func (*DelegateAttestation) Descriptor() ([]byte, []int) {
+// Deprecated: Use MsgSubmitDelegateBallot.ProtoReflect.Descriptor instead.
+func (*MsgSubmitDelegateBallot) Descriptor() ([]byte, []int) {
 	return file_svote_v1_tx_proto_rawDescGZIP(), []int{49}
 }
 
-func (x *DelegateAttestation) GetVerifierId() uint32 {
+func (x *MsgSubmitDelegateBallot) GetCreator() string {
 	if x != nil {
-		return x.VerifierId
-	}
-	return 0
-}
-
-func (x *DelegateAttestation) GetNotBefore() uint64 {
-	if x != nil {
-		return x.NotBefore
-	}
-	return 0
-}
-
-func (x *DelegateAttestation) GetExpiresAt() uint64 {
-	if x != nil {
-		return x.ExpiresAt
-	}
-	return 0
-}
-
-func (x *DelegateAttestation) GetSig() []byte {
-	if x != nil {
-		return x.Sig
-	}
-	return nil
-}
-
-// DelegateRegister registers a new delegate entry (§2.2).
-type DelegateRegister struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Dk            []byte                 `protobuf:"bytes,1,opt,name=dk,proto3" json:"dk,omitempty"`                          // 32, the Ed25519 delegate key
-	Provider      uint32                 `protobuf:"varint,2,opt,name=provider,proto3" json:"provider,omitempty"`             // 1 = X, 2 = GitHub
-	Handle        string                 `protobuf:"bytes,3,opt,name=handle,proto3" json:"handle,omitempty"`                  // canonical (§2.5)
-	ProofId       string                 `protobuf:"bytes,4,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"` // canonical: the X post id or the gist id (§2.5)
-	Attestations  []*DelegateAttestation `protobuf:"bytes,5,rep,name=attestations,proto3" json:"attestations,omitempty"`      // 1..16
-	DkSig         []byte                 `protobuf:"bytes,6,opt,name=dk_sig,json=dkSig,proto3" json:"dk_sig,omitempty"`       // 64, Ed25519 over REGISTER by dk
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DelegateRegister) Reset() {
-	*x = DelegateRegister{}
-	mi := &file_svote_v1_tx_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DelegateRegister) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DelegateRegister) ProtoMessage() {}
-
-func (x *DelegateRegister) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DelegateRegister.ProtoReflect.Descriptor instead.
-func (*DelegateRegister) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *DelegateRegister) GetDk() []byte {
-	if x != nil {
-		return x.Dk
-	}
-	return nil
-}
-
-func (x *DelegateRegister) GetProvider() uint32 {
-	if x != nil {
-		return x.Provider
-	}
-	return 0
-}
-
-func (x *DelegateRegister) GetHandle() string {
-	if x != nil {
-		return x.Handle
+		return x.Creator
 	}
 	return ""
 }
 
-func (x *DelegateRegister) GetProofId() string {
-	if x != nil {
-		return x.ProofId
-	}
-	return ""
-}
-
-func (x *DelegateRegister) GetAttestations() []*DelegateAttestation {
-	if x != nil {
-		return x.Attestations
-	}
-	return nil
-}
-
-func (x *DelegateRegister) GetDkSig() []byte {
-	if x != nil {
-		return x.DkSig
-	}
-	return nil
-}
-
-// DelegateRetire retires a delegate entry with its own key.
-type DelegateRetire struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DelegateIndex uint32                 `protobuf:"varint,1,opt,name=delegate_index,json=delegateIndex,proto3" json:"delegate_index,omitempty"`
-	DkSig         []byte                 `protobuf:"bytes,2,opt,name=dk_sig,json=dkSig,proto3" json:"dk_sig,omitempty"` // 64, Ed25519 over RETIRE by the entry's dk
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DelegateRetire) Reset() {
-	*x = DelegateRetire{}
-	mi := &file_svote_v1_tx_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DelegateRetire) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DelegateRetire) ProtoMessage() {}
-
-func (x *DelegateRetire) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DelegateRetire.ProtoReflect.Descriptor instead.
-func (*DelegateRetire) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *DelegateRetire) GetDelegateIndex() uint32 {
-	if x != nil {
-		return x.DelegateIndex
-	}
-	return 0
-}
-
-func (x *DelegateRetire) GetDkSig() []byte {
-	if x != nil {
-		return x.DkSig
-	}
-	return nil
-}
-
-// DelegateBallot is a delegate's one public, complete vote for a round.
-type DelegateBallot struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	VoteRoundId   []byte                 `protobuf:"bytes,1,opt,name=vote_round_id,json=voteRoundId,proto3" json:"vote_round_id,omitempty"` // 32
-	DelegateIndex uint32                 `protobuf:"varint,2,opt,name=delegate_index,json=delegateIndex,proto3" json:"delegate_index,omitempty"`
-	Options       []uint32               `protobuf:"varint,3,rep,packed,name=options,proto3" json:"options,omitempty"`  // options[i] is the choice on proposal i + 1
-	DkSig         []byte                 `protobuf:"bytes,4,opt,name=dk_sig,json=dkSig,proto3" json:"dk_sig,omitempty"` // 64, Ed25519 over BALLOT by the entry's dk
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DelegateBallot) Reset() {
-	*x = DelegateBallot{}
-	mi := &file_svote_v1_tx_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DelegateBallot) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DelegateBallot) ProtoMessage() {}
-
-func (x *DelegateBallot) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DelegateBallot.ProtoReflect.Descriptor instead.
-func (*DelegateBallot) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *DelegateBallot) GetVoteRoundId() []byte {
+func (x *MsgSubmitDelegateBallot) GetVoteRoundId() []byte {
 	if x != nil {
 		return x.VoteRoundId
 	}
 	return nil
 }
 
-func (x *DelegateBallot) GetDelegateIndex() uint32 {
-	if x != nil {
-		return x.DelegateIndex
-	}
-	return 0
-}
-
-func (x *DelegateBallot) GetOptions() []uint32 {
+func (x *MsgSubmitDelegateBallot) GetOptions() []uint32 {
 	if x != nil {
 		return x.Options
 	}
 	return nil
 }
 
-func (x *DelegateBallot) GetDkSig() []byte {
-	if x != nil {
-		return x.DkSig
-	}
-	return nil
-}
-
-// MsgDelegateOp, tag 0x0B, carries a delegate register, retire or ballot (§2.2).
-// Exactly one of register, retire and ballot is set.
-type MsgDelegateOp struct {
+type MsgSubmitDelegateBallotResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Register      *DelegateRegister      `protobuf:"bytes,1,opt,name=register,proto3" json:"register,omitempty"`
-	Retire        *DelegateRetire        `protobuf:"bytes,2,opt,name=retire,proto3" json:"retire,omitempty"`
-	Ballot        *DelegateBallot        `protobuf:"bytes,3,opt,name=ballot,proto3" json:"ballot,omitempty"`
+	DelegateIndex uint32                 `protobuf:"varint,1,opt,name=delegate_index,json=delegateIndex,proto3" json:"delegate_index,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MsgDelegateOp) Reset() {
-	*x = MsgDelegateOp{}
-	mi := &file_svote_v1_tx_proto_msgTypes[53]
+func (x *MsgSubmitDelegateBallotResponse) Reset() {
+	*x = MsgSubmitDelegateBallotResponse{}
+	mi := &file_svote_v1_tx_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MsgDelegateOp) String() string {
+func (x *MsgSubmitDelegateBallotResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MsgDelegateOp) ProtoMessage() {}
+func (*MsgSubmitDelegateBallotResponse) ProtoMessage() {}
 
-func (x *MsgDelegateOp) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[53]
+func (x *MsgSubmitDelegateBallotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3105,91 +2887,189 @@ func (x *MsgDelegateOp) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MsgDelegateOp.ProtoReflect.Descriptor instead.
-func (*MsgDelegateOp) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{53}
+// Deprecated: Use MsgSubmitDelegateBallotResponse.ProtoReflect.Descriptor instead.
+func (*MsgSubmitDelegateBallotResponse) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{50}
 }
 
-func (x *MsgDelegateOp) GetRegister() *DelegateRegister {
-	if x != nil {
-		return x.Register
-	}
-	return nil
-}
-
-func (x *MsgDelegateOp) GetRetire() *DelegateRetire {
-	if x != nil {
-		return x.Retire
-	}
-	return nil
-}
-
-func (x *MsgDelegateOp) GetBallot() *DelegateBallot {
-	if x != nil {
-		return x.Ballot
-	}
-	return nil
-}
-
-type MsgDelegateOpResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DelegateIndex uint32                 `protobuf:"varint,1,opt,name=delegate_index,json=delegateIndex,proto3" json:"delegate_index,omitempty"` // the entry the op touched; for a new entry, its assigned index
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MsgDelegateOpResponse) Reset() {
-	*x = MsgDelegateOpResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[54]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MsgDelegateOpResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MsgDelegateOpResponse) ProtoMessage() {}
-
-func (x *MsgDelegateOpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[54]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MsgDelegateOpResponse.ProtoReflect.Descriptor instead.
-func (*MsgDelegateOpResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{54}
-}
-
-func (x *MsgDelegateOpResponse) GetDelegateIndex() uint32 {
+func (x *MsgSubmitDelegateBallotResponse) GetDelegateIndex() uint32 {
 	if x != nil {
 		return x.DelegateIndex
 	}
 	return 0
 }
 
-// MsgSetProxyDelegationParams is a coordinator payload (§2.4). ProxyVerifier
-// is defined in types.proto.
+// MsgRetireDelegate retires the signer's live entry (§2.2).
+type MsgRetireDelegate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRetireDelegate) Reset() {
+	*x = MsgRetireDelegate{}
+	mi := &file_svote_v1_tx_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRetireDelegate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRetireDelegate) ProtoMessage() {}
+
+func (x *MsgRetireDelegate) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRetireDelegate.ProtoReflect.Descriptor instead.
+func (*MsgRetireDelegate) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *MsgRetireDelegate) GetCreator() string {
+	if x != nil {
+		return x.Creator
+	}
+	return ""
+}
+
+type MsgRetireDelegateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DelegateIndex uint32                 `protobuf:"varint,1,opt,name=delegate_index,json=delegateIndex,proto3" json:"delegate_index,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRetireDelegateResponse) Reset() {
+	*x = MsgRetireDelegateResponse{}
+	mi := &file_svote_v1_tx_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRetireDelegateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRetireDelegateResponse) ProtoMessage() {}
+
+func (x *MsgRetireDelegateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRetireDelegateResponse.ProtoReflect.Descriptor instead.
+func (*MsgRetireDelegateResponse) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *MsgRetireDelegateResponse) GetDelegateIndex() uint32 {
+	if x != nil {
+		return x.DelegateIndex
+	}
+	return 0
+}
+
+// MsgRegisterDelegate is a coordinator payload (§2.4) that registers a
+// delegate entry for an account.
+type MsgRegisterDelegate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`                // the proposing coordinator
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`                // bech32 sv1 of a 20-byte account
+	Handle        string                 `protobuf:"bytes,3,opt,name=handle,proto3" json:"handle,omitempty"`                  // canonical X handle (§2.5)
+	ProofId       string                 `protobuf:"bytes,4,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"` // canonical X post id (§2.5)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRegisterDelegate) Reset() {
+	*x = MsgRegisterDelegate{}
+	mi := &file_svote_v1_tx_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRegisterDelegate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRegisterDelegate) ProtoMessage() {}
+
+func (x *MsgRegisterDelegate) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRegisterDelegate.ProtoReflect.Descriptor instead.
+func (*MsgRegisterDelegate) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *MsgRegisterDelegate) GetCreator() string {
+	if x != nil {
+		return x.Creator
+	}
+	return ""
+}
+
+func (x *MsgRegisterDelegate) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *MsgRegisterDelegate) GetHandle() string {
+	if x != nil {
+		return x.Handle
+	}
+	return ""
+}
+
+func (x *MsgRegisterDelegate) GetProofId() string {
+	if x != nil {
+		return x.ProofId
+	}
+	return ""
+}
+
+// MsgSetProxyDelegationParams is a coordinator payload (§2.4).
 type MsgSetProxyDelegationParams struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Creator           string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
-	Verifiers         []*ProxyVerifier       `protobuf:"bytes,2,rep,name=verifiers,proto3" json:"verifiers,omitempty"`                                           // 0..16; empty turns registration off
-	VerifierThreshold uint32                 `protobuf:"varint,3,opt,name=verifier_threshold,json=verifierThreshold,proto3" json:"verifier_threshold,omitempty"` // 1..len(verifiers); 0 only when verifiers is empty
-	MaxDelegates      uint32                 `protobuf:"varint,4,opt,name=max_delegates,json=maxDelegates,proto3" json:"max_delegates,omitempty"`                // 0..2000
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
+	MaxDelegates  uint32                 `protobuf:"varint,4,opt,name=max_delegates,json=maxDelegates,proto3" json:"max_delegates,omitempty"` // 0..2000; 0 closes registration
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MsgSetProxyDelegationParams) Reset() {
 	*x = MsgSetProxyDelegationParams{}
-	mi := &file_svote_v1_tx_proto_msgTypes[55]
+	mi := &file_svote_v1_tx_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3201,7 +3081,7 @@ func (x *MsgSetProxyDelegationParams) String() string {
 func (*MsgSetProxyDelegationParams) ProtoMessage() {}
 
 func (x *MsgSetProxyDelegationParams) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[55]
+	mi := &file_svote_v1_tx_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3214,7 +3094,7 @@ func (x *MsgSetProxyDelegationParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetProxyDelegationParams.ProtoReflect.Descriptor instead.
 func (*MsgSetProxyDelegationParams) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{55}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *MsgSetProxyDelegationParams) GetCreator() string {
@@ -3222,20 +3102,6 @@ func (x *MsgSetProxyDelegationParams) GetCreator() string {
 		return x.Creator
 	}
 	return ""
-}
-
-func (x *MsgSetProxyDelegationParams) GetVerifiers() []*ProxyVerifier {
-	if x != nil {
-		return x.Verifiers
-	}
-	return nil
-}
-
-func (x *MsgSetProxyDelegationParams) GetVerifierThreshold() uint32 {
-	if x != nil {
-		return x.VerifierThreshold
-	}
-	return 0
 }
 
 func (x *MsgSetProxyDelegationParams) GetMaxDelegates() uint32 {
@@ -3256,7 +3122,7 @@ type MsgSetProxyDelegationPause struct {
 
 func (x *MsgSetProxyDelegationPause) Reset() {
 	*x = MsgSetProxyDelegationPause{}
-	mi := &file_svote_v1_tx_proto_msgTypes[56]
+	mi := &file_svote_v1_tx_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3268,7 +3134,7 @@ func (x *MsgSetProxyDelegationPause) String() string {
 func (*MsgSetProxyDelegationPause) ProtoMessage() {}
 
 func (x *MsgSetProxyDelegationPause) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[56]
+	mi := &file_svote_v1_tx_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3281,7 +3147,7 @@ func (x *MsgSetProxyDelegationPause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetProxyDelegationPause.ProtoReflect.Descriptor instead.
 func (*MsgSetProxyDelegationPause) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{56}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *MsgSetProxyDelegationPause) GetCreator() string {
@@ -3304,14 +3170,14 @@ type MsgSetDelegateStatus struct {
 	Creator         string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
 	DelegateIndexes []uint32               `protobuf:"varint,2,rep,packed,name=delegate_indexes,json=delegateIndexes,proto3" json:"delegate_indexes,omitempty"` // 1..64, each >= 1, unique
 	Action          uint32                 `protobuf:"varint,3,opt,name=action,proto3" json:"action,omitempty"`                                                 // 1 suspend, 2 lift, 3 retire
-	Reason          uint32                 `protobuf:"varint,4,opt,name=reason,proto3" json:"reason,omitempty"`                                                 // 1 impersonation, 2 key lost or compromised, 3 legal, 4 verifier review, 99 other
+	Reason          uint32                 `protobuf:"varint,4,opt,name=reason,proto3" json:"reason,omitempty"`                                                 // 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *MsgSetDelegateStatus) Reset() {
 	*x = MsgSetDelegateStatus{}
-	mi := &file_svote_v1_tx_proto_msgTypes[57]
+	mi := &file_svote_v1_tx_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3323,7 +3189,7 @@ func (x *MsgSetDelegateStatus) String() string {
 func (*MsgSetDelegateStatus) ProtoMessage() {}
 
 func (x *MsgSetDelegateStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[57]
+	mi := &file_svote_v1_tx_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3336,7 +3202,7 @@ func (x *MsgSetDelegateStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetDelegateStatus.ProtoReflect.Descriptor instead.
 func (*MsgSetDelegateStatus) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{57}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *MsgSetDelegateStatus) GetCreator() string {
@@ -3554,41 +3420,25 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\x03dcs\x18\x04 \x03(\v2\x1f.svote.v1.ProxyDelegationActionR\x03dcs\x12#\n" +
 	"\rexpiry_height\x18\x05 \x01(\x04R\fexpiryHeight\"D\n" +
 	"\x1fMsgProxyDelegationBatchResponse\x12!\n" +
-	"\fbatch_digest\x18\x01 \x01(\fR\vbatchDigest\"\x86\x01\n" +
-	"\x13DelegateAttestation\x12\x1f\n" +
-	"\vverifier_id\x18\x01 \x01(\rR\n" +
-	"verifierId\x12\x1d\n" +
-	"\n" +
-	"not_before\x18\x02 \x01(\x04R\tnotBefore\x12\x1d\n" +
-	"\n" +
-	"expires_at\x18\x03 \x01(\x04R\texpiresAt\x12\x10\n" +
-	"\x03sig\x18\x04 \x01(\fR\x03sig\"\xcb\x01\n" +
-	"\x10DelegateRegister\x12\x0e\n" +
-	"\x02dk\x18\x01 \x01(\fR\x02dk\x12\x1a\n" +
-	"\bprovider\x18\x02 \x01(\rR\bprovider\x12\x16\n" +
+	"\fbatch_digest\x18\x01 \x01(\fR\vbatchDigest\"\x7f\n" +
+	"\x17MsgSubmitDelegateBallot\x12\x18\n" +
+	"\acreator\x18\x01 \x01(\tR\acreator\x12\"\n" +
+	"\rvote_round_id\x18\x02 \x01(\fR\vvoteRoundId\x12\x18\n" +
+	"\aoptions\x18\x03 \x03(\rR\aoptions:\f\x82\xe7\xb0*\acreator\"H\n" +
+	"\x1fMsgSubmitDelegateBallotResponse\x12%\n" +
+	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\";\n" +
+	"\x11MsgRetireDelegate\x12\x18\n" +
+	"\acreator\x18\x01 \x01(\tR\acreator:\f\x82\xe7\xb0*\acreator\"B\n" +
+	"\x19MsgRetireDelegateResponse\x12%\n" +
+	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\"|\n" +
+	"\x13MsgRegisterDelegate\x12\x18\n" +
+	"\acreator\x18\x01 \x01(\tR\acreator\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x16\n" +
 	"\x06handle\x18\x03 \x01(\tR\x06handle\x12\x19\n" +
-	"\bproof_id\x18\x04 \x01(\tR\aproofId\x12A\n" +
-	"\fattestations\x18\x05 \x03(\v2\x1d.svote.v1.DelegateAttestationR\fattestations\x12\x15\n" +
-	"\x06dk_sig\x18\x06 \x01(\fR\x05dkSig\"N\n" +
-	"\x0eDelegateRetire\x12%\n" +
-	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\x12\x15\n" +
-	"\x06dk_sig\x18\x02 \x01(\fR\x05dkSig\"\x8c\x01\n" +
-	"\x0eDelegateBallot\x12\"\n" +
-	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\x12%\n" +
-	"\x0edelegate_index\x18\x02 \x01(\rR\rdelegateIndex\x12\x18\n" +
-	"\aoptions\x18\x03 \x03(\rR\aoptions\x12\x15\n" +
-	"\x06dk_sig\x18\x04 \x01(\fR\x05dkSig\"\xab\x01\n" +
-	"\rMsgDelegateOp\x126\n" +
-	"\bregister\x18\x01 \x01(\v2\x1a.svote.v1.DelegateRegisterR\bregister\x120\n" +
-	"\x06retire\x18\x02 \x01(\v2\x18.svote.v1.DelegateRetireR\x06retire\x120\n" +
-	"\x06ballot\x18\x03 \x01(\v2\x18.svote.v1.DelegateBallotR\x06ballot\">\n" +
-	"\x15MsgDelegateOpResponse\x12%\n" +
-	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\"\xc2\x01\n" +
+	"\bproof_id\x18\x04 \x01(\tR\aproofId\"h\n" +
 	"\x1bMsgSetProxyDelegationParams\x12\x18\n" +
-	"\acreator\x18\x01 \x01(\tR\acreator\x125\n" +
-	"\tverifiers\x18\x02 \x03(\v2\x17.svote.v1.ProxyVerifierR\tverifiers\x12-\n" +
-	"\x12verifier_threshold\x18\x03 \x01(\rR\x11verifierThreshold\x12#\n" +
-	"\rmax_delegates\x18\x04 \x01(\rR\fmaxDelegates\"N\n" +
+	"\acreator\x18\x01 \x01(\tR\acreator\x12#\n" +
+	"\rmax_delegates\x18\x04 \x01(\rR\fmaxDelegatesJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04\"N\n" +
 	"\x1aMsgSetProxyDelegationPause\x12\x18\n" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12\x16\n" +
 	"\x06paused\x18\x02 \x01(\bR\x06paused\"\x8b\x01\n" +
@@ -3596,7 +3446,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12)\n" +
 	"\x10delegate_indexes\x18\x02 \x03(\rR\x0fdelegateIndexes\x12\x16\n" +
 	"\x06action\x18\x03 \x01(\rR\x06action\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\rR\x06reason2\xa2\r\n" +
+	"\x06reason\x18\x04 \x01(\rR\x06reason2\x94\x0e\n" +
 	"\x03Msg\x12L\n" +
 	"\fDelegateVote\x12\x19.svote.v1.MsgDelegateVote\x1a!.svote.v1.MsgDelegateVoteResponse\x12@\n" +
 	"\bCastVote\x12\x15.svote.v1.MsgCastVote\x1a\x1d.svote.v1.MsgCastVoteResponse\x12O\n" +
@@ -3614,9 +3464,9 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\x15ClearRoundEndorsement\x12\".svote.v1.MsgClearRoundEndorsement\x1a*.svote.v1.MsgClearRoundEndorsementResponse\x12p\n" +
 	"\x18ProposeCoordinatorAction\x12%.svote.v1.MsgProposeCoordinatorAction\x1a-.svote.v1.MsgProposeCoordinatorActionResponse\x12p\n" +
 	"\x18ApproveCoordinatorAction\x12%.svote.v1.MsgApproveCoordinatorAction\x1a-.svote.v1.MsgApproveCoordinatorActionResponse\x12d\n" +
-	"\x14ProxyDelegationBatch\x12!.svote.v1.MsgProxyDelegationBatch\x1a).svote.v1.MsgProxyDelegationBatchResponse\x12F\n" +
-	"\n" +
-	"DelegateOp\x12\x17.svote.v1.MsgDelegateOp\x1a\x1f.svote.v1.MsgDelegateOpResponse\x1a\x05\x80\xe7\xb0*\x01B-Z+github.com/valargroup/vote-sdk/x/vote/typesb\x06proto3"
+	"\x14ProxyDelegationBatch\x12!.svote.v1.MsgProxyDelegationBatch\x1a).svote.v1.MsgProxyDelegationBatchResponse\x12d\n" +
+	"\x14SubmitDelegateBallot\x12!.svote.v1.MsgSubmitDelegateBallot\x1a).svote.v1.MsgSubmitDelegateBallotResponse\x12R\n" +
+	"\x0eRetireDelegate\x12\x1b.svote.v1.MsgRetireDelegate\x1a#.svote.v1.MsgRetireDelegateResponse\x1a\x05\x80\xe7\xb0*\x01B-Z+github.com/valargroup/vote-sdk/x/vote/typesb\x06proto3"
 
 var (
 	file_svote_v1_tx_proto_rawDescOnce sync.Once
@@ -3630,7 +3480,7 @@ func file_svote_v1_tx_proto_rawDescGZIP() []byte {
 	return file_svote_v1_tx_proto_rawDescData
 }
 
-var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
+var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgCreateVotingSession)(nil),                  // 0: svote.v1.MsgCreateVotingSession
 	(*MsgCreateVotingSessionResponse)(nil),          // 1: svote.v1.MsgCreateVotingSessionResponse
@@ -3681,77 +3531,72 @@ var file_svote_v1_tx_proto_goTypes = []any{
 	(*ProxyDelegationAction)(nil),                   // 46: svote.v1.ProxyDelegationAction
 	(*MsgProxyDelegationBatch)(nil),                 // 47: svote.v1.MsgProxyDelegationBatch
 	(*MsgProxyDelegationBatchResponse)(nil),         // 48: svote.v1.MsgProxyDelegationBatchResponse
-	(*DelegateAttestation)(nil),                     // 49: svote.v1.DelegateAttestation
-	(*DelegateRegister)(nil),                        // 50: svote.v1.DelegateRegister
-	(*DelegateRetire)(nil),                          // 51: svote.v1.DelegateRetire
-	(*DelegateBallot)(nil),                          // 52: svote.v1.DelegateBallot
-	(*MsgDelegateOp)(nil),                           // 53: svote.v1.MsgDelegateOp
-	(*MsgDelegateOpResponse)(nil),                   // 54: svote.v1.MsgDelegateOpResponse
-	(*MsgSetProxyDelegationParams)(nil),             // 55: svote.v1.MsgSetProxyDelegationParams
-	(*MsgSetProxyDelegationPause)(nil),              // 56: svote.v1.MsgSetProxyDelegationPause
-	(*MsgSetDelegateStatus)(nil),                    // 57: svote.v1.MsgSetDelegateStatus
-	(*Proposal)(nil),                                // 58: svote.v1.Proposal
-	(*DealerPayload)(nil),                           // 59: svote.v1.DealerPayload
-	(*anypb.Any)(nil),                               // 60: google.protobuf.Any
-	(*ProxyVerifier)(nil),                           // 61: svote.v1.ProxyVerifier
+	(*MsgSubmitDelegateBallot)(nil),                 // 49: svote.v1.MsgSubmitDelegateBallot
+	(*MsgSubmitDelegateBallotResponse)(nil),         // 50: svote.v1.MsgSubmitDelegateBallotResponse
+	(*MsgRetireDelegate)(nil),                       // 51: svote.v1.MsgRetireDelegate
+	(*MsgRetireDelegateResponse)(nil),               // 52: svote.v1.MsgRetireDelegateResponse
+	(*MsgRegisterDelegate)(nil),                     // 53: svote.v1.MsgRegisterDelegate
+	(*MsgSetProxyDelegationParams)(nil),             // 54: svote.v1.MsgSetProxyDelegationParams
+	(*MsgSetProxyDelegationPause)(nil),              // 55: svote.v1.MsgSetProxyDelegationPause
+	(*MsgSetDelegateStatus)(nil),                    // 56: svote.v1.MsgSetDelegateStatus
+	(*Proposal)(nil),                                // 57: svote.v1.Proposal
+	(*DealerPayload)(nil),                           // 58: svote.v1.DealerPayload
+	(*anypb.Any)(nil),                               // 59: google.protobuf.Any
 }
 var file_svote_v1_tx_proto_depIdxs = []int32{
-	58, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
+	57, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
 	4,  // 1: svote.v1.MsgCastVoteBatch.votes:type_name -> svote.v1.MsgCastVote
 	2,  // 2: svote.v1.MsgDelegateAndCastVoteBatch.delegation:type_name -> svote.v1.MsgDelegateVote
 	6,  // 3: svote.v1.MsgDelegateAndCastVoteBatch.batch:type_name -> svote.v1.MsgCastVoteBatch
 	13, // 4: svote.v1.MsgSubmitTally.entries:type_name -> svote.v1.TallyEntry
-	59, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
+	58, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
 	26, // 6: svote.v1.MsgSubmitPartialDecryption.entries:type_name -> svote.v1.PartialDecryptionEntry
-	60, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
+	59, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
 	2,  // 8: svote.v1.MsgProxyDelegationBatch.registration:type_name -> svote.v1.MsgDelegateVote
 	46, // 9: svote.v1.MsgProxyDelegationBatch.dcs:type_name -> svote.v1.ProxyDelegationAction
-	49, // 10: svote.v1.DelegateRegister.attestations:type_name -> svote.v1.DelegateAttestation
-	50, // 11: svote.v1.MsgDelegateOp.register:type_name -> svote.v1.DelegateRegister
-	51, // 12: svote.v1.MsgDelegateOp.retire:type_name -> svote.v1.DelegateRetire
-	52, // 13: svote.v1.MsgDelegateOp.ballot:type_name -> svote.v1.DelegateBallot
-	61, // 14: svote.v1.MsgSetProxyDelegationParams.verifiers:type_name -> svote.v1.ProxyVerifier
-	2,  // 15: svote.v1.Msg.DelegateVote:input_type -> svote.v1.MsgDelegateVote
-	4,  // 16: svote.v1.Msg.CastVote:input_type -> svote.v1.MsgCastVote
-	6,  // 17: svote.v1.Msg.CastVoteBatch:input_type -> svote.v1.MsgCastVoteBatch
-	8,  // 18: svote.v1.Msg.DelegateAndCastVoteBatch:input_type -> svote.v1.MsgDelegateAndCastVoteBatch
-	10, // 19: svote.v1.Msg.RevealShare:input_type -> svote.v1.MsgRevealShare
-	12, // 20: svote.v1.Msg.SubmitTally:input_type -> svote.v1.MsgSubmitTally
-	25, // 21: svote.v1.Msg.SubmitPartialDecryption:input_type -> svote.v1.MsgSubmitPartialDecryption
-	15, // 22: svote.v1.Msg.RegisterPallasKey:input_type -> svote.v1.MsgRegisterPallasKey
-	17, // 23: svote.v1.Msg.RotatePallasKey:input_type -> svote.v1.MsgRotatePallasKey
-	19, // 24: svote.v1.Msg.ContributeDKG:input_type -> svote.v1.MsgContributeDKG
-	21, // 25: svote.v1.Msg.AckExecutiveAuthorityKey:input_type -> svote.v1.MsgAckExecutiveAuthorityKey
-	23, // 26: svote.v1.Msg.CreateValidatorWithPallasKey:input_type -> svote.v1.MsgCreateValidatorWithPallasKey
-	38, // 27: svote.v1.Msg.EndorseRound:input_type -> svote.v1.MsgEndorseRound
-	40, // 28: svote.v1.Msg.ClearRoundEndorsement:input_type -> svote.v1.MsgClearRoundEndorsement
-	42, // 29: svote.v1.Msg.ProposeCoordinatorAction:input_type -> svote.v1.MsgProposeCoordinatorAction
-	44, // 30: svote.v1.Msg.ApproveCoordinatorAction:input_type -> svote.v1.MsgApproveCoordinatorAction
-	47, // 31: svote.v1.Msg.ProxyDelegationBatch:input_type -> svote.v1.MsgProxyDelegationBatch
-	53, // 32: svote.v1.Msg.DelegateOp:input_type -> svote.v1.MsgDelegateOp
-	3,  // 33: svote.v1.Msg.DelegateVote:output_type -> svote.v1.MsgDelegateVoteResponse
-	5,  // 34: svote.v1.Msg.CastVote:output_type -> svote.v1.MsgCastVoteResponse
-	7,  // 35: svote.v1.Msg.CastVoteBatch:output_type -> svote.v1.MsgCastVoteBatchResponse
-	9,  // 36: svote.v1.Msg.DelegateAndCastVoteBatch:output_type -> svote.v1.MsgDelegateAndCastVoteBatchResponse
-	11, // 37: svote.v1.Msg.RevealShare:output_type -> svote.v1.MsgRevealShareResponse
-	14, // 38: svote.v1.Msg.SubmitTally:output_type -> svote.v1.MsgSubmitTallyResponse
-	27, // 39: svote.v1.Msg.SubmitPartialDecryption:output_type -> svote.v1.MsgSubmitPartialDecryptionResponse
-	16, // 40: svote.v1.Msg.RegisterPallasKey:output_type -> svote.v1.MsgRegisterPallasKeyResponse
-	18, // 41: svote.v1.Msg.RotatePallasKey:output_type -> svote.v1.MsgRotatePallasKeyResponse
-	20, // 42: svote.v1.Msg.ContributeDKG:output_type -> svote.v1.MsgContributeDKGResponse
-	22, // 43: svote.v1.Msg.AckExecutiveAuthorityKey:output_type -> svote.v1.MsgAckExecutiveAuthorityKeyResponse
-	24, // 44: svote.v1.Msg.CreateValidatorWithPallasKey:output_type -> svote.v1.MsgCreateValidatorWithPallasKeyResponse
-	39, // 45: svote.v1.Msg.EndorseRound:output_type -> svote.v1.MsgEndorseRoundResponse
-	41, // 46: svote.v1.Msg.ClearRoundEndorsement:output_type -> svote.v1.MsgClearRoundEndorsementResponse
-	43, // 47: svote.v1.Msg.ProposeCoordinatorAction:output_type -> svote.v1.MsgProposeCoordinatorActionResponse
-	45, // 48: svote.v1.Msg.ApproveCoordinatorAction:output_type -> svote.v1.MsgApproveCoordinatorActionResponse
-	48, // 49: svote.v1.Msg.ProxyDelegationBatch:output_type -> svote.v1.MsgProxyDelegationBatchResponse
-	54, // 50: svote.v1.Msg.DelegateOp:output_type -> svote.v1.MsgDelegateOpResponse
-	33, // [33:51] is the sub-list for method output_type
-	15, // [15:33] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	2,  // 10: svote.v1.Msg.DelegateVote:input_type -> svote.v1.MsgDelegateVote
+	4,  // 11: svote.v1.Msg.CastVote:input_type -> svote.v1.MsgCastVote
+	6,  // 12: svote.v1.Msg.CastVoteBatch:input_type -> svote.v1.MsgCastVoteBatch
+	8,  // 13: svote.v1.Msg.DelegateAndCastVoteBatch:input_type -> svote.v1.MsgDelegateAndCastVoteBatch
+	10, // 14: svote.v1.Msg.RevealShare:input_type -> svote.v1.MsgRevealShare
+	12, // 15: svote.v1.Msg.SubmitTally:input_type -> svote.v1.MsgSubmitTally
+	25, // 16: svote.v1.Msg.SubmitPartialDecryption:input_type -> svote.v1.MsgSubmitPartialDecryption
+	15, // 17: svote.v1.Msg.RegisterPallasKey:input_type -> svote.v1.MsgRegisterPallasKey
+	17, // 18: svote.v1.Msg.RotatePallasKey:input_type -> svote.v1.MsgRotatePallasKey
+	19, // 19: svote.v1.Msg.ContributeDKG:input_type -> svote.v1.MsgContributeDKG
+	21, // 20: svote.v1.Msg.AckExecutiveAuthorityKey:input_type -> svote.v1.MsgAckExecutiveAuthorityKey
+	23, // 21: svote.v1.Msg.CreateValidatorWithPallasKey:input_type -> svote.v1.MsgCreateValidatorWithPallasKey
+	38, // 22: svote.v1.Msg.EndorseRound:input_type -> svote.v1.MsgEndorseRound
+	40, // 23: svote.v1.Msg.ClearRoundEndorsement:input_type -> svote.v1.MsgClearRoundEndorsement
+	42, // 24: svote.v1.Msg.ProposeCoordinatorAction:input_type -> svote.v1.MsgProposeCoordinatorAction
+	44, // 25: svote.v1.Msg.ApproveCoordinatorAction:input_type -> svote.v1.MsgApproveCoordinatorAction
+	47, // 26: svote.v1.Msg.ProxyDelegationBatch:input_type -> svote.v1.MsgProxyDelegationBatch
+	49, // 27: svote.v1.Msg.SubmitDelegateBallot:input_type -> svote.v1.MsgSubmitDelegateBallot
+	51, // 28: svote.v1.Msg.RetireDelegate:input_type -> svote.v1.MsgRetireDelegate
+	3,  // 29: svote.v1.Msg.DelegateVote:output_type -> svote.v1.MsgDelegateVoteResponse
+	5,  // 30: svote.v1.Msg.CastVote:output_type -> svote.v1.MsgCastVoteResponse
+	7,  // 31: svote.v1.Msg.CastVoteBatch:output_type -> svote.v1.MsgCastVoteBatchResponse
+	9,  // 32: svote.v1.Msg.DelegateAndCastVoteBatch:output_type -> svote.v1.MsgDelegateAndCastVoteBatchResponse
+	11, // 33: svote.v1.Msg.RevealShare:output_type -> svote.v1.MsgRevealShareResponse
+	14, // 34: svote.v1.Msg.SubmitTally:output_type -> svote.v1.MsgSubmitTallyResponse
+	27, // 35: svote.v1.Msg.SubmitPartialDecryption:output_type -> svote.v1.MsgSubmitPartialDecryptionResponse
+	16, // 36: svote.v1.Msg.RegisterPallasKey:output_type -> svote.v1.MsgRegisterPallasKeyResponse
+	18, // 37: svote.v1.Msg.RotatePallasKey:output_type -> svote.v1.MsgRotatePallasKeyResponse
+	20, // 38: svote.v1.Msg.ContributeDKG:output_type -> svote.v1.MsgContributeDKGResponse
+	22, // 39: svote.v1.Msg.AckExecutiveAuthorityKey:output_type -> svote.v1.MsgAckExecutiveAuthorityKeyResponse
+	24, // 40: svote.v1.Msg.CreateValidatorWithPallasKey:output_type -> svote.v1.MsgCreateValidatorWithPallasKeyResponse
+	39, // 41: svote.v1.Msg.EndorseRound:output_type -> svote.v1.MsgEndorseRoundResponse
+	41, // 42: svote.v1.Msg.ClearRoundEndorsement:output_type -> svote.v1.MsgClearRoundEndorsementResponse
+	43, // 43: svote.v1.Msg.ProposeCoordinatorAction:output_type -> svote.v1.MsgProposeCoordinatorActionResponse
+	45, // 44: svote.v1.Msg.ApproveCoordinatorAction:output_type -> svote.v1.MsgApproveCoordinatorActionResponse
+	48, // 45: svote.v1.Msg.ProxyDelegationBatch:output_type -> svote.v1.MsgProxyDelegationBatchResponse
+	50, // 46: svote.v1.Msg.SubmitDelegateBallot:output_type -> svote.v1.MsgSubmitDelegateBallotResponse
+	52, // 47: svote.v1.Msg.RetireDelegate:output_type -> svote.v1.MsgRetireDelegateResponse
+	29, // [29:48] is the sub-list for method output_type
+	10, // [10:29] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_svote_v1_tx_proto_init() }
@@ -3766,7 +3611,7 @@ func file_svote_v1_tx_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_tx_proto_rawDesc), len(file_svote_v1_tx_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   58,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

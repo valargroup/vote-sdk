@@ -15,10 +15,6 @@ var svoteDomains = []string{
 	types.CastVoteBatchSighashDomain,
 	types.DelegateAndCastVoteBatchSighashDomain,
 	types.ProxyDelegationBatchSighashDomain,
-	types.ProxyDelegateRegisterDomain,
-	types.ProxyDelegateAttestDomain,
-	types.ProxyDelegateRetireDomain,
-	types.ProxyDelegateBallotDomain,
 }
 
 // TestSvoteDomainsArePrefixFree checks that no SVOTE_ domain is a prefix of

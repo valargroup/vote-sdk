@@ -1,7 +1,6 @@
 package types_test
 
 import (
-	"fmt"
 	"testing"
 
 	errorsmod "cosmossdk.io/errors"
@@ -11,73 +10,32 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// registryTestKey returns a deterministic Ed25519 public key for label.
-func registryTestKey(label string) []byte {
-	return proxytest.Pub(proxytest.Key(label))
-}
-
-// identityKey is the Ed25519 identity, which fails the key rule (SmallOrder).
-var identityKey = append([]byte{1}, make([]byte, 31)...)
-
-// validProxyParams returns params with n verifiers at threshold n.
-func validProxyParams(n int) *types.ProxyDelegationParams {
-	params := &types.ProxyDelegationParams{VerifierThreshold: uint32(n), MaxDelegates: 2_000}
-	for i := 1; i <= n; i++ {
-		params.Verifiers = append(params.Verifiers, &types.ProxyVerifier{VerifierId: uint32(i), Pubkey: registryTestKey(fmt.Sprintf("verifier/%d", i))})
-	}
-	return params
-}
-
-// TestValidateProxyDelegationParams checks the params rules of contracts-v1
-// §2.5 and their codes (§6): 66 for a key-rule failure, 68 otherwise.
+// TestValidateProxyDelegationParams checks the params rule of contracts-v1
+// §2.5 and its code (§6): max_delegates above 2000 is 68.
 func TestValidateProxyDelegationParams(t *testing.T) {
 	for name, params := range map[string]*types.ProxyDelegationParams{
-		"nil":                         nil,
-		"zero value":                  {},
-		"sixteen verifiers, 16-of-16": validProxyParams(16),
-		"largest max_delegates":       {Verifiers: validProxyParams(2).Verifiers, VerifierThreshold: 1, MaxDelegates: types.MaxDelegates},
+		"nil":                   nil,
+		"zero value":            {},
+		"largest max_delegates": {MaxDelegates: types.MaxDelegates, ProxyDcPaused: true},
 	} {
 		require.NoError(t, types.ValidateProxyDelegationParams(params), name)
 	}
 
-	for _, c := range []struct {
-		name   string
-		mutate func(*types.ProxyDelegationParams)
-		want   *errorsmod.Error
-		code   uint32
-	}{
-		{"seventeen verifiers", func(p *types.ProxyDelegationParams) {
-			p.Verifiers = validProxyParams(17).Verifiers
-		}, types.ErrInvalidProxyParams, 68},
-		{"repeated id", func(p *types.ProxyDelegationParams) { p.Verifiers[1].VerifierId = 1 }, types.ErrInvalidProxyParams, 68},
-		{"short pubkey", func(p *types.ProxyDelegationParams) { p.Verifiers[1].Pubkey = p.Verifiers[1].Pubkey[:31] }, types.ErrInvalidProxyParams, 68},
-		{"repeated pubkey", func(p *types.ProxyDelegationParams) { p.Verifiers[1].Pubkey = p.Verifiers[0].Pubkey }, types.ErrInvalidProxyParams, 68},
-		{"pubkey fails the key rule", func(p *types.ProxyDelegationParams) { p.Verifiers[1].Pubkey = identityKey }, types.ErrInvalidDelegateKey, 66},
-		{"threshold above the verifier count", func(p *types.ProxyDelegationParams) { p.VerifierThreshold = 3 }, types.ErrInvalidProxyParams, 68},
-		{"threshold without verifiers", func(p *types.ProxyDelegationParams) { p.Verifiers = nil; p.VerifierThreshold = 1 }, types.ErrInvalidProxyParams, 68},
-		{"max_delegates above 2000", func(p *types.ProxyDelegationParams) { p.MaxDelegates = 2001 }, types.ErrInvalidProxyParams, 68},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			params := validProxyParams(2)
-			c.mutate(params)
-			err := types.ValidateProxyDelegationParams(params)
-			require.ErrorIs(t, err, c.want)
-			codespace, code, _ := errorsmod.ABCIInfo(err, false)
-			require.Equal(t, types.ModuleName, codespace)
-			require.Equal(t, c.code, code)
-		})
-	}
+	err := types.ValidateProxyDelegationParams(&types.ProxyDelegationParams{MaxDelegates: types.MaxDelegates + 1})
+	require.ErrorIs(t, err, types.ErrInvalidProxyParams)
+	codespace, code, _ := errorsmod.ABCIInfo(err, false)
+	require.Equal(t, types.ModuleName, codespace)
+	require.Equal(t, uint32(68), code)
 }
 
 // validRegistryGenesis returns a registry as live state would export it:
 // an ACTIVE entry, a SUSPENDED one, a RETIRED one and the ACTIVE entry that
-// registered the retired one's handle again, and params.
+// registered the retired one's address and handle again, and params.
 func validRegistryGenesis() *types.GenesisState {
-	entry := func(index uint32, provider uint32, handle string, status, reason uint32) *types.ProxyDelegateEntry {
+	entry := func(index uint32, account, handle string, status, reason uint32) *types.ProxyDelegateEntry {
 		return &types.ProxyDelegateEntry{
 			Index:            index,
-			Dk:               registryTestKey(fmt.Sprintf("entry/%d", index)),
-			Provider:         provider,
+			Address:          proxytest.Address(account),
 			Handle:           handle,
 			ProofId:          "1790000000000000000",
 			Status:           status,
@@ -87,12 +45,12 @@ func validRegistryGenesis() *types.GenesisState {
 	}
 	return &types.GenesisState{
 		ProxyDelegates: []*types.ProxyDelegateEntry{
-			entry(1, types.DelegateProviderX, "alice", types.DelegateStatusActive, 0),
-			entry(2, types.DelegateProviderGitHub, "alice", types.DelegateStatusSuspended, 99),
-			entry(3, types.DelegateProviderX, "bob", types.DelegateStatusRetired, 0),
-			entry(4, types.DelegateProviderX, "bob", types.DelegateStatusActive, 0),
+			entry(1, "alice", "alice", types.DelegateStatusActive, 0),
+			entry(2, "carol", "carol", types.DelegateStatusSuspended, 99),
+			entry(3, "bob", "bob", types.DelegateStatusRetired, 0),
+			entry(4, "bob", "bob", types.DelegateStatusActive, 0),
 		},
-		ProxyParams: validProxyParams(1),
+		ProxyParams: &types.ProxyDelegationParams{MaxDelegates: 100},
 	}
 }
 
@@ -114,13 +72,15 @@ func TestValidateProxyRegistryGenesis(t *testing.T) {
 	}{
 		{"a gap in the indices", func(gs *types.GenesisState) { gs.ProxyDelegates[3].Index = 5 }, "with no gaps"},
 		{"a repeated index", func(gs *types.GenesisState) { gs.ProxyDelegates[1].Index = 1 }, "duplicate index 1"},
-		{"a key that fails the key rule", func(gs *types.GenesisState) { gs.ProxyDelegates[2].Dk = identityKey }, "small order"},
-		{"a key shared with a retired entry", func(gs *types.GenesisState) { gs.ProxyDelegates[3].Dk = gs.ProxyDelegates[2].Dk }, "appears more than once"},
-		{"two live entries for one handle", func(gs *types.GenesisState) { gs.ProxyDelegates[2].Status = types.DelegateStatusSuspended }, `a second live entry for provider 1 handle "bob"`},
+		{"an address that is not 20 bytes", func(gs *types.GenesisState) { gs.ProxyDelegates[2].Address = make([]byte, 32) }, "address is 32 bytes"},
+		{"two live entries for one address", func(gs *types.GenesisState) {
+			gs.ProxyDelegates[1].Address = gs.ProxyDelegates[0].Address
+		}, "a second live entry for address"},
+		{"two live entries for one handle", func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "alice" }, `a second live entry for handle "alice"`},
 		{"a handle that is not canonical", func(gs *types.GenesisState) { gs.ProxyDelegates[0].Handle = "Alice" }, "not canonical"},
-		{"a proof id that is not canonical", func(gs *types.GenesisState) { gs.ProxyDelegates[1].ProofId = "xyz" }, "not canonical"},
+		{"a proof id that is not canonical", func(gs *types.GenesisState) { gs.ProxyDelegates[1].ProofId = "0123" }, "leading zero"},
 		{"an unknown status", func(gs *types.GenesisState) { gs.ProxyDelegates[0].Status = 3 }, "status is 3"},
-		{"invalid params", func(gs *types.GenesisState) { gs.ProxyParams.VerifierThreshold = 2 }, "proxy_params"},
+		{"invalid params", func(gs *types.GenesisState) { gs.ProxyParams.MaxDelegates = 2001 }, "proxy_params"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			gs := validRegistryGenesis()

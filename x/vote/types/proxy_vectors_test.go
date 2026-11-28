@@ -2,7 +2,6 @@ package types_test
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -79,18 +78,6 @@ func requireHex(t *testing.T, want, got []byte, msgAndArgs ...any) {
 	require.Equal(t, hex.EncodeToString(want), hex.EncodeToString(got), msgAndArgs...)
 }
 
-// checkVectorSignature checks that seed, an RFC 8032 secret seed, derives
-// wantKey and signs digest as wantSig, and that the chain accepts that key
-// and signature.
-func checkVectorSignature(t *testing.T, seed, wantKey, digest, wantSig []byte) {
-	t.Helper()
-	priv := ed25519.NewKeyFromSeed(seed)
-	requireHex(t, wantKey, priv.Public().(ed25519.PublicKey), "public key")
-	requireHex(t, wantSig, ed25519.Sign(priv, digest), "signature")
-	require.NoError(t, types.ValidateEd25519Key(wantKey))
-	require.NoError(t, types.VerifyEd25519ZIP215(wantKey, digest, wantSig))
-}
-
 // TestProxyVectorSectionsAreAllHandled checks the file format and that the
 // vendored client file holds exactly the sections vote-sdk reads.
 //
@@ -98,7 +85,8 @@ func checkVectorSignature(t *testing.T, seed, wantKey, digest, wantSig []byte) {
 // client vector file (zcash_voting, zcash_vote_delegate/test-vectors/) is
 // vendored: the sections Go implements, byte for byte. These tests and the
 // keeper's read the chain formats; internal/votingconfig, cmd/voting-config
-// and the UI read delegate_key, config_domains and the wallet list sections.
+// and the UI read delegate_address, config_domains and the wallet list
+// sections.
 func TestProxyVectorSectionsAreAllHandled(t *testing.T) {
 	sections := proxyVectorSections(t)
 	var format string
@@ -107,9 +95,8 @@ func TestProxyVectorSectionsAreAllHandled(t *testing.T) {
 
 	read := []string{
 		"format", "contract", "generator",
-		"d1", "handle", "proof_id", "register", "attest", "retire", "ballot",
-		"domains", "kv_keys", "entry", "ed25519_keys", "errors",
-		"delegate_key", "config_domains", "wallet_list_payload", "wallet_list_document",
+		"d1", "handle", "proof_id", "domains", "kv_keys", "entry", "errors",
+		"delegate_address", "config_domains", "wallet_list_payload", "wallet_list_document",
 	}
 	require.ElementsMatch(t, read, slices.Collect(maps.Keys(sections)),
 		"vendor exactly the sections vote-sdk reads")
@@ -125,7 +112,7 @@ func TestProxyVectorFilesAreFrozen(t *testing.T) {
 		want string
 	}{
 		{"proxy_delegation_v1.json", svtest.ProxyDelegationV1Vectors(), "888cf7a9e9d4842ce3beee2305bdcf4be6e807b3f4a945559620075fd62413ef"},
-		{"proxy_delegation_chain_v1.json", svtest.ProxyDelegationChainV1Vectors(), "fdfe5131df8bb8a37b9025567e3b6d8cd41e04a106f6d2f3102952efa5f3f244"},
+		{"proxy_delegation_chain_v1.json", svtest.ProxyDelegationChainV1Vectors(), "cbeaa12d18039607950516aa06cd511e24aac9300152ea3d9dc74b61ba6c8fbf"},
 		{"proxy_delegation_circuit_v1.json", svtest.ProxyDelegationCircuitV1Vectors(), "9c14cd2ed3ee10e6d8381f6c11c8e5a1fb0d10bb64a6cc367fb4ba2729fc1c69"},
 	} {
 		sum := sha256.Sum256(f.file)
@@ -188,21 +175,20 @@ func TestProxyVectorsD1(t *testing.T) {
 	}
 }
 
-// TestProxyVectorsCanonicalForms checks the canonical handle and proof id
+// TestProxyVectorsCanonicalForms checks the canonical X handle and post id
 // rules (contracts-v1 §2.5).
 func TestProxyVectorsCanonicalForms(t *testing.T) {
 	type expected struct {
 		Canonical bool `json:"canonical"`
 	}
 	var handles []vectorCase[struct {
-		Provider uint32 `json:"provider"`
-		Handle   string `json:"handle"`
+		Handle string `json:"handle"`
 	}, expected]
 	decodeVectorSection(t, "handle", &handles)
 	require.NotEmpty(t, handles)
 	for _, c := range handles {
 		t.Run("handle/"+c.Name, func(t *testing.T) {
-			err := types.ValidateDelegateHandle(c.Inputs.Provider, c.Inputs.Handle)
+			err := types.ValidateDelegateHandle(c.Inputs.Handle)
 			require.Equal(t, c.Expected.Canonical, err == nil, "%v", err)
 			if err != nil {
 				require.ErrorIs(t, err, types.ErrInvalidField)
@@ -211,18 +197,13 @@ func TestProxyVectorsCanonicalForms(t *testing.T) {
 	}
 
 	var proofIDs []vectorCase[struct {
-		Provider uint32 `json:"provider"`
-		ProofID  string `json:"proof_id"`
+		ProofID string `json:"proof_id"`
 	}, expected]
 	decodeVectorSection(t, "proof_id", &proofIDs)
 	require.NotEmpty(t, proofIDs)
 	for _, c := range proofIDs {
 		t.Run("proof_id/"+c.Name, func(t *testing.T) {
-			// A registration checks its provider with the handle first.
-			err := types.ValidateDelegateHandle(c.Inputs.Provider, "a")
-			if err == nil {
-				err = types.ValidateDelegateProofID(c.Inputs.Provider, c.Inputs.ProofID)
-			}
+			err := types.ValidateDelegateProofID(c.Inputs.ProofID)
 			require.Equal(t, c.Expected.Canonical, err == nil, "%v", err)
 			if err != nil {
 				require.ErrorIs(t, err, types.ErrInvalidField)
@@ -231,123 +212,52 @@ func TestProxyVectorsCanonicalForms(t *testing.T) {
 	}
 }
 
-// TestProxyVectorsRegister checks REGISTER and its dk_sig (contracts-v1 §4.2).
-func TestProxyVectorsRegister(t *testing.T) {
-	type inputs struct {
-		ChainID  string   `json:"chain_id"`
-		Provider uint32   `json:"provider"`
-		Handle   string   `json:"handle"`
-		ProofID  string   `json:"proof_id"`
-		DKSecret hexBytes `json:"dk_sk"`
+// TestProxyVectorsDelegateAddress checks the delegate address's sv1 form
+// (contracts-v1 §2.5, §11.2): every encoding case's bytes format to its
+// address, and every decode case parses exactly when it expects no error.
+// The fingerprint and display are client display forms the chain has no
+// counterpart of.
+func TestProxyVectorsDelegateAddress(t *testing.T) {
+	var section struct {
+		Encoding []vectorCase[struct {
+			Bytes         hexBytes `json:"bytes"`
+			DelegateIndex uint32   `json:"delegate_index"`
+		}, struct {
+			Address     string `json:"address"`
+			Fingerprint string `json:"fingerprint"`
+			Display     string `json:"display"`
+		}] `json:"encoding"`
+		Decode []vectorCase[struct {
+			Text string `json:"text"`
+		}, struct {
+			Bytes *hexBytes `json:"bytes"`
+			Error *string   `json:"error"`
+		}] `json:"decode"`
 	}
-	type expected struct {
-		DK     hexBytes `json:"dk"`
-		Digest hexBytes `json:"digest"`
-		DKSig  hexBytes `json:"dk_sig"`
-	}
-	var cases []vectorCase[inputs, expected]
-	decodeVectorSection(t, "register", &cases)
-	require.NotEmpty(t, cases)
+	decodeVectorSection(t, "delegate_address", &section)
+	require.NotEmpty(t, section.Encoding)
+	require.NotEmpty(t, section.Decode)
 
-	for _, c := range cases {
-		t.Run(c.Name, func(t *testing.T) {
-			in, want := c.Inputs, c.Expected
-			digest, err := types.ComputeDelegateRegisterDigest(in.ChainID, &types.DelegateRegister{
-				Dk: want.DK, Provider: in.Provider, Handle: in.Handle, ProofId: in.ProofID,
-			})
+	for _, c := range section.Encoding {
+		t.Run("encoding/"+c.Name, func(t *testing.T) {
+			address, err := types.FormatDelegateAddress(c.Inputs.Bytes)
 			require.NoError(t, err)
-			requireHex(t, want.Digest, digest)
-			checkVectorSignature(t, in.DKSecret, want.DK, digest, want.DKSig)
+			require.Equal(t, c.Expected.Address, address)
+			decoded, err := types.ParseDelegateAddress(address)
+			require.NoError(t, err)
+			requireHex(t, c.Inputs.Bytes, decoded)
 		})
 	}
-}
-
-// TestProxyVectorsAttest checks ATTEST and the verifier signature (contracts-v1 §4.2).
-func TestProxyVectorsAttest(t *testing.T) {
-	type inputs struct {
-		ChainID            string   `json:"chain_id"`
-		DK                 hexBytes `json:"dk"`
-		Provider           uint32   `json:"provider"`
-		Handle             string   `json:"handle"`
-		ProofID            string   `json:"proof_id"`
-		NotBefore          uint64   `json:"not_before"`
-		ExpiresAt          uint64   `json:"expires_at"`
-		VerifierSecretSeed hexBytes `json:"verifier_secret_seed"`
-	}
-	type expected struct {
-		Digest      hexBytes `json:"digest"`
-		VerifierKey hexBytes `json:"verifier_key"`
-		Sig         hexBytes `json:"sig"`
-	}
-	var cases []vectorCase[inputs, expected]
-	decodeVectorSection(t, "attest", &cases)
-	require.NotEmpty(t, cases)
-
-	for _, c := range cases {
-		t.Run(c.Name, func(t *testing.T) {
-			in, want := c.Inputs, c.Expected
-			digest, err := types.ComputeDelegateAttestDigest(in.ChainID, &types.DelegateRegister{
-				Dk: in.DK, Provider: in.Provider, Handle: in.Handle, ProofId: in.ProofID,
-			}, in.NotBefore, in.ExpiresAt)
-			require.NoError(t, err)
-			requireHex(t, want.Digest, digest)
-			checkVectorSignature(t, in.VerifierSecretSeed, want.VerifierKey, digest, want.Sig)
-		})
-	}
-}
-
-// TestProxyVectorsRetire checks RETIRE and its dk_sig (contracts-v1 §4.2).
-func TestProxyVectorsRetire(t *testing.T) {
-	type inputs struct {
-		ChainID       string   `json:"chain_id"`
-		DelegateIndex uint32   `json:"delegate_index"`
-		DKSecret      hexBytes `json:"dk_sk"`
-	}
-	type expected struct {
-		DK     hexBytes `json:"dk"`
-		Digest hexBytes `json:"digest"`
-		DKSig  hexBytes `json:"dk_sig"`
-	}
-	var cases []vectorCase[inputs, expected]
-	decodeVectorSection(t, "retire", &cases)
-	require.NotEmpty(t, cases)
-
-	for _, c := range cases {
-		t.Run(c.Name, func(t *testing.T) {
-			in, want := c.Inputs, c.Expected
-			digest, err := types.ComputeDelegateRetireDigest(in.ChainID, in.DelegateIndex, want.DK)
-			require.NoError(t, err)
-			requireHex(t, want.Digest, digest)
-			checkVectorSignature(t, in.DKSecret, want.DK, digest, want.DKSig)
-		})
-	}
-}
-
-// TestProxyVectorsBallot checks BALLOT and its dk_sig (contracts-v1 §4.2).
-func TestProxyVectorsBallot(t *testing.T) {
-	type inputs struct {
-		ChainID       string   `json:"chain_id"`
-		VoteRoundID   hexBytes `json:"vote_round_id"`
-		DelegateIndex uint32   `json:"delegate_index"`
-		Options       []uint32 `json:"options"`
-		DKSecret      hexBytes `json:"dk_sk"`
-	}
-	type expected struct {
-		DK     hexBytes `json:"dk"`
-		Digest hexBytes `json:"digest"`
-		DKSig  hexBytes `json:"dk_sig"`
-	}
-	var cases []vectorCase[inputs, expected]
-	decodeVectorSection(t, "ballot", &cases)
-	require.NotEmpty(t, cases)
-
-	for _, c := range cases {
-		t.Run(c.Name, func(t *testing.T) {
-			in, want := c.Inputs, c.Expected
-			digest, err := types.ComputeDelegateBallotDigest(in.ChainID, in.VoteRoundID, in.DelegateIndex, in.Options)
-			require.NoError(t, err)
-			requireHex(t, want.Digest, digest)
-			checkVectorSignature(t, in.DKSecret, want.DK, digest, want.DKSig)
+	for _, c := range section.Decode {
+		t.Run("decode/"+c.Name, func(t *testing.T) {
+			decoded, err := types.ParseDelegateAddress(c.Inputs.Text)
+			requireVectorVerdict(t, c.Expected.Error, err)
+			if err != nil {
+				require.ErrorIs(t, err, types.ErrInvalidField)
+				return
+			}
+			require.NotNil(t, c.Expected.Bytes)
+			requireHex(t, *c.Expected.Bytes, decoded)
 		})
 	}
 }
@@ -364,14 +274,13 @@ func TestProxyVectorsDomains(t *testing.T) {
 	require.True(t, domains.PrefixFree)
 }
 
-// TestProxyVectorsKVKeys checks the entry, used-key, handle, next-index,
+// TestProxyVectorsKVKeys checks the entry, address, handle, next-index,
 // params, ballot and pool share count store keys (contracts-v1 §3.2).
 func TestProxyVectorsKVKeys(t *testing.T) {
 	type inputs struct {
 		Kind          string   `json:"kind"`
 		DelegateIndex uint32   `json:"delegate_index"`
-		DK            hexBytes `json:"dk"`
-		Provider      uint32   `json:"provider"`
+		Address       string   `json:"address"`
 		Handle        string   `json:"handle"`
 		VoteRoundID   hexBytes `json:"vote_round_id"`
 	}
@@ -392,10 +301,13 @@ func TestProxyVectorsKVKeys(t *testing.T) {
 			switch in.Kind {
 			case "entry":
 				key = types.ProxyDelegateEntryKey(in.DelegateIndex)
-			case "used_key":
-				key, err = types.ProxyUsedDelegateKeyKey(in.DK)
+			case "address":
+				var address []byte
+				address, err = types.ParseDelegateAddress(in.Address)
+				require.NoError(t, err)
+				key, err = types.ProxyDelegateAddressKey(address)
 			case "handle":
-				key = types.ProxyDelegateHandleKey(in.Provider, in.Handle)
+				key = types.ProxyDelegateHandleKey(in.Handle)
 			case "next_index":
 				key = types.ProxyNextDelegateIndexKey
 			case "params":
@@ -424,46 +336,6 @@ func requireVectorVerdict(t *testing.T, want *string, got error) {
 	}
 }
 
-// TestProxyVectorsEd25519Keys checks which keys pass the key rule and which
-// signatures ZIP-215 verification accepts (contracts-v1 §0).
-func TestProxyVectorsEd25519Keys(t *testing.T) {
-	type keyRuleInputs struct {
-		Key hexBytes `json:"key"`
-	}
-	type keyRuleExpected struct {
-		Error *string `json:"error"`
-	}
-	type zip215Inputs struct {
-		PublicKey hexBytes `json:"public_key"`
-		Message   hexBytes `json:"message"`
-		Signature hexBytes `json:"signature"`
-	}
-	type zip215Expected struct {
-		Error        *string `json:"error"`
-		KeyRuleError *string `json:"key_rule_error"`
-	}
-	var sections struct {
-		KeyRule []vectorCase[keyRuleInputs, keyRuleExpected] `json:"key_rule"`
-		ZIP215  []vectorCase[zip215Inputs, zip215Expected]   `json:"zip215"`
-	}
-	decodeVectorSection(t, "ed25519_keys", &sections)
-	require.NotEmpty(t, sections.KeyRule)
-	require.NotEmpty(t, sections.ZIP215)
-
-	for _, c := range sections.KeyRule {
-		t.Run("key_rule/"+c.Name, func(t *testing.T) {
-			requireVectorVerdict(t, c.Expected.Error, types.ValidateEd25519Key(c.Inputs.Key))
-		})
-	}
-	for _, c := range sections.ZIP215 {
-		t.Run("zip215/"+c.Name, func(t *testing.T) {
-			in := c.Inputs
-			requireVectorVerdict(t, c.Expected.Error, types.VerifyEd25519ZIP215(in.PublicKey, in.Message, in.Signature))
-			requireVectorVerdict(t, c.Expected.KeyRuleError, types.ValidateEd25519Key(in.PublicKey))
-		})
-	}
-}
-
 // TestProxyVectorsEntry checks that every entry the client decoder accepts
 // is the chain's own encoding: the entry's deterministic protobuf is the
 // case's value, and the value decodes back to it (contracts-v1 §3.1, §11.6).
@@ -471,14 +343,13 @@ func TestProxyVectorsEd25519Keys(t *testing.T) {
 // has no counterpart of.
 func TestProxyVectorsEntry(t *testing.T) {
 	type entry struct {
-		Index            uint32   `json:"index"`
-		DK               hexBytes `json:"dk"`
-		Provider         uint32   `json:"provider"`
-		Handle           string   `json:"handle"`
-		ProofID          string   `json:"proof_id"`
-		Status           uint32   `json:"status"`
-		StatusReason     uint32   `json:"status_reason"`
-		RegisteredHeight uint64   `json:"registered_height"`
+		Index            uint32 `json:"index"`
+		Address          string `json:"address"`
+		Handle           string `json:"handle"`
+		ProofID          string `json:"proof_id"`
+		Status           uint32 `json:"status"`
+		StatusReason     uint32 `json:"status_reason"`
+		RegisteredHeight uint64 `json:"registered_height"`
 	}
 	var cases []vectorCase[struct {
 		Value hexBytes `json:"value"`
@@ -496,8 +367,10 @@ func TestProxyVectorsEntry(t *testing.T) {
 		accepted++
 		t.Run(c.Name, func(t *testing.T) {
 			want := c.Expected.Entry
+			address, err := types.ParseDelegateAddress(want.Address)
+			require.NoError(t, err)
 			msg := &types.ProxyDelegateEntry{
-				Index: want.Index, Dk: want.DK, Provider: want.Provider, Handle: want.Handle, ProofId: want.ProofID,
+				Index: want.Index, Address: address, Handle: want.Handle, ProofId: want.ProofID,
 				Status: want.Status, StatusReason: want.StatusReason, RegisteredHeight: want.RegisteredHeight,
 			}
 			encoded, err := proto.MarshalOptions{Deterministic: true}.Marshal(msg)
@@ -515,30 +388,26 @@ func TestProxyVectorsEntry(t *testing.T) {
 // codespace (contracts-v1 §6).
 func TestProxyVectorsErrors(t *testing.T) {
 	registered := map[string]*errorsmod.Error{
-		"ErrDuplicateNullifier":       types.ErrDuplicateNullifier,
-		"ErrRoundNotFound":            types.ErrRoundNotFound,
-		"ErrRoundNotActive":           types.ErrRoundNotActive,
-		"ErrInvalidProof":             types.ErrInvalidProof,
-		"ErrInvalidSignature":         types.ErrInvalidSignature,
-		"ErrInvalidAnchorHeight":      types.ErrInvalidAnchorHeight,
-		"ErrInvalidField":             types.ErrInvalidField,
-		"ErrCommitmentTreeFull":       types.ErrCommitmentTreeFull,
-		"ErrProxyDelegationDisabled":  types.ErrProxyDelegationDisabled,
-		"ErrProxyDelegationPaused":    types.ErrProxyDelegationPaused,
-		"ErrProxyBatchExpired":        types.ErrProxyBatchExpired,
-		"ErrDelegateNotFound":         types.ErrDelegateNotFound,
-		"ErrDelegateSuspended":        types.ErrDelegateSuspended,
-		"ErrDelegateRetired":          types.ErrDelegateRetired,
-		"ErrDelegateBallotExists":     types.ErrDelegateBallotExists,
-		"ErrInvalidBallot":            types.ErrInvalidBallot,
-		"ErrRegistrationClosed":       types.ErrRegistrationClosed,
-		"ErrRegistryFull":             types.ErrRegistryFull,
-		"ErrDelegateKeyReused":        types.ErrDelegateKeyReused,
-		"ErrHandleTaken":              types.ErrHandleTaken,
-		"ErrInvalidAttestation":       types.ErrInvalidAttestation,
-		"ErrInsufficientAttestations": types.ErrInsufficientAttestations,
-		"ErrInvalidDelegateKey":       types.ErrInvalidDelegateKey,
-		"ErrInvalidProxyParams":       types.ErrInvalidProxyParams,
+		"ErrDuplicateNullifier":      types.ErrDuplicateNullifier,
+		"ErrRoundNotFound":           types.ErrRoundNotFound,
+		"ErrRoundNotActive":          types.ErrRoundNotActive,
+		"ErrInvalidProof":            types.ErrInvalidProof,
+		"ErrInvalidSignature":        types.ErrInvalidSignature,
+		"ErrInvalidAnchorHeight":     types.ErrInvalidAnchorHeight,
+		"ErrInvalidField":            types.ErrInvalidField,
+		"ErrCommitmentTreeFull":      types.ErrCommitmentTreeFull,
+		"ErrProxyDelegationDisabled": types.ErrProxyDelegationDisabled,
+		"ErrProxyDelegationPaused":   types.ErrProxyDelegationPaused,
+		"ErrProxyBatchExpired":       types.ErrProxyBatchExpired,
+		"ErrDelegateNotFound":        types.ErrDelegateNotFound,
+		"ErrDelegateSuspended":       types.ErrDelegateSuspended,
+		"ErrDelegateRetired":         types.ErrDelegateRetired,
+		"ErrDelegateBallotExists":    types.ErrDelegateBallotExists,
+		"ErrInvalidBallot":           types.ErrInvalidBallot,
+		"ErrRegistryFull":            types.ErrRegistryFull,
+		"ErrDelegateAddressInUse":    types.ErrDelegateAddressInUse,
+		"ErrHandleTaken":             types.ErrHandleTaken,
+		"ErrInvalidProxyParams":      types.ErrInvalidProxyParams,
 	}
 	var cases []struct {
 		Name      string `json:"name"`

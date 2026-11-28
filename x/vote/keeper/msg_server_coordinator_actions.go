@@ -23,6 +23,7 @@ var coordinatorActionPayloadTypes = struct {
 	cancelUpgrade            string
 	setEndorser              string
 	authorizedSend           string
+	registerDelegate         string
 	setProxyDelegationParams string
 	setProxyDelegationPause  string
 	setDelegateStatus        string
@@ -33,6 +34,7 @@ var coordinatorActionPayloadTypes = struct {
 	cancelUpgrade:            payloadMessageTypeName(&types.MsgCancelUpgrade{}),
 	setEndorser:              payloadMessageTypeName(&types.MsgSetEndorser{}),
 	authorizedSend:           payloadMessageTypeName(&types.MsgAuthorizedSend{}),
+	registerDelegate:         payloadMessageTypeName(&types.MsgRegisterDelegate{}),
 	setProxyDelegationParams: payloadMessageTypeName(&types.MsgSetProxyDelegationParams{}),
 	setProxyDelegationPause:  payloadMessageTypeName(&types.MsgSetProxyDelegationPause{}),
 	setDelegateStatus:        payloadMessageTypeName(&types.MsgSetDelegateStatus{}),
@@ -308,6 +310,15 @@ func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *a
 			return err
 		}
 		return validatePayloadCreator(msg.Creator, proposer)
+	case coordinatorActionPayloadTypes.registerDelegate:
+		msg := &types.MsgRegisterDelegate{}
+		if err := unmarshalAnyPayload(payload, msg); err != nil {
+			return err
+		}
+		if err := msg.ValidateBasic(); err != nil {
+			return err
+		}
+		return validatePayloadCreator(msg.Creator, proposer)
 	case coordinatorActionPayloadTypes.setProxyDelegationParams:
 		msg := &types.MsgSetProxyDelegationParams{}
 		if err := unmarshalAnyPayload(payload, msg); err != nil {
@@ -394,6 +405,12 @@ func (ms msgServer) executeCoordinatorPayload(goCtx context.Context, payload *an
 		}
 		_, err := ms.executeAuthorizedSend(goCtx, msg)
 		return err
+	case coordinatorActionPayloadTypes.registerDelegate:
+		msg := &types.MsgRegisterDelegate{}
+		if err := unmarshalAnyPayload(payload, msg); err != nil {
+			return err
+		}
+		return ms.executeRegisterDelegate(goCtx, msg)
 	case coordinatorActionPayloadTypes.setProxyDelegationParams:
 		msg := &types.MsgSetProxyDelegationParams{}
 		if err := unmarshalAnyPayload(payload, msg); err != nil {
@@ -427,7 +444,8 @@ func errUnsupportedCoordinatorPayload(payload *anypb.Any) error {
 // delegation coordinator payloads (contracts-v1 §2.4).
 func isProxyDelegationPayload(payload *anypb.Any) bool {
 	switch coordinatorPayloadType(payload) {
-	case coordinatorActionPayloadTypes.setProxyDelegationParams,
+	case coordinatorActionPayloadTypes.registerDelegate,
+		coordinatorActionPayloadTypes.setProxyDelegationParams,
 		coordinatorActionPayloadTypes.setProxyDelegationPause,
 		coordinatorActionPayloadTypes.setDelegateStatus:
 		return true

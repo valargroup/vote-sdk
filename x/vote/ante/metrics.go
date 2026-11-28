@@ -146,8 +146,6 @@ func voteMessageType(msg types.VoteMessage) string {
 		return "submit_tally"
 	case *types.MsgProxyDelegationBatch:
 		return "proxy_delegation_batch"
-	case *types.MsgDelegateOp:
-		return "delegate_op"
 	default:
 		return "unknown"
 	}

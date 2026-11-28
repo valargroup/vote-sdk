@@ -67,8 +67,8 @@ These actions must go through the coordinator action flow:
 - set, rotate, or clear an endorser mapping,
 - send funds from the shared `vote_funding` module account, including funding
   validator setup,
-- set the proxy delegation params, pause or resume proxy delegation, and
-  suspend, reinstate or retire delegates.
+- register proxy delegates, set the proxy delegation params, pause or resume
+  proxy delegation, and suspend, reinstate or retire delegates.
 
 These coordinator-owned actions are payloads, not public `Msg` RPCs. The
 external transaction path is `propose coordinator action` and `approve
@@ -83,24 +83,34 @@ who proposes the action, and once the coordinator threshold is met the native
 
 ## Proxy Delegation Actions
 
-Three payloads manage proxy delegation (`docs/proxy-delegation/contracts-v1.md`
+Four payloads manage proxy delegation (`docs/proxy-delegation/contracts-v1.md`
 sections 2.4 and 5.5). Until proxy delegation is enabled at the v1.7.0
-upgrade, the chain rejects all three payloads as unsupported.
+upgrade, the chain rejects all four payloads as unsupported.
 
-**Approval floor.** The three payloads execute only with at least
-`max(2, threshold)` distinct current coordinator approvals. They never execute inside the proposing
-transaction, even at threshold 1, so proxy delegation needs at least two vote
-managers in the coordinator policy. Other actions keep their threshold.
+**Approval floor.** The four payloads execute only with at least
+`max(2, threshold)` distinct current coordinator approvals. They never execute
+inside the proposing transaction, even at threshold 1, so proxy delegation
+needs at least two vote managers in the coordinator policy. Other actions keep
+their threshold.
 
-`MsgSetProxyDelegationParams` replaces the verifier set, its threshold and
-`max_delegates`, `MsgSetProxyDelegationPause` pauses new delegation batches,
-and `MsgSetDelegateStatus` suspends, lifts or retires delegates. Their fields,
-bounds, error codes and events are in contracts-v1 sections 2.4 and 5.5.
+`MsgRegisterDelegate` registers a delegate's `sv1` account with its X handle
+and the id of its marker post, `MsgSetProxyDelegationParams` sets
+`max_delegates` (0 closes registration), `MsgSetProxyDelegationPause` pauses
+new delegation batches, and `MsgSetDelegateStatus` suspends, lifts or retires
+delegates. Their fields, bounds, error codes and events are in contracts-v1
+sections 2.4 and 5.5.
+
+**Registering a delegate.** The proposer reads the delegate's X post first:
+its whole text must be `zcash-vote-delegate v1 <address>` with the delegate's
+own address, and the post must belong to the handle being registered. The
+approver checks the same post. The chain checks neither; it only keeps one
+live entry per handle and per address.
 
 From the CLI:
 
 ```bash
-svoted tx vote set-proxy-delegation-params --verifier 1:<pubkey-hex> --verifier-threshold 1 --max-delegates 2000 --from <key>
+svoted tx vote propose-register-delegate <sv1-address> <handle> <post-id> --from <key>
+svoted tx vote set-proxy-delegation-params --max-delegates 2000 --from <key>
 svoted tx vote set-proxy-delegation-pause true --from <key>
 svoted tx vote set-delegate-status suspend --delegate 17 --delegate 18 --reason 1 --from <key>
 svoted tx vote set-delegate-status lift --delegate 17 --reason 4 --from <key>
@@ -109,6 +119,10 @@ svoted tx vote set-delegate-status retire --delegate 18 --reason 2 --from <key>
 
 Each command only proposes the action, which then waits for other
 coordinators to approve it with `approve-coordinator-action`.
+
+A delegate retires its own entry with a standard transaction signed by its
+account, `svoted tx vote retire-delegate --from <key>`; a suspended entry
+cannot retire itself.
 
 ## Actions Outside Coordinator Multisig
 
@@ -143,7 +157,8 @@ The CLI commands for coordinator-owned actions create coordinator proposals:
 - `svoted tx vote schedule-upgrade ...`
 - `svoted tx vote cancel-upgrade`
 - `svoted tx vote set-endorser ...`
-- `svoted tx vote set-proxy-delegation-params ...`
+- `svoted tx vote propose-register-delegate <address> <handle> <post-id>`
+- `svoted tx vote set-proxy-delegation-params --max-delegates <n>`
 - `svoted tx vote set-proxy-delegation-pause <true|false>`
 - `svoted tx vote set-delegate-status <suspend|lift|retire> ...`
 

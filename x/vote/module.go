@@ -64,7 +64,6 @@ func init() {
 			ProvideAckExecutiveAuthorityKeySigner,
 			ProvideCreateValidatorWithPallasKeySigner,
 			ProvideProxyDelegationBatchSigner,
-			ProvideDelegateOpSigner,
 		),
 	)
 }
@@ -236,16 +235,6 @@ func ProvideCreateValidatorWithPallasKeySigner() signing.CustomGetSigner {
 func ProvideProxyDelegationBatchSigner() signing.CustomGetSigner {
 	return signing.CustomGetSigner{
 		MsgType: protoreflect.FullName("svote.v1.MsgProxyDelegationBatch"),
-		Fn:      noopSignerFn,
-	}
-}
-
-// ProvideDelegateOpSigner registers the no-op Cosmos signer for MsgDelegateOp
-// (tag 0x0B), which Ed25519 delegate-key signatures authenticate. See
-// ProvideProxyDelegationBatchSigner (contracts-v1 §1).
-func ProvideDelegateOpSigner() signing.CustomGetSigner {
-	return signing.CustomGetSigner{
-		MsgType: protoreflect.FullName("svote.v1.MsgDelegateOp"),
 		Fn:      noopSignerFn,
 	}
 }

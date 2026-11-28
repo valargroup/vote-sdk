@@ -1,14 +1,13 @@
 {
   "format": "proxy_delegation_chain_v1",
   "contract": "Proxy delegation contracts, version 1, section 13",
-  "generator": "vote-sdk: scripts/proxy-chain-vectors, written by `make proxy-chain-vectors`. Seeded bytes are BLAKE2b-256(\"vote-sdk proxy chain vectors v1/\" || label), unkeyed, for a label naming the section, case and field (for example \"entry_value/active_x/dk\"). Each dk is the Ed25519 public key of its seeded bytes taken as an RFC 8032 secret seed; each routing vote_round_id is its seeded bytes with the top two bits cleared, a canonical Pallas field encoding; and routing's ea_sk and ciphertext randomness are curvey's ScalarPallas.Hash of their seeded bytes. The rest are literals. entry_value.expected.value is the entry's deterministic protobuf encoding, the bytes the chain stores at 0x1A 0x01 u32be(index) (contracts-v1 §3.2). routing.expected is keeper.RerandomizeRoutedBucket's output (contracts-v1 §5.6). combined and final are MarshalCiphertext encodings (compressed C1 || C2, the identity as 32 zero bytes), ea_pk is a compressed point, and ea_sk and rho are 32-byte little-endian scalars; ea_sk is given only so tests can decrypt.",
+  "generator": "vote-sdk: written by hand, and vote-sdk's tests recompute every expected value from its inputs. Seeded bytes are BLAKE2b-256(\"vote-sdk proxy chain vectors v1/\" || label), unkeyed, for a label naming the section, case and field (for example \"entry_value/active/address\"). Each address is the first 20 bytes of its seeded bytes, as lowercase hex; each routing vote_round_id is its seeded bytes with the top two bits cleared, a canonical Pallas field encoding; and routing's ea_sk and ciphertext randomness are curvey's ScalarPallas.Hash of their seeded bytes. The rest are literals. entry_value.expected.value is the entry's deterministic protobuf encoding, the bytes the chain stores at 0x1A 0x01 u32be(index) (contracts-v1 §3.2). routing.expected is keeper.RerandomizeRoutedBucket's output (contracts-v1 §5.6). combined and final are MarshalCiphertext encodings (compressed C1 || C2, the identity as 32 zero bytes), ea_pk is a compressed point, and ea_sk and rho are 32-byte little-endian scalars; ea_sk is given only so tests can decrypt.",
   "entry_value": [
     {
-      "name": "active_x",
+      "name": "active",
       "inputs": {
         "index": 1,
-        "dk": "650bcde823a70b9a5ddd64e79137b819971648cab6e1886990b029ba552f2cd6",
-        "provider": 1,
+        "address": "6c8283de41e80c2e0d5ea63aece85e870601361a",
         "handle": "alice",
         "proof_id": "1790000000000000000",
         "status": 0,
@@ -16,31 +15,14 @@
         "registered_height": 1204517
       },
       "expected": {
-        "value": "08011220650bcde823a70b9a5ddd64e79137b819971648cab6e1886990b029ba552f2cd618012205616c6963652a133137393030303030303030303030303030303040a5c249"
-      }
-    },
-    {
-      "name": "active_github",
-      "inputs": {
-        "index": 2,
-        "dk": "459a043b9d4c52499710b4e865d34155604a445660dd7ffdbd9bae6dafafb86d",
-        "provider": 2,
-        "handle": "alice-example",
-        "proof_id": "0123456789abcdef0123456789abcdef",
-        "status": 0,
-        "status_reason": 0,
-        "registered_height": 1204900
-      },
-      "expected": {
-        "value": "08021220459a043b9d4c52499710b4e865d34155604a445660dd7ffdbd9bae6dafafb86d1802220d616c6963652d6578616d706c652a20303132333435363738396162636465663031323334353637383961626364656640a4c549"
+        "value": "080112146c8283de41e80c2e0d5ea63aece85e870601361a2205616c6963652a133137393030303030303030303030303030303040a5c249"
       }
     },
     {
       "name": "suspended",
       "inputs": {
-        "index": 3,
-        "dk": "999003ad65d7663ae400ae806d1ea0d34e55d4f871577f51ce2bab27a50e8cd0",
-        "provider": 1,
+        "index": 2,
+        "address": "7ab823498ed028bc485adcdebecd0c8e0393c51f",
         "handle": "bob_01",
         "proof_id": "1790000000000000001",
         "status": 1,
@@ -48,15 +30,14 @@
         "registered_height": 1150000
       },
       "expected": {
-        "value": "08031220999003ad65d7663ae400ae806d1ea0d34e55d4f871577f51ce2bab27a50e8cd018012206626f625f30312a13313739303030303030303030303030303030313001380140b09846"
+        "value": "080212147ab823498ed028bc485adcdebecd0c8e0393c51f2206626f625f30312a13313739303030303030303030303030303030313001380140b09846"
       }
     },
     {
-      "name": "retired_by_key",
+      "name": "retired_by_its_address",
       "inputs": {
-        "index": 4,
-        "dk": "0ce76f6a000d6e037820866d158340703fa76515ccbe11cd215a04165c14fb6d",
-        "provider": 1,
+        "index": 3,
+        "address": "a03023d350f0eed07a40f18e1cebd9ca25060d17",
         "handle": "carol",
         "proof_id": "1790000000000000002",
         "status": 2,
@@ -64,39 +45,37 @@
         "registered_height": 1100000
       },
       "expected": {
-        "value": "080412200ce76f6a000d6e037820866d158340703fa76515ccbe11cd215a04165c14fb6d180122056361726f6c2a1331373930303030303030303030303030303032300240e09143"
+        "value": "08031214a03023d350f0eed07a40f18e1cebd9ca25060d1722056361726f6c2a1331373930303030303030303030303030303032300240e09143"
       }
     },
     {
       "name": "retired_by_coordinators",
       "inputs": {
-        "index": 5,
-        "dk": "dc0734c7b87dccd35c05e335dd0659f259674f541d30940088be6a744b1eead7",
-        "provider": 2,
+        "index": 4,
+        "address": "88ff8e5503f8f22b5ee9e130140a71858aab313b",
         "handle": "dave",
-        "proof_id": "abcdef",
+        "proof_id": "1790000000000000003",
         "status": 2,
         "status_reason": 2,
         "registered_height": 1100001
       },
       "expected": {
-        "value": "08051220dc0734c7b87dccd35c05e335dd0659f259674f541d30940088be6a744b1eead718022204646176652a066162636465663002380240e19143"
+        "value": "0804121488ff8e5503f8f22b5ee9e130140a71858aab313b2204646176652a13313739303030303030303030303030303030333002380240e19143"
       }
     },
     {
       "name": "max_values",
       "inputs": {
         "index": 2000,
-        "dk": "a34f772b1e4d35e01c5e03c8809795dc7e2dd33daadaf6e9aeea6efe14ea16f1",
-        "provider": 2,
-        "handle": "a123456789012345678901234567890123456-z",
-        "proof_id": "0123456789abcdef0123456789abcdef01234567",
+        "address": "9bc4014c9cab87aa963e671c16791da5ae34e674",
+        "handle": "a12345678901_yz",
+        "proof_id": "18446744073709551615",
         "status": 2,
         "status_reason": 99,
         "registered_height": 18446744073709551615
       },
       "expected": {
-        "value": "08d00f1220a34f772b1e4d35e01c5e03c8809795dc7e2dd33daadaf6e9aeea6efe14ea16f118022227613132333435363738393031323334353637383930313233343536373839303132333435362d7a2a28303132333435363738396162636465663031323334353637383961626364656630313233343536373002386340ffffffffffffffffff01"
+        "value": "08d00f12149bc4014c9cab87aa963e671c16791da5ae34e674220f6131323334353637383930315f797a2a1431383434363734343037333730393535313631353002386340ffffffffffffffffff01"
       }
     }
   ],

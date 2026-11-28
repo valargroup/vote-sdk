@@ -49,7 +49,7 @@ func TestSentryEventsCarryRouteTemplates(t *testing.T) {
 		for _, method := range methods {
 			var body io.Reader
 			if method == http.MethodPost {
-				body = strings.NewReader(`{"ballot":{"delegate_index":` + index + `}}`)
+				body = strings.NewReader(`{"vote_decision":` + index + `}`)
 			}
 			path := pathVariable.ReplaceAllString(template, index) + "?start_after=" + index
 			router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, body))
@@ -59,7 +59,7 @@ func TestSentryEventsCarryRouteTemplates(t *testing.T) {
 		return nil
 	}))
 	require.Contains(t, urls, "GET /shielded-vote/v1/delegates/{index}")
-	require.Contains(t, urls, "POST /shielded-vote/v1/delegate-op")
+	require.Contains(t, urls, "GET /shielded-vote/v1/delegates/by-address/{address}")
 
 	events := transport.Events()
 	require.Len(t, events, requests, "one transaction per request")

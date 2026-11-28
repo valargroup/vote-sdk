@@ -26,27 +26,17 @@ var proxyProtoFields = map[protoreflect.FullName][]string{
 		"repeated ProxyDelegationAction dcs = 4", "uint64 expiry_height = 5",
 	},
 	"svote.v1.MsgProxyDelegationBatchResponse": {"bytes batch_digest = 1"},
-	"svote.v1.DelegateAttestation": {
-		"uint32 verifier_id = 1", "uint64 not_before = 2", "uint64 expires_at = 3", "bytes sig = 4",
+	"svote.v1.MsgSubmitDelegateBallot": {
+		"string creator = 1", "bytes vote_round_id = 2", "repeated uint32 options = 3",
 	},
-	"svote.v1.DelegateRegister": {
-		"bytes dk = 1", "uint32 provider = 2", "string handle = 3", "string proof_id = 4",
-		"repeated DelegateAttestation attestations = 5", "bytes dk_sig = 6",
+	"svote.v1.MsgSubmitDelegateBallotResponse": {"uint32 delegate_index = 1"},
+	"svote.v1.MsgRetireDelegate":               {"string creator = 1"},
+	"svote.v1.MsgRetireDelegateResponse":       {"uint32 delegate_index = 1"},
+	"svote.v1.MsgRegisterDelegate": {
+		"string creator = 1", "string address = 2", "string handle = 3", "string proof_id = 4",
 	},
-	"svote.v1.DelegateRetire": {"uint32 delegate_index = 1", "bytes dk_sig = 2"},
-	"svote.v1.DelegateBallot": {
-		"bytes vote_round_id = 1", "uint32 delegate_index = 2", "repeated uint32 options = 3", "bytes dk_sig = 4",
-	},
-	"svote.v1.MsgDelegateOp": {
-		"DelegateRegister register = 1", "DelegateRetire retire = 2", "DelegateBallot ballot = 3",
-	},
-	"svote.v1.MsgDelegateOpResponse": {"uint32 delegate_index = 1"},
-	"svote.v1.ProxyVerifier":         {"uint32 verifier_id = 1", "bytes pubkey = 2"},
-	"svote.v1.MsgSetProxyDelegationParams": {
-		"string creator = 1", "repeated ProxyVerifier verifiers = 2", "uint32 verifier_threshold = 3",
-		"uint32 max_delegates = 4",
-	},
-	"svote.v1.MsgSetProxyDelegationPause": {"string creator = 1", "bool paused = 2"},
+	"svote.v1.MsgSetProxyDelegationParams": {"string creator = 1", "uint32 max_delegates = 4"},
+	"svote.v1.MsgSetProxyDelegationPause":  {"string creator = 1", "bool paused = 2"},
 	"svote.v1.MsgSetDelegateStatus": {
 		"string creator = 1", "repeated uint32 delegate_indexes = 2", "uint32 action = 3", "uint32 reason = 4",
 	},
@@ -54,24 +44,21 @@ var proxyProtoFields = map[protoreflect.FullName][]string{
 		"bool enabled = 1", "uint32 next_delegate_index_at_creation = 2", "bool pools_routed = 3",
 	},
 	"svote.v1.ProxyDelegateEntry": {
-		"uint32 index = 1", "bytes dk = 2", "uint32 provider = 3", "string handle = 4", "string proof_id = 5",
+		"uint32 index = 1", "bytes address = 2", "string handle = 4", "string proof_id = 5",
 		"uint32 status = 6", "uint32 status_reason = 7", "uint64 registered_height = 8",
 	},
 	"svote.v1.DelegateBallotRecord": {
 		"bytes vote_round_id = 1", "uint32 delegate_index = 2", "repeated uint32 options = 3", "uint64 height = 4",
 	},
-	"svote.v1.ProxyDelegationParams": {
-		"repeated ProxyVerifier verifiers = 1", "uint32 verifier_threshold = 2", "uint32 max_delegates = 3",
-		"bool proxy_dc_paused = 4",
-	},
-	"svote.v1.QueryProxyDelegatesRequest":         {"uint32 start_after = 1", "uint32 limit = 2"},
-	"svote.v1.QueryProxyDelegatesResponse":        {"repeated ProxyDelegateEntry delegates = 1", "uint32 next_start_after = 2"},
-	"svote.v1.QueryProxyDelegateRequest":          {"uint32 delegate_index = 1"},
-	"svote.v1.QueryProxyDelegateResponse":         {"ProxyDelegateEntry delegate = 1"},
-	"svote.v1.QueryProxyDelegateByKeyRequest":     {"bytes dk = 1"},
-	"svote.v1.QueryProxyDelegateByKeyResponse":    {"ProxyDelegateEntry delegate = 1"},
-	"svote.v1.QueryProxyDelegateByHandleRequest":  {"uint32 provider = 1", "string handle = 2"},
-	"svote.v1.QueryProxyDelegateByHandleResponse": {"ProxyDelegateEntry delegate = 1"},
+	"svote.v1.ProxyDelegationParams":               {"uint32 max_delegates = 3", "bool proxy_dc_paused = 4"},
+	"svote.v1.QueryProxyDelegatesRequest":          {"uint32 start_after = 1", "uint32 limit = 2"},
+	"svote.v1.QueryProxyDelegatesResponse":         {"repeated ProxyDelegateEntry delegates = 1", "uint32 next_start_after = 2"},
+	"svote.v1.QueryProxyDelegateRequest":           {"uint32 delegate_index = 1"},
+	"svote.v1.QueryProxyDelegateResponse":          {"ProxyDelegateEntry delegate = 1"},
+	"svote.v1.QueryProxyDelegateByAddressRequest":  {"string address = 1"},
+	"svote.v1.QueryProxyDelegateByAddressResponse": {"ProxyDelegateEntry delegate = 1"},
+	"svote.v1.QueryProxyDelegateByHandleRequest":   {"string handle = 1"},
+	"svote.v1.QueryProxyDelegateByHandleResponse":  {"ProxyDelegateEntry delegate = 1"},
 	"svote.v1.QueryDelegateBallotsRequest": {
 		"bytes vote_round_id = 1", "uint32 start_after = 2", "uint32 limit = 3",
 	},
@@ -144,12 +131,13 @@ func TestProxyDelegationProtosMatchContract(t *testing.T) {
 	rpcs := map[protoreflect.ServiceDescriptor][]string{
 		types.File_svote_v1_tx_proto.Services().ByName("Msg"): {
 			"ProxyDelegationBatch(MsgProxyDelegationBatch) returns (MsgProxyDelegationBatchResponse)",
-			"DelegateOp(MsgDelegateOp) returns (MsgDelegateOpResponse)",
+			"SubmitDelegateBallot(MsgSubmitDelegateBallot) returns (MsgSubmitDelegateBallotResponse)",
+			"RetireDelegate(MsgRetireDelegate) returns (MsgRetireDelegateResponse)",
 		},
 		types.File_svote_v1_query_proto.Services().ByName("Query"): {
 			"ProxyDelegates(QueryProxyDelegatesRequest) returns (QueryProxyDelegatesResponse)",
 			"ProxyDelegate(QueryProxyDelegateRequest) returns (QueryProxyDelegateResponse)",
-			"ProxyDelegateByKey(QueryProxyDelegateByKeyRequest) returns (QueryProxyDelegateByKeyResponse)",
+			"ProxyDelegateByAddress(QueryProxyDelegateByAddressRequest) returns (QueryProxyDelegateByAddressResponse)",
 			"ProxyDelegateByHandle(QueryProxyDelegateByHandleRequest) returns (QueryProxyDelegateByHandleResponse)",
 			"DelegateBallots(QueryDelegateBallotsRequest) returns (QueryDelegateBallotsResponse)",
 			"ProxyDelegationParams(QueryProxyDelegationParamsRequest) returns (QueryProxyDelegationParamsResponse)",

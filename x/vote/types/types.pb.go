@@ -2357,12 +2357,11 @@ func (x *ProxyDelegationRoundState) GetPoolsRouted() bool {
 type ProxyDelegateEntry struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Index            uint32                 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
-	Dk               []byte                 `protobuf:"bytes,2,opt,name=dk,proto3" json:"dk,omitempty"`              // 32; one key per entry, forever
-	Provider         uint32                 `protobuf:"varint,3,opt,name=provider,proto3" json:"provider,omitempty"` // 1 = X, 2 = GitHub
+	Address          []byte                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"` // 20; the entry's account address, for life
 	Handle           string                 `protobuf:"bytes,4,opt,name=handle,proto3" json:"handle,omitempty"`
 	ProofId          string                 `protobuf:"bytes,5,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"`
 	Status           uint32                 `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`                                 // 0 ACTIVE, 1 SUSPENDED, 2 RETIRED
-	StatusReason     uint32                 `protobuf:"varint,7,opt,name=status_reason,json=statusReason,proto3" json:"status_reason,omitempty"` // coordinator reason code; 0 when retired by its own key or never set
+	StatusReason     uint32                 `protobuf:"varint,7,opt,name=status_reason,json=statusReason,proto3" json:"status_reason,omitempty"` // coordinator reason code; 0 when retired by its own address or never set
 	RegisteredHeight uint64                 `protobuf:"varint,8,opt,name=registered_height,json=registeredHeight,proto3" json:"registered_height,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -2405,18 +2404,11 @@ func (x *ProxyDelegateEntry) GetIndex() uint32 {
 	return 0
 }
 
-func (x *ProxyDelegateEntry) GetDk() []byte {
+func (x *ProxyDelegateEntry) GetAddress() []byte {
 	if x != nil {
-		return x.Dk
+		return x.Address
 	}
 	return nil
-}
-
-func (x *ProxyDelegateEntry) GetProvider() uint32 {
-	if x != nil {
-		return x.Provider
-	}
-	return 0
 }
 
 func (x *ProxyDelegateEntry) GetHandle() string {
@@ -2525,13 +2517,11 @@ func (x *DelegateBallotRecord) GetHeight() uint64 {
 
 // ProxyDelegationParams is the value at 0x1A 0x06.
 type ProxyDelegationParams struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Verifiers         []*ProxyVerifier       `protobuf:"bytes,1,rep,name=verifiers,proto3" json:"verifiers,omitempty"`
-	VerifierThreshold uint32                 `protobuf:"varint,2,opt,name=verifier_threshold,json=verifierThreshold,proto3" json:"verifier_threshold,omitempty"`
-	MaxDelegates      uint32                 `protobuf:"varint,3,opt,name=max_delegates,json=maxDelegates,proto3" json:"max_delegates,omitempty"`
-	ProxyDcPaused     bool                   `protobuf:"varint,4,opt,name=proxy_dc_paused,json=proxyDcPaused,proto3" json:"proxy_dc_paused,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MaxDelegates  uint32                 `protobuf:"varint,3,opt,name=max_delegates,json=maxDelegates,proto3" json:"max_delegates,omitempty"`
+	ProxyDcPaused bool                   `protobuf:"varint,4,opt,name=proxy_dc_paused,json=proxyDcPaused,proto3" json:"proxy_dc_paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProxyDelegationParams) Reset() {
@@ -2564,20 +2554,6 @@ func (*ProxyDelegationParams) Descriptor() ([]byte, []int) {
 	return file_svote_v1_types_proto_rawDescGZIP(), []int{29}
 }
 
-func (x *ProxyDelegationParams) GetVerifiers() []*ProxyVerifier {
-	if x != nil {
-		return x.Verifiers
-	}
-	return nil
-}
-
-func (x *ProxyDelegationParams) GetVerifierThreshold() uint32 {
-	if x != nil {
-		return x.VerifierThreshold
-	}
-	return 0
-}
-
 func (x *ProxyDelegationParams) GetMaxDelegates() uint32 {
 	if x != nil {
 		return x.MaxDelegates
@@ -2590,60 +2566,6 @@ func (x *ProxyDelegationParams) GetProxyDcPaused() bool {
 		return x.ProxyDcPaused
 	}
 	return false
-}
-
-// ProxyVerifier is a registration verifier's key in ProxyDelegationParams and
-// MsgSetProxyDelegationParams.
-type ProxyVerifier struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	VerifierId    uint32                 `protobuf:"varint,1,opt,name=verifier_id,json=verifierId,proto3" json:"verifier_id,omitempty"`
-	Pubkey        []byte                 `protobuf:"bytes,2,opt,name=pubkey,proto3" json:"pubkey,omitempty"` // 32, Ed25519
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProxyVerifier) Reset() {
-	*x = ProxyVerifier{}
-	mi := &file_svote_v1_types_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProxyVerifier) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProxyVerifier) ProtoMessage() {}
-
-func (x *ProxyVerifier) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_types_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProxyVerifier.ProtoReflect.Descriptor instead.
-func (*ProxyVerifier) Descriptor() ([]byte, []int) {
-	return file_svote_v1_types_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *ProxyVerifier) GetVerifierId() uint32 {
-	if x != nil {
-		return x.VerifierId
-	}
-	return 0
-}
-
-func (x *ProxyVerifier) GetPubkey() []byte {
-	if x != nil {
-		return x.Pubkey
-	}
-	return nil
 }
 
 var File_svote_v1_types_proto protoreflect.FileDescriptor
@@ -2853,30 +2775,23 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\x19ProxyDelegationRoundState\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12D\n" +
 	"\x1fnext_delegate_index_at_creation\x18\x02 \x01(\rR\x1bnextDelegateIndexAtCreation\x12!\n" +
-	"\fpools_routed\x18\x03 \x01(\bR\vpoolsRouted\"\xf3\x01\n" +
+	"\fpools_routed\x18\x03 \x01(\bR\vpoolsRouted\"\xe7\x01\n" +
 	"\x12ProxyDelegateEntry\x12\x14\n" +
-	"\x05index\x18\x01 \x01(\rR\x05index\x12\x0e\n" +
-	"\x02dk\x18\x02 \x01(\fR\x02dk\x12\x1a\n" +
-	"\bprovider\x18\x03 \x01(\rR\bprovider\x12\x16\n" +
+	"\x05index\x18\x01 \x01(\rR\x05index\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\fR\aaddress\x12\x16\n" +
 	"\x06handle\x18\x04 \x01(\tR\x06handle\x12\x19\n" +
 	"\bproof_id\x18\x05 \x01(\tR\aproofId\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\rR\x06status\x12#\n" +
 	"\rstatus_reason\x18\a \x01(\rR\fstatusReason\x12+\n" +
-	"\x11registered_height\x18\b \x01(\x04R\x10registeredHeight\"\x93\x01\n" +
+	"\x11registered_height\x18\b \x01(\x04R\x10registeredHeightJ\x04\b\x03\x10\x04\"\x93\x01\n" +
 	"\x14DelegateBallotRecord\x12\"\n" +
 	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\x12%\n" +
 	"\x0edelegate_index\x18\x02 \x01(\rR\rdelegateIndex\x12\x18\n" +
 	"\aoptions\x18\x03 \x03(\rR\aoptions\x12\x16\n" +
-	"\x06height\x18\x04 \x01(\x04R\x06height\"\xca\x01\n" +
-	"\x15ProxyDelegationParams\x125\n" +
-	"\tverifiers\x18\x01 \x03(\v2\x17.svote.v1.ProxyVerifierR\tverifiers\x12-\n" +
-	"\x12verifier_threshold\x18\x02 \x01(\rR\x11verifierThreshold\x12#\n" +
+	"\x06height\x18\x04 \x01(\x04R\x06height\"p\n" +
+	"\x15ProxyDelegationParams\x12#\n" +
 	"\rmax_delegates\x18\x03 \x01(\rR\fmaxDelegates\x12&\n" +
-	"\x0fproxy_dc_paused\x18\x04 \x01(\bR\rproxyDcPaused\"H\n" +
-	"\rProxyVerifier\x12\x1f\n" +
-	"\vverifier_id\x18\x01 \x01(\rR\n" +
-	"verifierId\x12\x16\n" +
-	"\x06pubkey\x18\x02 \x01(\fR\x06pubkey*\xc5\x01\n" +
+	"\x0fproxy_dc_paused\x18\x04 \x01(\bR\rproxyDcPausedJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03*\xc5\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SESSION_STATUS_ACTIVE\x10\x01\x12\x1b\n" +
@@ -2908,7 +2823,7 @@ func file_svote_v1_types_proto_rawDescGZIP() []byte {
 }
 
 var file_svote_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_svote_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_svote_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_svote_v1_types_proto_goTypes = []any{
 	(SessionStatus)(0),                // 0: svote.v1.SessionStatus
 	(CoordinatorActionStatus)(0),      // 1: svote.v1.CoordinatorActionStatus
@@ -2943,8 +2858,7 @@ var file_svote_v1_types_proto_goTypes = []any{
 	(*ProxyDelegateEntry)(nil),        // 30: svote.v1.ProxyDelegateEntry
 	(*DelegateBallotRecord)(nil),      // 31: svote.v1.DelegateBallotRecord
 	(*ProxyDelegationParams)(nil),     // 32: svote.v1.ProxyDelegationParams
-	(*ProxyVerifier)(nil),             // 33: svote.v1.ProxyVerifier
-	(*anypb.Any)(nil),                 // 34: google.protobuf.Any
+	(*anypb.Any)(nil),                 // 33: google.protobuf.Any
 }
 var file_svote_v1_types_proto_depIdxs = []int32{
 	3,  // 0: svote.v1.Proposal.options:type_name -> svote.v1.VoteOption
@@ -2955,7 +2869,7 @@ var file_svote_v1_types_proto_depIdxs = []int32{
 	28, // 5: svote.v1.VoteRound.ceremony_acks:type_name -> svote.v1.AckEntry
 	26, // 6: svote.v1.VoteRound.dkg_contributions:type_name -> svote.v1.DKGContribution
 	29, // 7: svote.v1.VoteRound.proxy_delegation:type_name -> svote.v1.ProxyDelegationRoundState
-	34, // 8: svote.v1.CoordinatorAction.payload:type_name -> google.protobuf.Any
+	33, // 8: svote.v1.CoordinatorAction.payload:type_name -> google.protobuf.Any
 	1,  // 9: svote.v1.CoordinatorAction.status:type_name -> svote.v1.CoordinatorActionStatus
 	5,  // 10: svote.v1.GenesisState.rounds:type_name -> svote.v1.VoteRound
 	19, // 11: svote.v1.GenesisState.nullifiers:type_name -> svote.v1.NullifierEntry
@@ -2980,12 +2894,11 @@ var file_svote_v1_types_proto_depIdxs = []int32{
 	25, // 30: svote.v1.CeremonyState.validators:type_name -> svote.v1.ValidatorPallasKey
 	28, // 31: svote.v1.CeremonyState.acks:type_name -> svote.v1.AckEntry
 	27, // 32: svote.v1.DKGContribution.payloads:type_name -> svote.v1.DealerPayload
-	33, // 33: svote.v1.ProxyDelegationParams.verifiers:type_name -> svote.v1.ProxyVerifier
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	33, // [33:33] is the sub-list for method output_type
+	33, // [33:33] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_svote_v1_types_proto_init() }
@@ -2999,7 +2912,7 @@ func file_svote_v1_types_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_types_proto_rawDesc), len(file_svote_v1_types_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   31,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

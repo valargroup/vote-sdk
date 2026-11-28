@@ -5,6 +5,7 @@ package keeper_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -88,6 +89,7 @@ func (s *MsgServerTestSuite) TestProxyCoordinatorPayloadsDormant() {
 	manager := svtest.DefaultVoteManagerAddress
 	s.seedVoteManagers(manager)
 	for i, payload := range []proto.Message{
+		proxytest.Registration(manager, proxytest.Address("alice"), "alice"),
 		&types.MsgSetProxyDelegationParams{Creator: manager, MaxDelegates: 5},
 		&types.MsgSetProxyDelegationPause{Creator: manager, Paused: true},
 		&types.MsgSetDelegateStatus{
@@ -116,8 +118,11 @@ func (s *QueryServerTestSuite) TestProxyDelegationQueriesDormant() {
 		"ProxyDelegate": func() (any, error) {
 			return s.queryServer.ProxyDelegate(s.ctx, &types.QueryProxyDelegateRequest{DelegateIndex: 1})
 		},
-		"ProxyDelegateByKey": func() (any, error) {
-			return s.queryServer.ProxyDelegateByKey(s.ctx, &types.QueryProxyDelegateByKeyRequest{Dk: make([]byte, 32)})
+		"ProxyDelegateByAddress": func() (any, error) {
+			return s.queryServer.ProxyDelegateByAddress(s.ctx, &types.QueryProxyDelegateByAddressRequest{Address: proxytest.Bech32(proxytest.Address("alice"))})
+		},
+		"ProxyDelegateByHandle": func() (any, error) {
+			return s.queryServer.ProxyDelegateByHandle(s.ctx, &types.QueryProxyDelegateByHandleRequest{Handle: "alice"})
 		},
 		"DelegateBallots": func() (any, error) {
 			return s.queryServer.DelegateBallots(s.ctx, &types.QueryDelegateBallotsRequest{VoteRoundId: make([]byte, 32)})
@@ -134,17 +139,24 @@ func (s *QueryServerTestSuite) TestProxyDelegationQueriesDormant() {
 	}
 }
 
-// TestProxyHandlersDormant checks that with the gate closed the 0x0B
-// handler answers a bare ErrProxyDelegationDisabled before any other check,
-// well-formed or not, and writes nothing.
+// TestProxyHandlersDormant checks that with the gate closed the delegate
+// message handlers and their ante checks answer a bare
+// ErrProxyDelegationDisabled before any other check, and write nothing.
 func TestProxyHandlersDormant(t *testing.T) {
 	s := new(ProxyRegistryTestSuite)
 	s.SetT(t)
 	s.SetupTest()
-	s.openRegistry()
-	_, err := s.msgServer.DelegateOp(s.ctx, s.registerOp(newEntryRegistration(proxytest.Key("alice/1"), "alice"), 1))
+	s.seedEntries(1, 1)
+	creator := proxytest.Bech32(proxytest.Address("seeded/1"))
+	before := proxytest.Values(t, s.kv(), []byte{0x1A}, []byte{0x1B})
+
+	ballot := &types.MsgSubmitDelegateBallot{Creator: creator, VoteRoundId: make([]byte, 32), Options: []uint32{0}}
+	requireProxyDelegationDisabled(t, s.keeper.ValidateSubmitDelegateBallot(s.ctx, ballot))
+	_, err := s.msgServer.SubmitDelegateBallot(s.ctx, ballot)
 	requireProxyDelegationDisabled(t, err)
-	_, err = s.msgServer.DelegateOp(s.ctx, &types.MsgDelegateOp{})
+	retire := &types.MsgRetireDelegate{Creator: creator}
+	requireProxyDelegationDisabled(t, s.keeper.ValidateRetireDelegate(s.ctx, retire))
+	_, err = s.msgServer.RetireDelegate(s.ctx, retire)
 	requireProxyDelegationDisabled(t, err)
-	s.requireNoRegistrations()
+	require.Equal(t, before, proxytest.Values(t, s.kv(), []byte{0x1A}, []byte{0x1B}))
 }

@@ -7,10 +7,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
-var (
-	_ VoteMessage = (*MsgProxyDelegationBatch)(nil)
-	_ VoteMessage = (*MsgDelegateOp)(nil)
-)
+var _ VoteMessage = (*MsgProxyDelegationBatch)(nil)
 
 // ValidateBasic performs the stateless checks of
 // docs/proxy-delegation/contracts-v1.md §2.5 on a 0x09 batch. Every failure is
@@ -94,97 +91,53 @@ func (dc *ProxyDelegationAction) validateBasic() error {
 	return requireBytes("vote_auth_sig", dc.VoteAuthSig, 64)
 }
 
-// ValidateBasic checks that exactly one of register, retire and ballot is set
-// and validates it (contracts-v1 §2.5).
-func (msg *MsgDelegateOp) ValidateBasic() error {
-	if msg == nil {
-		return errorsmod.Wrap(ErrInvalidField, "delegate op cannot be nil")
+// ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a
+// delegate ballot: a bech32 creator, a 32-byte round id and 1 to
+// MaxProposals options. Whether the options match the round's proposals is
+// checked against state (ErrInvalidBallot, §5.3). Every failure is
+// ErrInvalidField.
+func (msg *MsgSubmitDelegateBallot) ValidateBasic() error {
+	if err := requireCreator(msg.GetCreator(), ErrInvalidField); err != nil {
+		return err
 	}
-	var (
-		set  int
-		name string
-		err  error
-	)
-	if msg.Register != nil {
-		set, name, err = set+1, "register", msg.Register.ValidateBasic()
+	if err := requireBytes("vote_round_id", msg.GetVoteRoundId(), RoundIDLen); err != nil {
+		return err
 	}
-	if msg.Retire != nil {
-		set, name, err = set+1, "retire", msg.Retire.ValidateBasic()
-	}
-	if msg.Ballot != nil {
-		set, name, err = set+1, "ballot", msg.Ballot.ValidateBasic()
-	}
-	if set != 1 {
-		return errorsmod.Wrapf(ErrInvalidField, "exactly one of register, retire and ballot must be set, got %d", set)
-	}
-	if err != nil {
-		return errorsmod.Wrap(err, name)
+	if n := len(msg.GetOptions()); n == 0 || n > MaxProposals {
+		return errorsmod.Wrapf(ErrInvalidField, "options count must be between 1 and %d, got %d", MaxProposals, n)
 	}
 	return nil
 }
 
-// ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a
-// delegate registration, including the canonical handle and proof_id. It does
-// not apply the Ed25519 key rule, which is ErrInvalidDelegateKey (§5.3).
-func (op *DelegateRegister) ValidateBasic() error {
-	if err := requireBytes("dk", op.GetDk(), 32); err != nil {
-		return err
-	}
-	if err := ValidateDelegateHandle(op.GetProvider(), op.GetHandle()); err != nil {
-		return err
-	}
-	if err := ValidateDelegateProofID(op.GetProvider(), op.GetProofId()); err != nil {
-		return err
-	}
-	attestations := op.GetAttestations()
-	if n := len(attestations); n == 0 || n > MaxDelegateAttestations {
-		return errorsmod.Wrapf(ErrInvalidField, "attestations count must be between 1 and %d, got %d", MaxDelegateAttestations, n)
-	}
-	for i, attestation := range attestations {
-		if attestation == nil {
-			return errorsmod.Wrapf(ErrInvalidField, "attestations[%d] cannot be nil", i)
-		}
-		if err := requireBytes("sig", attestation.Sig, 64); err != nil {
-			return errorsmod.Wrapf(err, "attestations[%d]", i)
-		}
-		// not_before < expires_at <= not_before + 72 h, without overflow.
-		if attestation.NotBefore >= attestation.ExpiresAt ||
-			attestation.ExpiresAt-attestation.NotBefore > MaxDelegateAttestationSeconds {
-			return errorsmod.Wrapf(ErrInvalidField, "attestations[%d] needs not_before < expires_at <= not_before + %d, got %d and %d",
-				i, MaxDelegateAttestationSeconds, attestation.NotBefore, attestation.ExpiresAt)
-		}
-	}
-	return requireBytes("dk_sig", op.GetDkSig(), 64)
+// ValidateBasic checks the retirement's bech32 creator, its only stateless
+// rule (contracts-v1 §2.5). A failure is ErrInvalidField.
+func (msg *MsgRetireDelegate) ValidateBasic() error {
+	return requireCreator(msg.GetCreator(), ErrInvalidField)
 }
 
 // ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a
-// delegate retirement.
-func (op *DelegateRetire) ValidateBasic() error {
-	if op.GetDelegateIndex() == 0 {
-		return errorsmod.Wrap(ErrInvalidField, "delegate_index must be at least 1")
+// register payload: a bech32 creator, the delegate's canonical sv address of
+// a 20-byte account, and a canonical X handle and post id. Every failure is
+// ErrInvalidField.
+func (msg *MsgRegisterDelegate) ValidateBasic() error {
+	if msg == nil {
+		return errorsmod.Wrap(ErrInvalidField, "register payload cannot be nil")
 	}
-	return requireBytes("dk_sig", op.GetDkSig(), 64)
-}
-
-// ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a
-// delegate ballot. Whether options match the round's proposals is checked
-// against state (ErrInvalidBallot, §5.3).
-func (op *DelegateBallot) ValidateBasic() error {
-	if err := requireBytes("vote_round_id", op.GetVoteRoundId(), RoundIDLen); err != nil {
+	if err := requireCreator(msg.Creator, ErrInvalidField); err != nil {
 		return err
 	}
-	if op.GetDelegateIndex() == 0 {
-		return errorsmod.Wrap(ErrInvalidField, "delegate_index must be at least 1")
+	if _, err := ParseDelegateAddress(msg.Address); err != nil {
+		return err
 	}
-	if n := len(op.GetOptions()); n == 0 || n > MaxProposals {
-		return errorsmod.Wrapf(ErrInvalidField, "options count must be between 1 and %d, got %d", MaxProposals, n)
+	if err := ValidateDelegateHandle(msg.Handle); err != nil {
+		return err
 	}
-	return requireBytes("dk_sig", op.GetDkSig(), 64)
+	return ValidateDelegateProofID(msg.ProofId)
 }
 
 // ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a params
-// payload: a bech32 creator, then ValidateProxyDelegationParams. A bad creator
-// is ErrInvalidProxyParams, as is every failure but the key rule's (§6).
+// payload: a bech32 creator, then ValidateProxyDelegationParams. Every failure
+// is ErrInvalidProxyParams (§6).
 func (msg *MsgSetProxyDelegationParams) ValidateBasic() error {
 	if msg == nil {
 		return errorsmod.Wrap(ErrInvalidProxyParams, "params payload cannot be nil")
@@ -192,11 +145,7 @@ func (msg *MsgSetProxyDelegationParams) ValidateBasic() error {
 	if err := requireCreator(msg.Creator, ErrInvalidProxyParams); err != nil {
 		return err
 	}
-	return ValidateProxyDelegationParams(&ProxyDelegationParams{
-		Verifiers:         msg.Verifiers,
-		VerifierThreshold: msg.VerifierThreshold,
-		MaxDelegates:      msg.MaxDelegates,
-	})
+	return ValidateProxyDelegationParams(&ProxyDelegationParams{MaxDelegates: msg.MaxDelegates})
 }
 
 // ValidateBasic checks the pause payload's creator, its only stateless rule.
@@ -237,7 +186,7 @@ func (msg *MsgSetDelegateStatus) ValidateBasic() error {
 	}
 	switch msg.Reason {
 	case DelegateStatusReasonImpersonation, DelegateStatusReasonKeyLost, DelegateStatusReasonLegal,
-		DelegateStatusReasonVerifierReview, DelegateStatusReasonOther:
+		DelegateStatusReasonCoordinatorReview, DelegateStatusReasonOther:
 		return nil
 	default:
 		return errorsmod.Wrapf(ErrInvalidField, "reason must be 1, 2, 3, 4 or 99, got %d", msg.Reason)
@@ -281,17 +230,3 @@ func (msg *MsgProxyDelegationBatch) GetNullifierType() NullifierType { return 0 
 
 // AcceptsTallyingRound returns false: DCs need an ACTIVE round.
 func (msg *MsgProxyDelegationBatch) AcceptsTallyingRound() bool { return false }
-
-// GetVoteRoundId returns nil. Only a ballot names a round, and it checks the
-// round in its own order (contracts-v1 §5.3), not through the generic round
-// check.
-func (msg *MsgDelegateOp) GetVoteRoundId() []byte { return nil }
-
-// GetNullifiers returns nil: delegate ops spend no nullifiers.
-func (msg *MsgDelegateOp) GetNullifiers() [][]byte { return nil }
-
-// GetNullifierType is unused: delegate ops spend no nullifiers.
-func (msg *MsgDelegateOp) GetNullifierType() NullifierType { return 0 }
-
-// AcceptsTallyingRound returns false: a ballot needs an ACTIVE round.
-func (msg *MsgDelegateOp) AcceptsTallyingRound() bool { return false }

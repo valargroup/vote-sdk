@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -52,9 +51,12 @@ func GetTxCmd() *cobra.Command {
 		// Token transfer — proposed as a coordinator action.
 		CmdAuthorizedSend(),
 		// Proxy delegation coordinator payloads (docs/proxy-delegation/contracts-v1.md §2.4).
+		CmdProposeRegisterDelegate(),
 		CmdSetProxyDelegationParams(),
 		CmdSetProxyDelegationPause(),
 		CmdSetDelegateStatus(),
+		// Proxy delegation messages a delegate signs (contracts-v1 §2.2).
+		CmdRetireDelegate(),
 	)
 
 	return cmd
@@ -520,62 +522,33 @@ Example:
 	return cmd
 }
 
-// CmdSetProxyDelegationParams proposes a MsgSetProxyDelegationParams
-// coordinator action.
-func CmdSetProxyDelegationParams() *cobra.Command {
+// CmdProposeRegisterDelegate proposes a MsgRegisterDelegate coordinator
+// action.
+func CmdProposeRegisterDelegate() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "set-proxy-delegation-params --max-delegates <n> [--verifier <id>:<pubkey-hex> ...] [--verifier-threshold <n>]",
-		Short: "Replace the proxy delegation verifier set and registry size",
-		Long: `Propose a MsgSetProxyDelegationParams coordinator action.
+		Use:   "propose-register-delegate [address] [handle] [proof-id]",
+		Short: "Register a proxy delegate for an account",
+		Long: `Propose a MsgRegisterDelegate coordinator action.
 
-Flags:
-  --verifier            Repeatable, up to 16 times. A verifier as
-                        <id>:<pubkey-hex>, the pubkey a 32-byte Ed25519 key.
-                        The list replaces the verifier set; with no
-                        --verifier, delegate registration closes.
-  --verifier-threshold  How many distinct verifiers must attest a
-                        registration: 1 to the number of verifiers, or 0
-                        with none.
-  --max-delegates       The most delegate entries the registry admits, at
-                        most 2000.
-
-The pause stays as it is; change it with set-proxy-delegation-pause. The
-action executes only with at least two coordinator approvals. Until proxy
-delegation is enabled, the chain rejects it as unsupported.
+address is the delegate's sv1 account address, handle its X handle in
+lowercase, and proof-id the id of the X post whose whole text is
+"zcash-vote-delegate v1 <address>". Coordinators check the post by hand before
+approving. The action executes only with at least two coordinator approvals.
+Until proxy delegation is enabled, the chain rejects it as unsupported.
 
 Example:
-  svoted tx vote set-proxy-delegation-params --verifier 1:<pubkey-hex> \
-    --verifier-threshold 1 --max-delegates 2000 --from mykey`,
-		Args: cobra.NoArgs,
+  svoted tx vote propose-register-delegate sv1... alice 1790000000000000000 --from mykey`,
+		Args: cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			clientCtx, err := client.GetClientTxContext(cmd)
 			if err != nil {
 				return err
 			}
-			verifierValues, err := cmd.Flags().GetStringArray("verifier")
-			if err != nil {
-				return err
-			}
-			threshold, err := cmd.Flags().GetUint32("verifier-threshold")
-			if err != nil {
-				return err
-			}
-			maxDelegates, err := cmd.Flags().GetUint32("max-delegates")
-			if err != nil {
-				return err
-			}
-
-			msg := &types.MsgSetProxyDelegationParams{
-				Creator:           clientCtx.GetFromAddress().String(),
-				VerifierThreshold: threshold,
-				MaxDelegates:      maxDelegates,
-			}
-			for _, value := range verifierValues {
-				verifier, err := parseProxyVerifier(value)
-				if err != nil {
-					return err
-				}
-				msg.Verifiers = append(msg.Verifiers, verifier)
+			msg := &types.MsgRegisterDelegate{
+				Creator: clientCtx.GetFromAddress().String(),
+				Address: args[0],
+				Handle:  args[1],
+				ProofId: args[2],
 			}
 			if err := msg.ValidateBasic(); err != nil {
 				return err
@@ -585,9 +558,50 @@ Example:
 		},
 	}
 
-	cmd.Flags().StringArray("verifier", nil, "Verifier as <id>:<pubkey-hex> (repeatable; the list replaces the verifier set)")
-	cmd.Flags().Uint32("verifier-threshold", 0, "Distinct verifiers that must attest a registration")
-	cmd.Flags().Uint32("max-delegates", 0, "Most delegate entries the registry admits (at most 2000)")
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+// CmdSetProxyDelegationParams proposes a MsgSetProxyDelegationParams
+// coordinator action.
+func CmdSetProxyDelegationParams() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "set-proxy-delegation-params --max-delegates <n>",
+		Short: "Set the proxy delegate registry's size",
+		Long: `Propose a MsgSetProxyDelegationParams coordinator action.
+
+--max-delegates is the most delegate entries the registry admits, at most
+2000; 0 closes registration. The pause stays as it is; change it with
+set-proxy-delegation-pause. The action executes only with at least two
+coordinator approvals. Until proxy delegation is enabled, the chain rejects it
+as unsupported.
+
+Example:
+  svoted tx vote set-proxy-delegation-params --max-delegates 2000 --from mykey`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			maxDelegates, err := cmd.Flags().GetUint32("max-delegates")
+			if err != nil {
+				return err
+			}
+
+			msg := &types.MsgSetProxyDelegationParams{
+				Creator:      clientCtx.GetFromAddress().String(),
+				MaxDelegates: maxDelegates,
+			}
+			if err := msg.ValidateBasic(); err != nil {
+				return err
+			}
+
+			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)
+		},
+	}
+
+	cmd.Flags().Uint32("max-delegates", 0, "Most delegate entries the registry admits (at most 2000; 0 closes registration)")
 	_ = cmd.MarkFlagRequired("max-delegates")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
@@ -640,13 +654,13 @@ func CmdSetDelegateStatus() *cobra.Command {
 		Long: `Propose a MsgSetDelegateStatus coordinator action.
 
 suspend bars the delegates from balloting until lifted, lift ends a
-suspension, and retire ends the entries for good and frees their handles to
-register again.
+suspension, and retire ends the entries for good and frees their addresses
+and handles to register again.
 
 Flags:
   --delegate  Repeatable, 1 to 64 times: a delegate index.
   --reason    The public reason code: 1 impersonation, 2 key lost or
-              compromised, 3 legal, 4 verifier review, 99 other.
+              compromised, 3 legal, 4 coordinator review, 99 other.
 
 Every delegate is updated, or none is. The action executes only with at
 least two coordinator approvals. Until proxy delegation is enabled, the chain
@@ -697,28 +711,36 @@ Example:
 	}
 
 	cmd.Flags().UintSlice("delegate", nil, "Delegate index (repeatable)")
-	cmd.Flags().Uint32("reason", 0, "Reason code: 1 impersonation, 2 key lost or compromised, 3 legal, 4 verifier review, 99 other")
+	cmd.Flags().Uint32("reason", 0, "Reason code: 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other")
 	_ = cmd.MarkFlagRequired("delegate")
 	_ = cmd.MarkFlagRequired("reason")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }
 
-// parseProxyVerifier parses a --verifier value, <id>:<pubkey-hex>.
-func parseProxyVerifier(value string) (*types.ProxyVerifier, error) {
-	idText, pubkeyHex, ok := strings.Cut(value, ":")
-	if !ok {
-		return nil, fmt.Errorf("verifier %q must be <id>:<pubkey-hex>", value)
+// CmdRetireDelegate broadcasts MsgRetireDelegate, which retires the live
+// delegate entry of the signing account.
+func CmdRetireDelegate() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "retire-delegate",
+		Short: "Retire the signing account's proxy delegate entry",
+		Long: `Broadcast a MsgRetireDelegate signed by --from, which must be the account of
+a live delegate entry. The entry is retired for good, which frees its address
+and handle to register again. A suspended entry cannot retire itself. Until
+proxy delegation is enabled, the chain rejects it.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			msg := &types.MsgRetireDelegate{Creator: clientCtx.GetFromAddress().String()}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
 	}
-	id, err := strconv.ParseUint(idText, 10, 32)
-	if err != nil {
-		return nil, fmt.Errorf("verifier %q: invalid id: %w", value, err)
-	}
-	pubkey, err := hex.DecodeString(pubkeyHex)
-	if err != nil {
-		return nil, fmt.Errorf("verifier %q: invalid pubkey hex: %w", value, err)
-	}
-	return &types.ProxyVerifier{VerifierId: uint32(id), Pubkey: pubkey}, nil
+
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
 }
 
 // CmdCreateVotingSession proposes a MsgCreateVotingSession coordinator action.

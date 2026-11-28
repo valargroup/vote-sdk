@@ -322,12 +322,12 @@ message ProxyDelegationRoundState {
 // ProxyDelegateEntry is the value at 0x1A 0x01 u32be(d).
 message ProxyDelegateEntry {
   uint32 index = 1;
-  bytes dk = 2;                // 32; one key per entry, forever
-  uint32 provider = 3;         // 1 = X, 2 = GitHub
+  bytes address = 2;           // 20; the entry's account address, for life
+  reserved 3;
   string handle = 4;
   string proof_id = 5;
   uint32 status = 6;           // 0 ACTIVE, 1 SUSPENDED, 2 RETIRED
-  uint32 status_reason = 7;    // coordinator reason code; 0 when retired by its own key or never set
+  uint32 status_reason = 7;    // coordinator reason code; 0 when retired by its own address or never set
   uint64 registered_height = 8;
 }
 
@@ -341,15 +341,7 @@ message DelegateBallotRecord {
 
 // ProxyDelegationParams is the value at 0x1A 0x06.
 message ProxyDelegationParams {
-  repeated ProxyVerifier verifiers = 1;
-  uint32 verifier_threshold = 2;
+  reserved 1, 2;
   uint32 max_delegates = 3;
   bool proxy_dc_paused = 4;
-}
-
-// ProxyVerifier is a registration verifier's key in ProxyDelegationParams and
-// MsgSetProxyDelegationParams.
-message ProxyVerifier {
-  uint32 verifier_id = 1;
-  bytes pubkey = 2;            // 32, Ed25519
 }

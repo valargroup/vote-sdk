@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	svtest "github.com/valargroup/vote-sdk/testutil"
+	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -42,41 +43,6 @@ func validProxyBatch(registration bool) *types.MsgProxyDelegationBatch {
 		msg.Registration = svtest.ValidDelegation(msg.VoteRoundId, 0x30)
 	}
 	return msg
-}
-
-// validDelegateRegister returns a valid registration of an X account.
-func validDelegateRegister() *types.DelegateRegister {
-	return &types.DelegateRegister{
-		Dk:       bytes.Repeat([]byte{0x41}, 32),
-		Provider: types.DelegateProviderX,
-		Handle:   "alice_01",
-		ProofId:  "1790000000000000000",
-		Attestations: []*types.DelegateAttestation{{
-			VerifierId: 1,
-			NotBefore:  1_790_000_000,
-			ExpiresAt:  1_790_000_000 + types.MaxDelegateAttestationSeconds,
-			Sig:        bytes.Repeat([]byte{0x43}, 64),
-		}},
-		DkSig: bytes.Repeat([]byte{0x44}, 64),
-	}
-}
-
-// validDelegateRetire returns a valid retirement.
-func validDelegateRetire() *types.DelegateRetire {
-	return &types.DelegateRetire{
-		DelegateIndex: 7,
-		DkSig:         bytes.Repeat([]byte{0x52}, 64),
-	}
-}
-
-// validDelegateBallot returns a valid ballot on a two-proposal round.
-func validDelegateBallot() *types.DelegateBallot {
-	return &types.DelegateBallot{
-		VoteRoundId:   append([]byte(nil), proxyTestRoundID...),
-		DelegateIndex: 7,
-		Options:       []uint32{0, 1},
-		DkSig:         bytes.Repeat([]byte{0x61}, 64),
-	}
 }
 
 // requireInvalidField fails unless err is ErrInvalidField whose message
@@ -150,94 +116,43 @@ func TestMsgProxyDelegationBatchValidateBasic(t *testing.T) {
 	require.NoError(t, msg.ValidateBasic())
 }
 
-func TestMsgDelegateOpValidateBasic(t *testing.T) {
-	fullBallot := validDelegateBallot()
-	fullBallot.Options = make([]uint32, types.MaxProposals)
-	for _, op := range []*types.MsgDelegateOp{
-		{Register: validDelegateRegister()},
-		{Retire: validDelegateRetire()},
-		{Ballot: validDelegateBallot()},
-		{Ballot: fullBallot},
+// TestDelegateMsgsValidateBasic checks the §2.5 rules of the messages a
+// delegate signs, every failure code 9.
+func TestDelegateMsgsValidateBasic(t *testing.T) {
+	creator := proxytest.Bech32(proxytest.Address("alice"))
+	ballot := func() *types.MsgSubmitDelegateBallot {
+		return &types.MsgSubmitDelegateBallot{Creator: creator, VoteRoundId: append([]byte(nil), proxyTestRoundID...), Options: []uint32{0, 1}}
+	}
+	require.NoError(t, ballot().ValidateBasic())
+	full := ballot()
+	full.Options = make([]uint32, types.MaxProposals)
+	require.NoError(t, full.ValidateBasic())
+	require.NoError(t, (&types.MsgRetireDelegate{Creator: creator}).ValidateBasic())
+
+	for _, c := range []struct {
+		name   string
+		mutate func(*types.MsgSubmitDelegateBallot)
+		want   string
+	}{
+		{"bad creator", func(m *types.MsgSubmitDelegateBallot) { m.Creator = "alice" }, "creator"},
+		{"short round id", func(m *types.MsgSubmitDelegateBallot) { m.VoteRoundId = m.VoteRoundId[:31] }, "vote_round_id must be 32 bytes"},
+		{"no options", func(m *types.MsgSubmitDelegateBallot) { m.Options = nil }, "options count must be between 1 and 50, got 0"},
+		{"too many options", func(m *types.MsgSubmitDelegateBallot) { m.Options = make([]uint32, types.MaxProposals+1) }, "got 51"},
 	} {
-		require.NoError(t, op.ValidateBasic())
-	}
-
-	requireInvalidField(t, (&types.MsgDelegateOp{}).ValidateBasic(), "exactly one of register, retire and ballot must be set, got 0")
-	requireInvalidField(t, (&types.MsgDelegateOp{Retire: validDelegateRetire(), Ballot: validDelegateBallot()}).ValidateBasic(), "got 2")
-
-	registerTests := []struct {
-		name   string
-		mutate func(*types.DelegateRegister)
-		want   string
-	}{
-		{"short dk", func(r *types.DelegateRegister) { r.Dk = r.Dk[:31] }, "register: dk must be 32 bytes"},
-		{"provider three", func(r *types.DelegateRegister) { r.Provider = 3 }, "provider must be 1 or 2, got 3"},
-		{"uppercase handle", func(r *types.DelegateRegister) { r.Handle = "Alice" }, `handle "Alice" is not canonical`},
-		{"bad proof id", func(r *types.DelegateRegister) { r.ProofId = "0179" }, `proof_id "0179" has a leading zero`},
-		{"no attestations", func(r *types.DelegateRegister) { r.Attestations = nil }, "attestations count must be between 1 and 16, got 0"},
-		{"seventeen attestations", func(r *types.DelegateRegister) {
-			for len(r.Attestations) < 17 {
-				r.Attestations = append(r.Attestations, r.Attestations[0])
-			}
-		}, "got 17"},
-		{"short attestation sig", func(r *types.DelegateRegister) { r.Attestations[0].Sig = r.Attestations[0].Sig[:63] }, "attestations[0]: sig must be 64 bytes"},
-		{"empty window", func(r *types.DelegateRegister) { r.Attestations[0].ExpiresAt = r.Attestations[0].NotBefore }, "attestations[0] needs not_before < expires_at"},
-		{"window over 72 hours", func(r *types.DelegateRegister) { r.Attestations[0].ExpiresAt++ }, "<= not_before + 259200"},
-		{"short dk sig", func(r *types.DelegateRegister) { r.DkSig = nil }, "dk_sig must be 64 bytes"},
-	}
-	for _, tc := range registerTests {
-		t.Run("register/"+tc.name, func(t *testing.T) {
-			register := validDelegateRegister()
-			tc.mutate(register)
-			requireInvalidField(t, (&types.MsgDelegateOp{Register: register}).ValidateBasic(), tc.want)
+		t.Run("ballot/"+c.name, func(t *testing.T) {
+			msg := ballot()
+			c.mutate(msg)
+			requireInvalidField(t, msg.ValidateBasic(), c.want)
 		})
 	}
-
-	retireTests := []struct {
-		name   string
-		mutate func(*types.DelegateRetire)
-		want   string
-	}{
-		{"index zero", func(r *types.DelegateRetire) { r.DelegateIndex = 0 }, "retire: delegate_index must be at least 1"},
-		{"long dk sig", func(r *types.DelegateRetire) { r.DkSig = append(r.DkSig, 0) }, "dk_sig must be 64 bytes"},
-	}
-	for _, tc := range retireTests {
-		t.Run("retire/"+tc.name, func(t *testing.T) {
-			retire := validDelegateRetire()
-			tc.mutate(retire)
-			requireInvalidField(t, (&types.MsgDelegateOp{Retire: retire}).ValidateBasic(), tc.want)
-		})
-	}
-
-	ballotTests := []struct {
-		name   string
-		mutate func(*types.DelegateBallot)
-		want   string
-	}{
-		{"no options", func(b *types.DelegateBallot) { b.Options = nil }, "options count must be between 1 and 50, got 0"},
-		{"too many options", func(b *types.DelegateBallot) { b.Options = make([]uint32, types.MaxProposals+1) }, "got 51"},
-		{"short dk sig", func(b *types.DelegateBallot) { b.DkSig = nil }, "dk_sig must be 64 bytes"},
-	}
-	for _, tc := range ballotTests {
-		t.Run("ballot/"+tc.name, func(t *testing.T) {
-			ballot := validDelegateBallot()
-			tc.mutate(ballot)
-			requireInvalidField(t, (&types.MsgDelegateOp{Ballot: ballot}).ValidateBasic(), tc.want)
-		})
-	}
+	requireInvalidField(t, (&types.MsgRetireDelegate{}).ValidateBasic(), "creator")
 }
 
-// TestProxyDelegationMsgsAsVoteMessages pins the VoteMessage answers that keep
-// the new Msgs out of the generic round and nullifier checks (contracts-v1
-// §5.1, §5.3).
-func TestProxyDelegationMsgsAsVoteMessages(t *testing.T) {
+// TestProxyDelegationBatchAsVoteMessage pins the VoteMessage answers that
+// keep a 0x09 batch out of the generic nullifier checks (contracts-v1 §5.1).
+func TestProxyDelegationBatchAsVoteMessage(t *testing.T) {
 	batch := validProxyBatch(true)
 	require.Equal(t, batch.VoteRoundId, batch.GetVoteRoundId())
 	require.Nil(t, batch.GetNullifiers())
 	require.False(t, batch.AcceptsTallyingRound())
-
-	op := &types.MsgDelegateOp{Ballot: validDelegateBallot()}
-	require.Nil(t, op.GetVoteRoundId())
-	require.Nil(t, op.GetNullifiers())
-	require.False(t, op.AcceptsTallyingRound())
 }
