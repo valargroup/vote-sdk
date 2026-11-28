@@ -166,7 +166,7 @@ func TestProxyVectorsCanonicalForms(t *testing.T) {
 		t.Run("handle/"+c.Name, func(t *testing.T) {
 			err := types.ValidateDelegateHandle(c.Inputs.Handle)
 			require.Equal(t, c.Expected.Canonical, err == nil, "%v", err)
-			require.Equal(t, c.Expected.Canonical, votingconfig.IsDelegateHandle(1, c.Inputs.Handle))
+			require.Equal(t, c.Expected.Canonical, votingconfig.IsDelegateHandle(c.Inputs.Handle))
 			if err != nil {
 				require.ErrorIs(t, err, types.ErrInvalidField)
 			}
