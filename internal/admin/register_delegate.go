@@ -13,18 +13,6 @@ import (
 	"github.com/valargroup/vote-sdk/internal/votingconfig"
 )
 
-// registerDelegateBody is a POST /api/register-delegate request: a Keplr
-// account asking coordinators to register it as a proxy delegate for an X
-// handle, with the post that carries its marker.
-type registerDelegateBody struct {
-	Address   string `json:"address"`
-	Handle    string `json:"handle"`
-	ProofURL  string `json:"proof_url"`
-	Timestamp int64  `json:"timestamp"`
-	Signature string `json:"signature"`
-	PubKey    string `json:"pub_key"`
-}
-
 // registerDelegatePayloadWire is the text a delegate request's address signs
 // with ADR-036 signArbitrary; its field order is the signed key order.
 type registerDelegatePayloadWire struct {
@@ -32,6 +20,15 @@ type registerDelegatePayloadWire struct {
 	Handle    string `json:"handle"`
 	ProofURL  string `json:"proof_url"`
 	Timestamp int64  `json:"timestamp"`
+}
+
+// registerDelegateBody is a POST /api/register-delegate request: a Keplr
+// account asking coordinators to register it as a proxy delegate for an X
+// handle, with the post that carries its marker.
+type registerDelegateBody struct {
+	registerDelegatePayloadWire
+	Signature string `json:"signature"`
+	PubKey    string `json:"pub_key"`
 }
 
 // xPostURL matches the URL of an X post on x.com or twitter.com, capturing
@@ -85,12 +82,7 @@ func (h *apiHandler) handleRegisterDelegate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	payloadBytes, err := marshalRegisterPayloadWire(registerDelegatePayloadWire{
-		Address:   body.Address,
-		Handle:    body.Handle,
-		ProofURL:  body.ProofURL,
-		Timestamp: body.Timestamp,
-	})
+	payloadBytes, err := marshalRegisterPayloadWire(body.registerDelegatePayloadWire)
 	if err != nil {
 		jsonError(w, "internal error", 500)
 		return
