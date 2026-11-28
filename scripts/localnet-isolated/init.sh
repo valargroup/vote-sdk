@@ -4,8 +4,8 @@
 # the defaults. Genesis follows scripts/init.sh (one validator) and
 # scripts/init_multi.sh (several): vote managers from VM_PRIVKEYS, the
 # vote_funding pool, Pallas keys, the per-round EA key path and the helper
-# section. With PROXY=1, genesis also opens delegate registration under the
-# development verifier key in common.sh. start.sh registers validators 2..N
+# section. With PROXY=1, genesis also opens delegate registration with room
+# for delegates. start.sh registers validators 2..N
 # once the chain runs, as CI does.
 #
 # Settings are documented in common.sh and docs/localnet-isolated.md.
@@ -299,18 +299,12 @@ jq --argjson vms "$VOTE_MANAGER_JSON" \
   | .app_state.slashing.params.slash_fraction_downtime = "0.000000000000000000"' \
     "$GENESIS" >"$GENESIS.tmp" && mv "$GENESIS.tmp" "$GENESIS"
 if [ "$PROXY" = "1" ]; then
-    # Open delegate registration (contracts-v1 §5.3 register steps 1 and 5):
-    # the development verifier at threshold 1, and room for delegates. Every
-    # other proxy genesis field keeps its default; a PROXY=0 genesis gets no
-    # proxy_params at all.
-    jq --argjson id "$LOCALNET_PROXY_VERIFIER_ID" \
-        --arg pubkey "$LOCALNET_PROXY_VERIFIER_PUBKEY_B64" \
-        --argjson maxDelegates "$LOCALNET_PROXY_MAX_DELEGATES" '
-  .app_state.vote.proxy_params = {
-    verifiers: [{verifier_id: $id, pubkey: $pubkey}],
-    verifier_threshold: 1,
-    max_delegates: $maxDelegates
-  }' "$GENESIS" >"$GENESIS.tmp" && mv "$GENESIS.tmp" "$GENESIS"
+    # Open delegate registration: room for delegates, which coordinators
+    # then register (contracts-v1 §5.5). Every other proxy genesis field
+    # keeps its default; a PROXY=0 genesis gets no proxy_params at all.
+    jq --argjson maxDelegates "$LOCALNET_PROXY_MAX_DELEGATES" '
+  .app_state.vote.proxy_params = {max_delegates: $maxDelegates}' \
+        "$GENESIS" >"$GENESIS.tmp" && mv "$GENESIS.tmp" "$GENESIS"
 fi
 run_logged "$BINARY" genesis validate-genesis --home "$HOME1"
 

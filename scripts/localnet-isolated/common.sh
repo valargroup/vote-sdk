@@ -32,17 +32,8 @@ LOCALNET_LOG_DIR="$LOCALNET_DIR/logs"
 LOCALNET_PID_DIR="$LOCALNET_DIR/pids"
 LOCALNET_DENOM="usvote"
 
-# The proxy delegation verifier a PROXY=1 genesis trusts (contracts-v1 §9,
-# GenesisState field 22). DEVELOPMENT ONLY: its secret seed is public, the
-# SHA-256 of "svote-localnet-isolated/dev-proxy-verifier/v1", so anyone can
-# sign attestations with it; never put its key in a real chain's params.
-# env.sh exports the seed for the e2e tests, which sign ATTEST with it and
-# check that it derives this public key.
-LOCALNET_PROXY_VERIFIER_ID=1
-LOCALNET_PROXY_VERIFIER_SEED_HEX="4c3d8a9e62ae663a09864829d8fadfa14366db2513aac484ae56f1a16f590e88"
-LOCALNET_PROXY_VERIFIER_PUBKEY_B64="/MAC61aEHv/PXC0yCgLziX6pEjG2Ru6+duUyB+3e7SI="
 # The PROXY=1 genesis max_delegates, the most the params accept. The default,
-# 0, would leave the registry full (contracts-v1 §5.3 register step 6).
+# 0, would leave the registry full and registration closed (contracts-v1 §5.5).
 LOCALNET_PROXY_MAX_DELEGATES=2000
 
 # localnet_log prints one progress line with the localnet prefix.

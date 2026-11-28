@@ -43,7 +43,7 @@ make localnet-isolated-stop
 | `SVOTE_HELPER_MAX_CONCURRENT_PROOFS_V3` | `2` | Helper proof workers, as in `scripts/init.sh` |
 | `E2E_TEST_ARGS` | empty | `make localnet-isolated-test` only: extra libtest arguments |
 
-`make localnet-isolated-env` prints the variables the tests read: `SVOTE_API_URL`, `HELPER_SERVER_URL`, `SVOTE_NODE_URL`, `SVOTE_HOME`, `SVOTE_PALLAS_PK_PATH`, `SVOTE_CHAIN_ID`, `VM_PRIVKEYS`, `HELPER_API_TOKEN`, and a `PATH` with `$LOCALNET_DIR/bin` first, because the tests run `svoted` to sign. On a `PROXY=1` localnet it also prints `SVOTE_PROXY_VERIFIER_SEED` (see [Proxy localnet](#proxy-localnet)).
+`make localnet-isolated-env` prints the variables the tests read: `SVOTE_API_URL`, `HELPER_SERVER_URL`, `SVOTE_NODE_URL`, `SVOTE_HOME`, `SVOTE_PALLAS_PK_PATH`, `SVOTE_CHAIN_ID`, `VM_PRIVKEYS`, `HELPER_API_TOKEN`, and a `PATH` with `$LOCALNET_DIR/bin` first, because the tests run `svoted` to sign.
 
 ## What init sets up
 
@@ -65,6 +65,4 @@ On top of that, for isolation:
 
 `PROXY=1 make localnet-isolated-init` builds svoted with the proxy delegation gate open. Other repos' end-to-end tests run against it; this repo's own proxy flow is `make test-proxy-e2e`, which needs no localnet. A proxy round needs two vote-manager approvals, so `PROXY=1` generates two `VM_PRIVKEYS`.
 
-**Genesis.** With `PROXY=1`, `init` sets `proxy_params` (contracts-v1 §9): verifier 1 with a development key, `verifier_threshold` 1 and `max_delegates` 2,000 (the default, 0, would leave the registry full). A `PROXY=0` genesis is unchanged.
-
-**The development verifier key.** Its seed is public: the SHA-256 of `svote-localnet-isolated/dev-proxy-verifier/v1`, `4c3d8a9e62ae663a09864829d8fadfa14366db2513aac484ae56f1a16f590e88`, set in `scripts/localnet-isolated/common.sh`. Never put its key in a real chain's params. `make localnet-isolated-env` exports it as `SVOTE_PROXY_VERIFIER_SEED`.
+**Genesis.** With `PROXY=1`, `init` sets `proxy_params.max_delegates` to 2,000 (contracts-v1 §9); the default, 0, would leave registration closed. Delegates are then registered through the coordinator action, which needs both vote managers. A `PROXY=0` genesis is unchanged.

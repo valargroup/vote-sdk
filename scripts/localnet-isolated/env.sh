@@ -27,7 +27,3 @@ emit SVOTE_PALLAS_PK_PATH "$HOME1/pallas.pk"
 emit SVOTE_CHAIN_ID "$LOCALNET_CHAIN_ID"
 emit VM_PRIVKEYS "$(cat "$LOCALNET_DIR/vm_privkeys")"
 emit HELPER_API_TOKEN "$LOCALNET_HELPER_API_TOKEN"
-if [ "$PROXY" = "1" ]; then
-    # The development verifier's public seed (common.sh), for a local attester.
-    emit SVOTE_PROXY_VERIFIER_SEED "$LOCALNET_PROXY_VERIFIER_SEED_HEX"
-fi
