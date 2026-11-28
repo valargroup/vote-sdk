@@ -70,11 +70,6 @@ func (s *ProxyRegistryTestSuite) kv() store.KVStore {
 	return s.keeper.OpenKVStore(s.ctx)
 }
 
-// blockTime returns the current block time in unix seconds.
-func (s *ProxyRegistryTestSuite) blockTime() uint64 {
-	return uint64(s.ctx.BlockTime().Unix())
-}
-
 // setBlockTime moves the context to unix time t.
 func (s *ProxyRegistryTestSuite) setBlockTime(t uint64) {
 	s.ctx = s.ctx.WithBlockTime(time.Unix(int64(t), 0).UTC())
