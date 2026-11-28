@@ -7,7 +7,7 @@ import (
 )
 
 // ValidateDelegateBallotOptions checks a delegate ballot's options against its
-// round (docs/proxy-delegation/contracts-v1.md §5.3 ballot step 6): one option
+// round (docs/proxy-delegation/contracts-v1.md §5.3 ballot step 7): one option
 // per proposal, and options[i] below the option count of proposal i + 1. A
 // failure is ErrInvalidBallot.
 func ValidateDelegateBallotOptions(round *VoteRound, options []uint32) error {

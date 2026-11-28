@@ -32,13 +32,13 @@ func TestRoutedRoundGenesisRoundTrip(t *testing.T) {
 		kv := c.keeper.OpenKVStore(ctx)
 		require.NoError(t, c.keeper.SetVoteManagers(kv, &types.VoteManagerSet{Addresses: []string{svtest.DefaultVoteManagerAddress}, Threshold: 1}))
 		for d := uint32(1); d <= 6; d++ {
-			dk := proxytest.Pub(proxytest.Key(fmt.Sprintf("delegate/%d", d)))
+			address := proxytest.Address(fmt.Sprintf("delegate/%d", d))
 			handle := fmt.Sprintf("delegate_%d", d)
 			require.NoError(t, c.keeper.SetProxyDelegateEntry(kv, &types.ProxyDelegateEntry{
-				Index: d, Dk: dk, Provider: types.DelegateProviderX, Handle: handle, ProofId: "1790000000000000000",
+				Index: d, Address: address, Handle: handle, ProofId: "1790000000000000000",
 			}))
-			require.NoError(t, c.keeper.SetProxyUsedDelegateKey(kv, dk, d))
-			require.NoError(t, c.keeper.SetProxyDelegateByHandle(kv, types.DelegateProviderX, handle, d))
+			require.NoError(t, c.keeper.SetProxyDelegateByAddress(kv, address, d))
+			require.NoError(t, c.keeper.SetProxyDelegateByHandle(kv, handle, d))
 		}
 		require.NoError(t, c.keeper.SetProxyNextDelegateIndex(kv, 7))
 		for _, round := range []*types.VoteRound{routingRound(), later} {

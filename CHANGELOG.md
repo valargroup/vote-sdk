@@ -10,11 +10,13 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 - Add proxy delegation itself: 0x09 batches that move a VAN's weight into
   delegation commitments with ZKP4 proofs, proposal-0 reveals that fill each
-  delegate's pool, delegate ballots, and routing of the pools onto the
-  delegates' ballots when a proxy round starts tallying. Coordinators create a
-  proxy round with `create-voting-session --proxy-delegation`, which needs two
-  approvals. Capability fields 4 and 5 report the proxy delegation version and
-  the circuit fingerprints, and the helper accepts pool shares. See [docs/proxy-delegation/contracts-v1.md](docs/proxy-delegation/contracts-v1.md).
+  delegate's pool, delegate ballots signed by the delegate's account
+  (`MsgSubmitDelegateBallot`, `svoted tx vote submit-delegate-ballot`), and
+  routing of the pools onto the delegates' ballots when a proxy round starts
+  tallying. Coordinators create a proxy round with `create-voting-session
+  --proxy-delegation`, which needs two approvals. Capability fields 4 and 5
+  report the proxy delegation version and the circuit fingerprints, and the
+  helper accepts pool shares. See [docs/proxy-delegation/contracts-v1.md](docs/proxy-delegation/contracts-v1.md).
 
 - Add the proxy delegation wire types and delegate registry. The contract is
   [docs/proxy-delegation/contracts-v1.md](docs/proxy-delegation/contracts-v1.md).

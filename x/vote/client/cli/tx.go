@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -54,6 +55,8 @@ func GetTxCmd() *cobra.Command {
 		CmdProposeRegisterDelegate(),
 		CmdSetProxyDelegationPause(),
 		CmdSetDelegateStatus(),
+		// The proxy delegation ballot a delegate signs (contracts-v1 §2.2).
+		CmdSubmitDelegateBallot(),
 	)
 
 	return cmd
@@ -663,6 +666,47 @@ Example:
 	cmd.Flags().Uint32("reason", 0, "Reason code: 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other")
 	_ = cmd.MarkFlagRequired("delegate")
 	_ = cmd.MarkFlagRequired("reason")
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+// CmdSubmitDelegateBallot broadcasts MsgSubmitDelegateBallot, the signing
+// account's delegate ballot in a round.
+func CmdSubmitDelegateBallot() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "submit-delegate-ballot [round-id-hex] [options-csv]",
+		Short: "Submit the signing account's delegate ballot in a proxy round",
+		Long: `Broadcast a MsgSubmitDelegateBallot signed by --from, which must be the account
+of an ACTIVE delegate entry. options-csv holds one option index per proposal,
+in proposal order. A ballot is final: a second one in the round is refused.
+
+Example:
+  svoted tx vote submit-delegate-ballot <round-id-hex> 0,2,1 --from mykey`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			roundID, err := hex.DecodeString(args[0])
+			if err != nil {
+				return fmt.Errorf("round-id-hex: invalid hex: %w", err)
+			}
+			msg := &types.MsgSubmitDelegateBallot{Creator: clientCtx.GetFromAddress().String(), VoteRoundId: roundID}
+			for _, field := range strings.Split(args[1], ",") {
+				option, err := strconv.ParseUint(field, 10, 32)
+				if err != nil {
+					return fmt.Errorf("options-csv: %q is not an option index: %w", field, err)
+				}
+				msg.Options = append(msg.Options, uint32(option))
+			}
+			if err := msg.ValidateBasic(); err != nil {
+				return err
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

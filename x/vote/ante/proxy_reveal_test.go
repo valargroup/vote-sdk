@@ -26,7 +26,7 @@ var poolRevealRoot = svtest.FpLE(0xB0C)
 // next_index is 3, and proxyAnteRound, changed by mutate, with
 // poolRevealRoot at poolRevealAnchor.
 func (s *ValidateTestSuite) setupPoolRevealRound(mutate func(*types.VoteRound)) {
-	s.setupProxyRegistry(1, 10)
+	s.setupProxyRegistry()
 	s.setupProxyRound(mutate)
 	s.Require().NoError(s.keeper.SetCommitmentRootAtHeight(s.keeper.OpenKVStore(s.ctx), proxyAnteRound, poolRevealAnchor, poolRevealRoot))
 }

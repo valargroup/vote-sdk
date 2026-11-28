@@ -267,7 +267,7 @@ func (h *Handler) handleProxyDelegationBatch(w http.ResponseWriter, r *http.Requ
 	if !h.decodeAndValidateCanonicalJSON(w, r, msg) {
 		return
 	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable, true)
+	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable)
 }
 
 // requireProxyEnabled answers 404 instead of calling next unless
@@ -521,10 +521,21 @@ type BroadcastResult struct {
 	codespace string
 }
 
+// proxyBatchResult is a 0x09 submission's answer: BroadcastResult with its
+// codespace, which every 0x09 answer carries (contracts-v1 §0).
+type proxyBatchResult struct {
+	TxHash      string `json:"tx_hash"`
+	Code        uint32 `json:"code"`
+	Codespace   string `json:"codespace"`
+	Log         string `json:"log,omitempty"`
+	BatchDigest string `json:"batch_digest,omitempty"`
+}
+
 // broadcastVoteTx encodes a vote message, broadcasts it to the local CometBFT
 // node, and translates the result into the REST response contract. Ambiguous
 // transport failures are reconciled by cometBroadcastTxSyncWithRetry before an
-// HTTP 502 is returned to the client.
+// HTTP 502 is returned to the client. A proxy delegation batch's body also
+// carries codespace (proxyBatchResult).
 //
 // clientKey labels the delegation circuit key the client reported on a
 // delegation route (clientDelegationKeyNotApplicable elsewhere). When such a
@@ -547,9 +558,10 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 	// expiry_height = 0 under the node's chain id (contracts-v1 §4.1); it is
 	// computed first so a batch is never sent without one.
 	batchDigest := batchDigestHex(msg)
-	if m, ok := msg.(*types.MsgProxyDelegationBatch); ok {
+	proxyBatch, isProxyBatch := msg.(*types.MsgProxyDelegationBatch)
+	if isProxyBatch {
 		var digest []byte
-		digest, err = types.ComputeProxyDelegationBatchDigest(h.chainID, m)
+		digest, err = types.ComputeProxyDelegationBatchDigest(h.chainID, proxyBatch)
 		batchDigest = hex.EncodeToString(digest)
 	}
 	if err != nil {
@@ -579,6 +591,10 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 		return
 	}
 	result.BatchDigest = batchDigest
+	var body any = result
+	if isProxyBatch {
+		body = proxyBatchResult{TxHash: result.TxHash, Code: result.Code, Codespace: result.codespace, Log: result.Log, BatchDigest: result.BatchDigest}
+	}
 
 	if result.Code != 0 {
 		log.Printf("[shielded-vote-api] CheckTx rejected (code %d): %s", result.Code, result.Log)
@@ -592,10 +608,10 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 				cause:     types.ErrInvalidProof.Wrap("delegation rejected by the chain"),
 			})
 		}
-		writeJSON(w, http.StatusUnprocessableEntity, result)
+		writeJSON(w, http.StatusUnprocessableEntity, body)
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	writeJSON(w, http.StatusOK, body)
 }
 
 // cometBroadcastTxSyncWithRetry broadcasts txBytes with bounded retries for

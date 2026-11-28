@@ -119,7 +119,7 @@ func (f *routingFixture) delegate(d uint32, v uint64) {
 	f.pools[d] += v
 }
 
-// ballot stores delegate d's ballot as the ballot op does.
+// ballot stores delegate d's ballot as MsgSubmitDelegateBallot does.
 func (f *routingFixture) ballot(d uint32, options ...uint32) {
 	f.t.Helper()
 	require.NoError(f.t, f.keeper.SetDelegateBallot(f.kv(), &types.DelegateBallotRecord{

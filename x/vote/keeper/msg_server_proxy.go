@@ -20,10 +20,15 @@ func (ms msgServer) ProxyDelegationBatch(goCtx context.Context, msg *types.MsgPr
 }
 
 // SubmitDelegateBallot handles MsgSubmitDelegateBallot (contracts-v1 §5.3).
-// Delegate ballots are not accepted yet.
+// A closed gate is ErrProxyDelegationDisabled. Otherwise it re-runs every
+// ballot check, stores the ballot and returns the signer's delegate index.
 func (ms msgServer) SubmitDelegateBallot(goCtx context.Context, msg *types.MsgSubmitDelegateBallot) (*types.MsgSubmitDelegateBallotResponse, error) {
-	if err := ms.k.ValidateSubmitDelegateBallot(goCtx, msg); err != nil {
+	if !types.ProxyDelegationEnabled {
+		return nil, types.ErrProxyDelegationDisabled
+	}
+	delegateIndex, err := ms.k.submitDelegateBallot(sdk.UnwrapSDKContext(goCtx), msg)
+	if err != nil {
 		return nil, err
 	}
-	return nil, errDelegateBallotsNotAccepted()
+	return &types.MsgSubmitDelegateBallotResponse{DelegateIndex: delegateIndex}, nil
 }

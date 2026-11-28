@@ -4,7 +4,6 @@ package app_test
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -83,8 +82,9 @@ type proxyE2E struct {
 
 // TestProxyDelegationEndToEnd runs the whole proxy delegation flow
 // (docs/proxy-delegation/contracts-v1.md §5) on one in-process app with the
-// gate open: real ZKP2, ZKP3 and ZKP4 proofs, RedPallas and Ed25519
-// signatures and a 2-of-3 threshold tally; only ZKP1 is mocked. Every proof
+// gate open: real ZKP2, ZKP3 and ZKP4 proofs, RedPallas signatures, delegate
+// ballots and a retirement signed by the delegates' accounts, and a 2-of-3
+// threshold tally; only ZKP1 is mocked. Every proof
 // is made from the Merkle paths the app's own tree gives (testutil/
 // proxyprover), and every transaction that lands goes through CheckTx,
 // PrepareProposal, ProcessProposal and FinalizeBlock. With one validator in
@@ -101,20 +101,12 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	started := time.Now()
 	e := newProxyE2E(t)
 
-	// Setup: params and three delegates, then the round, both behind the
+	// Setup: params and three delegates, then the round, all behind the
 	// two-approval floor.
-	verifier := ed25519.NewKeyFromSeed(e2eSeed("verifier"))
-	approved := e.coordinate(&types.MsgSetProxyDelegationParams{
-		Creator:           e.managerA,
-		Verifiers:         []*types.ProxyVerifier{{VerifierId: 1, Pubkey: verifier.Public().(ed25519.PublicKey)}},
-		VerifierThreshold: 1,
-		MaxDelegates:      16,
-	})
+	approved := e.coordinate(&types.MsgSetProxyDelegationParams{Creator: e.managerA, MaxDelegates: 16})
 	params := oneEvent(t, approved.Events, types.EventTypeProxyDelegationParams)
-	require.Equal(t, "1", attrOf(t, params, types.AttributeKeyVerifierCount))
-	require.Equal(t, "1", attrOf(t, params, types.AttributeKeyVerifierThreshold))
 	require.Equal(t, "16", attrOf(t, params, types.AttributeKeyMaxDelegates))
-	delegates := e.registerDelegates(verifier, 3)
+	delegates := e.registerDelegates(3)
 	proposals := []*types.Proposal{
 		{Id: 1, Title: "Proposal 1", Options: []*types.VoteOption{{Index: 0, Label: "Yes"}, {Index: 1, Label: "No"}}},
 		{Id: 2, Title: "Proposal 2", Options: []*types.VoteOption{{Index: 0, Label: "A"}, {Index: 1, Label: "B"}, {Index: 2, Label: "C"}}},
@@ -279,15 +271,20 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	// Delegates 1 and 2 submit complete ballots; delegate 3 submits none. A
 	// second ballot is refused with 57.
 	ballots := map[uint32][]uint32{1: {0, 2}, 2: {0, 0}}
-	resp = e.block(e.ballot(delegates[0], 1, ballots[1]), e.ballot(delegates[1], 2, ballots[2]))
+	resp = e.block(e.ballot(delegates[0], ballots[1]), e.ballot(delegates[1], ballots[2]))
 	for i, result := range resp.TxResults {
 		event := oneEvent(t, result.Events, types.EventTypeDelegateBallot)
 		require.Equal(t, strconv.Itoa(i+1), attrOf(t, event, types.AttributeKeyDelegateIndex))
 		require.Equal(t, joinUints(ballots[uint32(i+1)]), attrOf(t, event, types.AttributeKeyOptions))
 	}
-	second := e.ballot(delegates[0], 1, []uint32{1, 1})
+	second := e.ballot(delegates[0], []uint32{1, 1})
 	requireCheckCode(t, e.ta, second, types.ErrDelegateBallotExists)
 	requireDeliverCode(t, e.ta, second, types.ErrDelegateBallotExists)
+
+	// Delegate 3 retires before close. Without a ballot its pool stays out
+	// of the result either way.
+	resp = e.block(e.ta.MustBuildSignedTx(delegates[2], &types.MsgRetireDelegate{Creator: delegateAddress(delegates[2])}))
+	require.Equal(t, "3", attrOf(t, oneEvent(t, resp.TxResults[0].Events, types.EventTypeDelegateRetired), types.AttributeKeyDelegateIndex))
 
 	// The plaintext model, from the shares' plaintexts: the direct votes,
 	// plus each balloted pool on its options. Pool 3 has no ballot.
@@ -386,7 +383,7 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	require.Len(t, stored.Ballots, 2)
 	registry, err := qs.ProxyDelegationParams(ctx, &types.QueryProxyDelegationParamsRequest{})
 	require.NoError(t, err)
-	require.Len(t, registry.Params.Verifiers, 1)
+	require.Equal(t, uint32(16), registry.Params.MaxDelegates)
 	require.Equal(t, uint32(4), registry.NextDelegateIndex)
 	capabilities, err := qs.ProtocolCapabilities(ctx, &types.QueryProtocolCapabilitiesRequest{})
 	require.NoError(t, err)
@@ -474,38 +471,31 @@ func (e *proxyE2E) coordinate(payload proto.Message) *abci.ExecTxResult {
 	return approved
 }
 
-// registerDelegates registers n delegates in one block of 0x0B ops, each
-// signed over REGISTER by its own key and attested over ATTEST by verifier,
-// and returns their keys. They get indices 1 to n in that order.
-func (e *proxyE2E) registerDelegates(verifier ed25519.PrivateKey, n int) []ed25519.PrivateKey {
+// registerDelegates registers n delegate accounts through the coordinator
+// flow, each with its own X handle and post, and returns their keys. They get
+// indices 1 to n in that order, and each registration creates its account.
+func (e *proxyE2E) registerDelegates(n int) []*secp256k1.PrivKey {
 	e.t.Helper()
-	notBefore := uint64(e.ta.Time.Unix()) - 60
-	expiresAt := notBefore + 86_400
-	var keys []ed25519.PrivateKey
-	var txs [][]byte
+	var keys []*secp256k1.PrivKey
 	for i := range n {
-		dk := ed25519.NewKeyFromSeed(e2eSeed(fmt.Sprintf("delegate %d", i+1)))
-		op := &types.DelegateRegister{
-			Dk:       dk.Public().(ed25519.PublicKey),
-			Provider: types.DelegateProviderX,
-			Handle:   fmt.Sprintf("delegate_%d", i+1),
-			ProofId:  strconv.Itoa(1_790_000_000 + i),
-		}
-		register, err := types.ComputeDelegateRegisterDigest(e.ta.ChainID, op)
-		require.NoError(e.t, err)
-		attest, err := types.ComputeDelegateAttestDigest(e.ta.ChainID, op, notBefore, expiresAt)
-		require.NoError(e.t, err)
-		op.Attestations = []*types.DelegateAttestation{{VerifierId: 1, NotBefore: notBefore, ExpiresAt: expiresAt, Sig: ed25519.Sign(verifier, attest)}}
-		op.DkSig = ed25519.Sign(dk, register)
-		txs = append(txs, testutil.MustEncodeVoteTx(&types.MsgDelegateOp{Register: op}))
-		keys = append(keys, dk)
-	}
-	for i, result := range e.block(txs...).TxResults {
-		event := oneEvent(e.t, result.Events, types.EventTypeDelegateRegistered)
+		key := secp256k1.GenPrivKeyFromSecret(e2eSeed(fmt.Sprintf("delegate %d", i+1)))
+		approved := e.coordinate(&types.MsgRegisterDelegate{
+			Creator: e.managerA,
+			Address: delegateAddress(key),
+			Handle:  fmt.Sprintf("delegate_%d", i+1),
+			ProofId: strconv.Itoa(1_790_000_000 + i),
+		})
+		event := oneEvent(e.t, approved.Events, types.EventTypeDelegateRegistered)
 		require.Equal(e.t, strconv.Itoa(i+1), attrOf(e.t, event, types.AttributeKeyDelegateIndex))
-		require.Equal(e.t, fmt.Sprintf("delegate_%d", i+1), attrOf(e.t, event, types.AttributeKeyHandle))
+		require.Equal(e.t, delegateAddress(key), attrOf(e.t, event, types.AttributeKeyAddress))
+		keys = append(keys, key)
 	}
 	return keys
+}
+
+// delegateAddress returns the sv1 address of a delegate's account key.
+func delegateAddress(key *secp256k1.PrivKey) string {
+	return sdk.AccAddress(key.PubKey().Address()).String()
 }
 
 // createRound creates the proxy round with proposals through the
@@ -719,15 +709,11 @@ func (e *proxyE2E) reveals(c proxyprover.Commitment, position, anchor uint64, pr
 	return msgs
 }
 
-// ballot returns delegate d's 0x0B ballot of options, signed over BALLOT by
-// dk.
-func (e *proxyE2E) ballot(dk ed25519.PrivateKey, d uint32, options []uint32) []byte {
+// ballot returns the delegate's ballot of options in the round, a standard
+// transaction signed by its account key.
+func (e *proxyE2E) ballot(key *secp256k1.PrivKey, options []uint32) []byte {
 	e.t.Helper()
-	digest, err := types.ComputeDelegateBallotDigest(e.ta.ChainID, e.roundID, d, options)
-	require.NoError(e.t, err)
-	return testutil.MustEncodeVoteTx(&types.MsgDelegateOp{Ballot: &types.DelegateBallot{
-		VoteRoundId: e.roundID, DelegateIndex: d, Options: options, DkSig: ed25519.Sign(dk, digest),
-	}})
+	return e.ta.MustBuildSignedTx(key, &types.MsgSubmitDelegateBallot{Creator: delegateAddress(key), VoteRoundId: e.roundID, Options: options})
 }
 
 // merklePath reads the Merkle path of the leaf at position under the root

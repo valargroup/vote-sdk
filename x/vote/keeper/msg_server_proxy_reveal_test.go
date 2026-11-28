@@ -133,18 +133,18 @@ func (s *ProxyRegistryTestSuite) TestPoolShareReveal() {
 // an index registered after the round was created (§5.4).
 func (s *ProxyRegistryTestSuite) TestPoolShareRevealIgnoresDelegateStatus() {
 	s.openRegistry()
-	alice, bob := proxytest.Key("alice/1"), proxytest.Key("bob/1")
-	a, b := s.registerNew(alice, "alice"), s.registerNew(bob, "bob")
+	a, b := s.registerNew("alice", "alice"), s.registerNew("bob", "bob")
 	s.setRound(proxyRound(poolRound, proxyTestTime))
 
 	s.setStatus(a, types.DelegateStatusSuspended, types.DelegateStatusReasonImpersonation)
-	s.mustDeliver(s.retireOp(b, bob))
+	_, err := s.retire(retireMsg("bob"))
+	s.Require().NoError(err)
 	params, err := s.keeper.GetProxyDelegationParams(s.kv())
 	s.Require().NoError(err)
 	params.ProxyDcPaused = true
 	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
 	s.setBlockTime(proxyTestTime + 3600)
-	c := s.registerNew(proxytest.Key("carol/1"), "carol")
+	c := s.registerNew("carol", "carol")
 	s.Require().Equal(uint32(3), c)
 
 	for i, d := range []uint32{a, b, c} {

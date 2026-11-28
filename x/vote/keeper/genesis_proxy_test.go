@@ -133,17 +133,16 @@ func proxyGenesis(gs *types.GenesisState) *types.GenesisState {
 // imported store keeps working, so a retried ballot is still 57.
 func (s *ProxyRegistryTestSuite) TestProxyBallotGenesisRoundTrip() {
 	s.openRegistry()
-	alice, bob := proxytest.Key("alice/1"), proxytest.Key("bob/1")
-	a, b := s.registerNew(alice, "alice"), s.registerNew(bob, "bob")
+	a, b := s.registerNew("alice", "alice"), s.registerNew("bob", "bob")
 	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
 	s.setRound(proxyRound(ballotRoundB, proxyTestTime))
 	plain := proxyRound(bytes.Repeat([]byte{0xB3}, 32), proxyTestTime)
 	plain.ProxyDelegation = nil
 	s.setRound(plain)
-	retry := s.ballotOp(ballotRoundA, b, bob, 1, 2, 3)
-	s.mustDeliver(retry)
-	s.mustDeliver(s.ballotOp(ballotRoundA, a, alice, 0, 0, 0))
-	s.mustDeliver(s.ballotOp(ballotRoundB, a, alice, 1, 1, 1))
+	retry := ballotMsg("bob", ballotRoundA, 1, 2, 3)
+	s.Require().Equal(b, s.mustSubmit(retry))
+	s.Require().Equal(a, s.mustSubmit(ballotMsg("alice", ballotRoundA, 0, 0, 0)))
+	s.mustSubmit(ballotMsg("alice", ballotRoundB, 1, 1, 1))
 	s.updateRound(ballotRoundB, func(r *types.VoteRound) {
 		r.Status, r.ProxyDelegation.PoolsRouted = types.SessionStatus_SESSION_STATUS_FINALIZED, true
 	})
@@ -176,10 +175,10 @@ func (s *ProxyRegistryTestSuite) TestProxyBallotGenesisRoundTrip() {
 	s.Require().NoError(err)
 	s.Require().True(proto.Equal(proxyGenesis(exported), proxyGenesis(reexported)))
 
-	_, err = s.deliver(retry)
+	_, err = s.submit(retry)
 	proxytest.RequireCode(s.T(), err, types.ErrDelegateBallotExists, 57)
-	carol := proxytest.Key("carol/1")
-	s.mustDeliver(s.ballotOp(ballotRoundA, s.registerNew(carol, "carol"), carol, 0, 0, 0))
+	s.registerNew("carol", "carol")
+	s.mustSubmit(ballotMsg("carol", ballotRoundA, 0, 0, 0))
 }
 
 // TestInitGenesisRejectsInvalidProxyRounds checks that the import itself, not
@@ -189,7 +188,7 @@ func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidProxyRounds() {
 	gs := &types.GenesisState{
 		Rounds: []*types.VoteRound{proxyRound(ballotRoundA, proxyTestTime)},
 		ProxyDelegates: []*types.ProxyDelegateEntry{{
-			Index: 1, Dk: proxytest.Pub(proxytest.Key("a/1")), Provider: types.DelegateProviderX, Handle: "a", ProofId: "1790000000000000000",
+			Index: 1, Address: proxytest.Address("a"), Handle: "a", ProofId: "1790000000000000000",
 		}},
 		ProxyDelegateBallots: []*types.DelegateBallotRecord{{VoteRoundId: ballotRoundA, DelegateIndex: 1, Options: []uint32{0, 1, 2}}},
 	}
