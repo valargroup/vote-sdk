@@ -665,6 +665,7 @@ async function broadcastTxRest(
   return {
     tx_hash: txResp.txhash ?? "",
     code: txResp.code ?? -1,
+    codespace: txResp.codespace ?? "",
     log: txResp.raw_log ?? "",
   };
 }
@@ -694,6 +695,7 @@ async function confirmTx(
         return {
           tx_hash: txHash,
           code,
+          codespace: txResp.codespace ?? "",
           log: txResp.raw_log ?? `Transaction failed during block execution (code ${code})`,
         };
       }

@@ -438,6 +438,8 @@ export interface QueueSummaryResponse {
 export interface BroadcastResult {
   tx_hash: string;
   code: number;
+  /** The codespace of a non-zero code, such as "vote". */
+  codespace?: string;
   log?: string;
 }
 

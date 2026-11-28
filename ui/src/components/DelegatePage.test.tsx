@@ -109,23 +109,27 @@ it("drops a status read that finishes after Keplr switched accounts", async () =
   expect(button("Retire")).toBeUndefined();
 });
 
-it("sends a ballot's choices in proposal order after a confirmation", async () => {
+/** An open proxy round with two proposals, and a plain round the page skips. */
+const ROUNDS = {
+  rounds: [
+    {
+      vote_round_id: btoa("\x01".repeat(32)),
+      status: 1,
+      title: "Proxy round",
+      proxy_delegation: { enabled: true },
+      proposals: [
+        { id: 1, title: "First", description: "", options: [{ label: "Yes" }, { label: "No" }] },
+        { id: 2, title: "Second", description: "", options: [{ label: "A" }, { label: "B" }, { label: "C" }] },
+      ],
+    },
+    { vote_round_id: btoa("\x02".repeat(32)), status: 1, title: "Plain round", proposals: [] },
+  ],
+};
+
+/** Renders the page for entry #17, picks the options labelled labels and confirms the ballot. */
+async function sendBallot(...labels: string[]) {
   vi.mocked(chainApi.getDelegateByAddress).mockResolvedValue({ index: 17, address: ADDRESS, handle: "alice", proof_id: "1" });
-  vi.mocked(chainApi.listRounds).mockResolvedValue({
-    rounds: [
-      {
-        vote_round_id: btoa("\x01".repeat(32)),
-        status: 1,
-        title: "Proxy round",
-        proxy_delegation: { enabled: true },
-        proposals: [
-          { id: 1, title: "First", description: "", options: [{ label: "Yes" }, { label: "No" }] },
-          { id: 2, title: "Second", description: "", options: [{ label: "A" }, { label: "B" }, { label: "C" }] },
-        ],
-      },
-      { vote_round_id: btoa("\x02".repeat(32)), status: 1, title: "Plain round", proposals: [] },
-    ],
-  });
+  vi.mocked(chainApi.listRounds).mockResolvedValue(ROUNDS);
   await act(async () => {
     root.render(<DelegatePage wallet={wallet} />);
     await settle();
@@ -135,16 +139,29 @@ it("sends a ballot's choices in proposal order after a confirmation", async () =
 
   const radio = (label: string) =>
     Array.from(container.querySelectorAll("label")).find((l) => l.textContent?.trim() === label)!.querySelector("input")!;
-  await act(async () => radio("No").click());
-  await act(async () => radio("C").click());
+  for (const label of labels) await act(async () => radio(label).click());
   await act(async () => button("Send ballot")!.click());
   expect(cosmosTx.submitDelegateBallot).not.toHaveBeenCalled();
   await act(async () => {
     button("Confirm ballot")!.click();
     await settle();
   });
+}
+
+it("sends a ballot's choices in proposal order after a confirmation", async () => {
+  await sendBallot("No", "C");
   expect(cosmosTx.submitDelegateBallot).toHaveBeenCalledOnce();
   const [, , roundId, options] = vi.mocked(cosmosTx.submitDelegateBallot).mock.calls[0];
   expect(roundId).toBe("01".repeat(32));
   expect(options).toEqual([1, 2]);
+});
+
+it("shows the stored ballot after code 57 and doesn't count a different one", async () => {
+  vi.mocked(cosmosTx.submitDelegateBallot).mockResolvedValueOnce({ code: 57, codespace: "vote", tx_hash: "AB", log: "ballot exists" });
+  vi.mocked(chainApi.getDelegateBallot)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ delegate_index: 17, options: [0, 2], height: 9 });
+  await sendBallot("No", "C");
+  expect(container.textContent).toContain("Your ballot landed at height 9.");
+  expect(container.textContent).toContain("this one didn't count");
 });

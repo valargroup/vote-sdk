@@ -45,6 +45,11 @@ function roundIdHex(round: chainApi.ChainRound): string {
   return Array.from(atob(round.vote_round_id ?? ""), (ch) => ch.charCodeAt(0).toString(16).padStart(2, "0")).join("");
 }
 
+/** Whether a ballot answer is ErrDelegateBallotExists, code 57 in codespace vote (contracts-v1 §6). */
+function isBallotExists(result: chainApi.BroadcastResult): boolean {
+  return result.code === 57 && result.codespace === "vote";
+}
+
 /** The message of an error, or of a failed transaction. */
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -376,14 +381,28 @@ function RoundBallot({
     if (!wallet.signer || !complete) return;
     setSending(true);
     setError("");
+    const options = proposals.map((_, i) => choices[i]);
+    let failure = "";
     try {
-      const options = proposals.map((_, i) => choices[i]);
       const result = await cosmosTx.submitDelegateBallot(chainApi.getApiBase(), wallet.signer, roundId, options, sameAccount(entry.address));
-      if (result.code !== 0) throw new Error(result.log || `Transaction failed with code ${result.code}`);
-      setConfirming(false);
-      await loadBallot();
+      if (result.code !== 0 && !isBallotExists(result)) failure = result.log || `Transaction failed with code ${result.code}`;
     } catch (err) {
-      setError(errorText(err));
+      failure = errorText(err);
+    }
+    // A confirmation timeout or code 57 can hide a ballot that landed, so the
+    // stored ballot decides: the send succeeded only if it holds these
+    // options (contracts-v1 §11.12).
+    try {
+      const ballot = await chainApi.getDelegateBallot(roundId, entry.index);
+      setStored(ballot);
+      const sent = ballot?.options?.length === options.length && options.every((option, i) => ballot.options?.[i] === option);
+      if (ballot && !sent) {
+        setError("A different ballot from you had already landed for this round, shown above. A ballot is final, so this one didn't count.");
+      } else if (!ballot) {
+        setError(failure || "The ballot isn't on chain yet. Refresh to check again.");
+      }
+    } catch (err) {
+      setError(failure || errorText(err));
     } finally {
       setSending(false);
     }
