@@ -70,6 +70,8 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
   const connected = useRef(address);
   const [statusError, setStatusError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Counts Refresh clicks, so the ballot section reloads its rounds and ballots too.
+  const [reloads, setReloads] = useState(0);
 
   const refresh = useCallback(async () => {
     if (!address) return;
@@ -111,7 +113,10 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
           </div>
           <button
             type="button"
-            onClick={() => void refresh()}
+            onClick={() => {
+              setReloads((n) => n + 1);
+              void refresh();
+            }}
             disabled={!address}
             className="p-2 hover:bg-surface-3 rounded-lg text-text-muted hover:text-text-secondary cursor-pointer disabled:opacity-40"
             title="Refresh"
@@ -155,7 +160,7 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
 
         {address && live && (
           <>
-            <BallotsSection wallet={wallet} entry={live} />
+            <BallotsSection wallet={wallet} entry={live} reload={reloads} />
             <RetireSection wallet={wallet} entry={live} onRetired={refresh} />
           </>
         )}
@@ -305,8 +310,11 @@ function sameAccount(address: string) {
   };
 }
 
-/** The ballot of a live entry on each active proxy delegation round. */
-function BallotsSection({ wallet, entry }: { wallet: UseWallet; entry: chainApi.ProxyDelegateEntry }) {
+/**
+ * The ballot of a live entry on each active proxy delegation round. A change
+ * of reload reloads the rounds and their stored ballots.
+ */
+function BallotsSection({ wallet, entry, reload }: { wallet: UseWallet; entry: chainApi.ProxyDelegateEntry; reload: number }) {
   const [rounds, setRounds] = useState<chainApi.ChainRound[] | null>(null);
   const [error, setError] = useState("");
 
@@ -322,7 +330,7 @@ function BallotsSection({ wallet, entry }: { wallet: UseWallet; entry: chainApi.
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reload]);
 
   return (
     <section className="bg-surface-1 border border-border-subtle rounded-xl overflow-hidden">
@@ -337,22 +345,24 @@ function BallotsSection({ wallet, entry }: { wallet: UseWallet; entry: chainApi.
       {rounds && rounds.length === 0 && <p className="px-5 py-3 text-[11px] text-text-muted">No proxy delegation round is open.</p>}
       <div className="divide-y divide-border-subtle">
         {rounds?.map((round) => (
-          <RoundBallot key={round.vote_round_id} wallet={wallet} entry={entry} round={round} />
+          <RoundBallot key={round.vote_round_id} wallet={wallet} entry={entry} round={round} reload={reload} />
         ))}
       </div>
     </section>
   );
 }
 
-/** One round's stored ballot, or the form that sends it. */
+/** One round's stored ballot, or the form that sends it. A change of reload rereads the ballot. */
 function RoundBallot({
   wallet,
   entry,
   round,
+  reload,
 }: {
   wallet: UseWallet;
   entry: chainApi.ProxyDelegateEntry;
   round: chainApi.ChainRound;
+  reload: number;
 }) {
   const roundId = roundIdHex(round);
   const proposals = round.proposals ?? [];
@@ -372,7 +382,7 @@ function RoundBallot({
 
   useEffect(() => {
     void loadBallot();
-  }, [loadBallot]);
+  }, [loadBallot, reload]);
 
   const complete = proposals.length > 0 && proposals.every((_, i) => choices[i] !== undefined);
   const suspended = entry.status === chainApi.DELEGATE_SUSPENDED;
