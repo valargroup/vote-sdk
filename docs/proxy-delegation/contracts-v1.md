@@ -399,7 +399,7 @@ dc_seed = BLAKE2b-256(key = hrk, personal = "ZVoteProxySeed01", van_nf(32) || d_
 
 - **Batch identity.** zcash_voting tracks a batch by `batch_digest` (§4.1), which excludes `expiry_height` and the D1 signatures. So re-signing with a new expiry is a retry of the same batch.
 - **Expiry.** The wallet sets `expiry_height = h_sign + PROXY_BATCH_EXPIRY_BLOCKS`, where `PROXY_BATCH_EXPIRY_BLOCKS = 500` (about 10 minutes at about 1.2 s blocks). The constant is fixed so the value never identifies a wallet. The wallet re-signs only after the previous attempt's expiry has passed, so one signed attempt is live at a time, and it persists each new expiry and its signatures before the POST that carries them.
-- **Heights.** A wallet reads the latest height from `GET /shielded-vote/v1/height` and, on a node whose answer gives no height (404, missing or malformed field), from the Cosmos SDK validator-set route's `block_height`, taking the highest any endpoint reports.
+- **Heights.** A wallet reads the latest height from `GET /shielded-vote/v1/height` and, on a node whose answer gives no height (404, missing or malformed field), from the Cosmos SDK validator-set route's `block_height` less one, since CometBFT answers that route for the next block, taking the highest any endpoint reports.
 - **Finality.** A committed delegation is final, like a sent vote. Nothing returns its weight. zcash_voting's `docs/chain_submission_invariants.md` gives how the wallet resends a batch until it lands or voting ends, and how recovery finds a landed batch or a registration that landed alone.
 
 ### 11.4 Availability
