@@ -630,7 +630,7 @@ Commit refuses unless every verdict is `Ok`.
 ### 11.12 Admin page delegate area
 
 Vizor has no delegate mode. A delegate uses the admin page with its Keplr account:
-- **Register.** The page shows the marker line for the account's address (§11.5) to post on X, then sends `POST /api/register-delegate` with the handle, the post URL and a timestamp, signed with ADR-036 `signArbitrary` by the address, as the validator join request is. The admin server checks the signature, the request's shape and that the URL's handle is the requested one, then queues the request for coordinators, who read the post and propose `MsgRegisterDelegate` (§2.4).
+- **Register.** The page shows the marker line for the account's address (§11.5) to post on X, then sends `POST /api/register-delegate` with the chain ID, the handle, the post URL and a timestamp, signed with ADR-036 `signArbitrary` by the address, as the validator join request is. The admin server checks the signature, the request's shape, that the chain ID is its node's own and that the URL's handle is the requested one, then queues the request for coordinators, who read the post and propose `MsgRegisterDelegate` (§2.4).
 - **Ballot.** The page sends `MsgSubmitDelegateBallot` (§2.2) signed in Keplr. A delegate who wants to stop asks the coordinators to retire its entry (§3.3).
 - **Status.** The page reads the account's entry with `GET /delegates/by-address/{sv1…}` (§8). A CheckTx code of 0 means only that the transaction was accepted. Code 57 counts as success only when the round's ballot list shows the stored ballot.
 
