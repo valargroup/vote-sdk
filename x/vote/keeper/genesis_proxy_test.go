@@ -11,18 +11,6 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// registryKV returns every raw key and value under 0x1A.
-func (s *ProxyRegistryTestSuite) registryKV() map[string][]byte {
-	iter, err := s.kv().Iterator([]byte{0x1A}, []byte{0x1B})
-	s.Require().NoError(err)
-	defer iter.Close()
-	values := map[string][]byte{}
-	for ; iter.Valid(); iter.Next() {
-		values[string(iter.Key())] = bytes.Clone(iter.Value())
-	}
-	return values
-}
-
 // registryGenesis returns only the registry fields of gs.
 func registryGenesis(gs *types.GenesisState) *types.GenesisState {
 	return &types.GenesisState{ProxyDelegates: gs.ProxyDelegates, ProxyParams: gs.ProxyParams}
@@ -55,7 +43,7 @@ func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisRoundTrip() {
 	s.Require().Equal([]uint32{1, 2, 3, 4}, indices)
 	s.Require().True(proto.Equal(params, exported.ProxyParams))
 	s.Require().NoError(types.ValidateProxyRegistryGenesis(exported))
-	original := s.registryKV()
+	original := proxytest.Values(s.T(), s.kv(), []byte{0x1A})
 	s.Require().Contains(original, string(types.ProxyNextDelegateIndexKey))
 
 	bz, err := json.Marshal(registryGenesis(exported))
@@ -65,7 +53,7 @@ func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisRoundTrip() {
 
 	s.SetupTest()
 	s.Require().NoError(s.keeper.InitGenesis(s.kv(), &imported))
-	s.Require().Equal(original, s.registryKV(), "the import rebuilds the same raw registry")
+	s.Require().Equal(original, proxytest.Values(s.T(), s.kv(), []byte{0x1A}), "the import rebuilds the same raw registry")
 	s.Require().Equal(uint32(4), s.handleOwner("alice"), "the live entry, not the retired one")
 	s.Require().Equal(uint32(4), s.addressOwner("alice"))
 	s.Require().Equal(uint32(5), s.nextIndex())
