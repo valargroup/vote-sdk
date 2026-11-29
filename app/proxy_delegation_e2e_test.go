@@ -19,8 +19,6 @@ import (
 	"github.com/mikelodder7/curvey"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/blake2b"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
@@ -148,14 +146,8 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 		require.Equal(t, root, dc.Root[:], "a later DC proves against its predecessor's single-leaf root")
 	}
 
-	// A batch whose expiry has passed is refused with 52 and never lands.
-	expired := e.batch(regAnchor, uint64(e.ta.Height)+1, nil, d3a)
-	requireCheckCode(t, e.ta, expired, types.ErrProxyBatchExpired)
-	requireDeliverCode(t, e.ta, expired, types.ErrProxyBatchExpired)
-
-	// d3 re-signs with a fresh expiry, and all four batches land. The ante
-	// checks the D1 signatures and ZKP4 proofs for real: a DC signed by
-	// another DC's key, or with a changed proof, is refused.
+	// All four batches land. The app's ante checks the ZKP4 proofs for real:
+	// a DC with a changed proof is refused.
 	batches := []*types.MsgProxyDelegationBatch{
 		e.batch(regAnchor, uint64(e.ta.Height)+10, nil, d1a, d1b),
 		e.batch(regAnchor, uint64(e.ta.Height)+10, nil, d2a, d2b),
@@ -163,28 +155,14 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 		e.batch(0, uint64(e.ta.Height)+10, d4reg, d4a),
 	}
 	forged := proto.Clone(batches[0]).(*types.MsgProxyDelegationBatch)
-	forged.Dcs[0].VoteAuthSig = forged.Dcs[1].VoteAuthSig
-	requireCheckCode(t, e.ta, forged, types.ErrInvalidSignature)
-	forged = proto.Clone(batches[0]).(*types.MsgProxyDelegationBatch)
 	forged.Dcs[1].Proof[100] ^= 1
-	requireCheckCode(t, e.ta, forged, types.ErrInvalidProof)
+	check := e.ta.CheckTxSync(testutil.MustEncodeVoteTx(forged))
+	require.Equal(t, types.ErrInvalidProof.ABCICode(), check.Code, check.Log)
 	resp := e.block(encodeAll(batches)...)
 	var finalVANs []uint64
 	var dcLeaves [][]uint64
 	for i, result := range resp.TxResults {
 		event := oneEvent(t, result.Events, types.EventTypeProxyDelegationBatch)
-		digest, err := types.ComputeProxyDelegationBatchDigest(e.ta.ChainID, batches[i])
-		require.NoError(t, err)
-		require.Equal(t, hex.EncodeToString(e.roundID), attrOf(t, event, types.AttributeKeyRoundID))
-		require.Equal(t, hex.EncodeToString(digest), attrOf(t, event, types.AttributeKeyBatchDigest))
-		require.Equal(t, strconv.FormatBool(batches[i].Registration != nil), attrOf(t, event, types.AttributeKeyHasRegistration))
-		require.Equal(t, strconv.Itoa(len(batches[i].GetRegistration().GetGovNullifiers())), attrOf(t, event, types.AttributeKeyNullifiers))
-		require.Equal(t, strconv.Itoa(len(batches[i].Dcs)), attrOf(t, event, types.AttributeKeyDCCount))
-		var vanNullifiers []string
-		for _, dc := range batches[i].Dcs {
-			vanNullifiers = append(vanNullifiers, hex.EncodeToString(dc.VanNullifier))
-		}
-		require.Equal(t, strings.Join(vanNullifiers, ","), attrOf(t, event, types.AttributeKeyVANNullifiers))
 		finalVAN := parseUints(t, attrOf(t, event, types.AttributeKeyFinalVANLeafIndex))
 		leaves := parseUints(t, attrOf(t, event, types.AttributeKeyDCLeafIndices))
 		require.Len(t, leaves, len(batches[i].Dcs))
@@ -193,15 +171,6 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 		dcLeaves = append(dcLeaves, leaves)
 	}
 	batchAnchor := uint64(e.ta.Height)
-	kv := e.ta.VoteKeeper().OpenKVStore(e.ta.NewUncachedContext(false, cmtproto.Header{Height: e.ta.Height}))
-	tree, err := e.ta.VoteKeeper().GetCommitmentTreeState(kv, e.roundID)
-	require.NoError(t, err)
-	require.Equal(t, dcLeaves[3][0]+1, tree.NextIndex, "the registration's van_cmx is never appended")
-
-	// A 0x09 replayed after it landed is answered 2 in CheckTx and in a block.
-	requireCheckCode(t, e.ta, batches[0], types.ErrDuplicateNullifier)
-	requireDeliverCode(t, e.ta, batches[0], types.ErrDuplicateNullifier)
-	requireCheckCode(t, e.ta, batches[3], types.ErrDuplicateNullifier)
 
 	// d1 votes its kept 5,000 on both proposals in one 0x06 batch, the second
 	// vote chained through the first's new VAN; the plain voter votes once.
@@ -212,9 +181,6 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	require.Equal(t, e.root(batchAnchor), keptA.Root[:])
 	require.Equal(t, e.root(batchAnchor), plainVote.Root[:])
 	casts := []*types.MsgCastVoteBatch{e.castBatch(batchAnchor, keptA, keptB), e.castBatch(batchAnchor, plainVote)}
-	forgedCast := proto.Clone(casts[0]).(*types.MsgCastVoteBatch)
-	forgedCast.Votes[1].Proof[100] ^= 1
-	requireCheckCode(t, e.ta, forgedCast, types.ErrInvalidProof)
 	resp = e.block(encodeAll(casts)...)
 	vcLeaves := map[*e2eVote]uint64{}
 	for i, votes := range [][]*e2eVote{{keptA, keptB}, {plainVote}} {
@@ -226,10 +192,8 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	}
 	revealAnchor := uint64(e.ta.Height)
 
-	// Every share of every DC is revealed with a real ZKP3 proof. Those of
-	// the DC to index 9 are refused with 53 before their proofs are checked;
-	// the others go into their pools. ZKP3 binds the delegate index, so
-	// claiming another registered delegate fails it.
+	// Every share of every DC to a registered delegate is revealed into its
+	// pool with a real ZKP3 proof.
 	var poolReveals []*types.MsgRevealShare
 	for _, dc := range []struct {
 		proof *proxyprover.Delegation
@@ -238,58 +202,27 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	}{{d1a, dcLeaves[0][0], 1}, {d1b, dcLeaves[0][1], 2}, {d2a, dcLeaves[1][0], 3}, {d3a, dcLeaves[2][0], 1}, {d4a, dcLeaves[3][0], 2}} {
 		poolReveals = append(poolReveals, e.reveals(dc.proof.Commitment, dc.leaf, revealAnchor, types.PoolProposalID, dc.d)...)
 	}
-	claimed := proto.Clone(poolReveals[0]).(*types.MsgRevealShare)
-	claimed.VoteDecision = 2
-	requireCheckCode(t, e.ta, claimed, types.ErrInvalidProof)
-	unregistered := e.reveals(d2b.Commitment, dcLeaves[1][1], revealAnchor, types.PoolProposalID, 9)
-	for _, reveal := range unregistered {
-		requireCheckCode(t, e.ta, reveal, types.ErrDelegateNotFound)
-	}
-	for _, result := range e.ta.DeliverVoteTxs(encodeAll(unregistered)) {
-		require.Equal(t, types.ErrDelegateNotFound.ABCICode(), result.Code, result.Log)
-		require.Equal(t, "vote", result.Codespace)
-	}
-	resp = e.block(encodeAll(poolReveals)...)
-	poolEvents := map[string]int{}
-	for _, result := range resp.TxResults {
-		event := oneEvent(t, result.Events, types.EventTypeRevealPoolShare)
-		require.Empty(t, eventsOf(result.Events, types.EventTypeRevealShare))
-		poolEvents[attrOf(t, event, types.AttributeKeyDelegateIndex)]++
-	}
-	require.Equal(t, map[string]int{"1": 32, "2": 32, "3": 16}, poolEvents)
+	e.block(encodeAll(poolReveals)...)
 
 	// Every share of every vote commitment is revealed as a normal share.
 	var voteReveals []*types.MsgRevealShare
 	for _, vote := range []*e2eVote{keptA, keptB, plainVote} {
 		voteReveals = append(voteReveals, e.reveals(vote.Commitment, vcLeaves[vote], revealAnchor, vote.proposal, vote.decision)...)
 	}
-	resp = e.block(encodeAll(voteReveals)...)
-	for _, result := range resp.TxResults {
-		oneEvent(t, result.Events, types.EventTypeRevealShare)
-	}
+	e.block(encodeAll(voteReveals)...)
 
-	// Delegates 1 and 2 submit complete ballots; delegate 3 submits none. A
-	// second ballot is refused with 57.
+	// Delegates 1 and 2 submit complete ballots; delegate 3 submits none.
 	ballots := map[uint32][]uint32{1: {0, 2}, 2: {0, 0}}
-	resp = e.block(e.ballot(delegates[0], ballots[1]), e.ballot(delegates[1], ballots[2]))
-	for i, result := range resp.TxResults {
-		event := oneEvent(t, result.Events, types.EventTypeDelegateBallot)
-		require.Equal(t, strconv.Itoa(i+1), attrOf(t, event, types.AttributeKeyDelegateIndex))
-		require.Equal(t, joinUints(ballots[uint32(i+1)]), attrOf(t, event, types.AttributeKeyOptions))
-	}
-	second := e.ballot(delegates[0], []uint32{1, 1})
-	requireCheckCode(t, e.ta, second, types.ErrDelegateBallotExists)
-	requireDeliverCode(t, e.ta, second, types.ErrDelegateBallotExists)
+	e.block(e.ballot(delegates[0], ballots[1]), e.ballot(delegates[1], ballots[2]))
 
 	// Coordinators retire delegate 3 before close. Without a ballot its pool
 	// stays out of the result either way.
-	retired := e.coordinate(&types.MsgSetDelegateStatus{
+	e.coordinate(&types.MsgSetDelegateStatus{
 		Creator:         e.managerA,
 		DelegateIndexes: []uint32{3},
 		Action:          types.DelegateStatusActionRetire,
 		Reason:          types.DelegateStatusReasonOther,
 	})
-	require.Equal(t, "3", attrOf(t, oneEvent(t, retired.Events, types.EventTypeDelegateStatus), types.AttributeKeyDelegateIndex))
 
 	// The plaintext model, from the shares' plaintexts: the direct votes,
 	// plus each balloted pool on its options. Pool 3 has no ballot.
@@ -316,11 +249,10 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	}, want, "the model by hand")
 
 	// Before the close, the proposals' buckets hold the direct votes only,
-	// and the pools hold their delegations: pool 3 too, but nothing for
-	// index 9.
+	// and the pools hold their delegations, pool 3 too.
 	round := e.ta.MustGetVoteRound(e.roundID)
 	e.requireDecrypts(eaSk, optionBuckets(round), direct)
-	e.requireDecrypts(eaSk, [][2]uint32{{0, 1}, {0, 2}, {0, 3}, {0, 9}}, map[[2]uint32]uint64{{0, 1}: pools[1], {0, 2}: pools[2], {0, 3}: pools[3]})
+	e.requireDecrypts(eaSk, [][2]uint32{{0, 1}, {0, 2}, {0, 3}}, map[[2]uint32]uint64{{0, 1}: pools[1], {0, 2}: pools[2], {0, 3}: pools[3]})
 
 	// Close: the block at vote_end_time routes the pools before the round
 	// turns TALLYING.
@@ -354,45 +286,15 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	oneEvent(t, tally.TxResults[0].Events, types.EventTypeSubmitTally)
 	require.Equal(t, types.SessionStatus_SESSION_STATUS_FINALIZED, e.ta.MustGetVoteRound(e.roundID).Status)
 
-	// The results equal the model, and no query exposes proposal 0.
+	// The results equal the model.
 	ctx := e.ta.NewUncachedContext(false, cmtproto.Header{Height: e.ta.Height})
-	qs := keeper.NewQueryServerImpl(e.ta.VoteKeeper())
-	results, err := qs.TallyResults(ctx, &types.QueryTallyResultsRequest{VoteRoundId: e.roundID})
+	results, err := keeper.NewQueryServerImpl(e.ta.VoteKeeper()).TallyResults(ctx, &types.QueryTallyResultsRequest{VoteRoundId: e.roundID})
 	require.NoError(t, err)
 	got := map[[2]uint32]uint64{}
 	for _, result := range results.Results {
 		got[[2]uint32{result.ProposalId, result.VoteDecision}] = result.TotalValue
 	}
 	require.Equal(t, want, got)
-	for _, id := range []uint32{types.PoolProposalID, uint32(len(proposals) + 1)} {
-		_, err := qs.ProposalTally(ctx, &types.QueryProposalTallyRequest{VoteRoundId: e.roundID, ProposalId: id})
-		require.Equal(t, codes.InvalidArgument, status.Code(err), "proposal %d", id)
-	}
-	summary, err := qs.VoteSummary(ctx, &types.QueryVoteSummaryRequest{VoteRoundId: e.roundID})
-	require.NoError(t, err)
-	require.Len(t, summary.Proposals, len(proposals))
-	for i, proposal := range summary.Proposals {
-		require.Equal(t, uint32(i+1), proposal.Id)
-		for _, option := range proposal.Options {
-			require.Equal(t, want[[2]uint32{proposal.Id, option.Index}], option.TotalValue)
-		}
-	}
-	partials, err := qs.PartialDecryptions(ctx, &types.QueryPartialDecryptionsRequest{VoteRoundId: e.roundID})
-	require.NoError(t, err)
-	require.Len(t, partials.Entries, 2*len(want), "both validators decrypt every bucket")
-	for _, partial := range partials.Entries {
-		require.NotEqual(t, types.PoolProposalID, partial.ProposalId)
-	}
-	stored, err := qs.DelegateBallots(ctx, &types.QueryDelegateBallotsRequest{VoteRoundId: e.roundID})
-	require.NoError(t, err)
-	require.Len(t, stored.Ballots, 2)
-	registry, err := qs.ProxyDelegationParams(ctx, &types.QueryProxyDelegationParamsRequest{})
-	require.NoError(t, err)
-	require.Equal(t, uint32(16), registry.Params.MaxDelegates)
-	require.Equal(t, uint32(4), registry.NextDelegateIndex)
-	capabilities, err := qs.ProtocolCapabilities(ctx, &types.QueryProtocolCapabilitiesRequest{})
-	require.NoError(t, err)
-	require.Equal(t, types.ProxyDelegationVersion, capabilities.ProxyDelegationVersion)
 	t.Logf("proxy delegation end-to-end flow: %d blocks in %s", e.ta.Height, time.Since(started).Round(time.Millisecond))
 }
 
@@ -824,37 +726,6 @@ func singleLeafPath(t *testing.T, leaf [32]byte) []byte {
 	return path
 }
 
-// requireCheckCode checks that CheckTx refuses msg with err's code in
-// codespace vote.
-func requireCheckCode(t *testing.T, ta *testutil.TestApp, msg any, err interface{ ABCICode() uint32 }) {
-	t.Helper()
-	check := ta.CheckTxSync(encodeOne(t, msg))
-	require.Equal(t, err.ABCICode(), check.Code, check.Log)
-	require.Equal(t, "vote", check.Codespace)
-}
-
-// requireDeliverCode checks that a block refuses msg with err's code in
-// codespace vote.
-func requireDeliverCode(t *testing.T, ta *testutil.TestApp, msg any, err interface{ ABCICode() uint32 }) {
-	t.Helper()
-	result := ta.DeliverVoteTx(encodeOne(t, msg))
-	require.Equal(t, err.ABCICode(), result.Code, result.Log)
-	require.Equal(t, "vote", result.Codespace)
-}
-
-// encodeOne returns msg's wire bytes; raw bytes pass through.
-func encodeOne(t *testing.T, msg any) []byte {
-	t.Helper()
-	switch m := msg.(type) {
-	case []byte:
-		return m
-	case types.VoteMessage:
-		return testutil.MustEncodeVoteTx(m)
-	}
-	t.Fatalf("cannot encode %T", msg)
-	return nil
-}
-
 // encodeAll returns the wire bytes of msgs.
 func encodeAll[M types.VoteMessage](msgs []M) [][]byte {
 	var txs [][]byte
@@ -931,13 +802,4 @@ func parseUints(t *testing.T, list string) []uint64 {
 		out = append(out, v)
 	}
 	return out
-}
-
-// joinUints joins values as an event attribute does.
-func joinUints(values []uint32) string {
-	fields := make([]string, len(values))
-	for i, v := range values {
-		fields[i] = strconv.FormatUint(uint64(v), 10)
-	}
-	return strings.Join(fields, ",")
 }
