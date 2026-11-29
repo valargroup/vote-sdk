@@ -45,8 +45,7 @@ proxy delegation actions are the exception: they have an approval floor (see
 3. The proposer is counted as the first approval.
 4. Other current coordinators approve the action by action ID.
 5. When enough distinct current coordinator approvals exist, the chain executes
-   the action automatically. That is `threshold` approvals, or
-   `max(2, threshold)` for an action under the proxy delegation approval floor.
+   the action automatically.
 
 Approvals are checked against the current coordinator policy when the action is
 ready to execute. If membership changed after the action was proposed, only
@@ -86,7 +85,7 @@ who proposes the action, and once the coordinator threshold is met the native
 Four payloads manage proxy delegation: `MsgRegisterDelegate`,
 `MsgSetProxyDelegationParams`, `MsgSetProxyDelegationPause` and
 `MsgSetDelegateStatus`. Their fields, effects, error codes and events are in
-`docs/proxy-delegation/contracts-v1.md` sections 2.4 and 5.5. Until proxy
+`docs/proxy-delegation/contracts-v1.md` sections 2.4, 3.3 and 5.5. Until proxy
 delegation is enabled at the v1.7.0 upgrade, the chain rejects all four
 payloads as unsupported.
 
@@ -99,12 +98,6 @@ managers in the coordinator policy.
 the delegate's address (contracts-v1 section 11.5) and belong to the handle
 being registered. The chain checks neither. Refuse a handle that impersonates
 another person or project, since nothing else checks for that.
-
-**Retiring a delegate.** Only coordinators retire an entry, with
-`MsgSetDelegateStatus` action 3, which names each index. A delegate who wants
-to stop, rename on X or change accounts asks the coordinators to retire its
-entry. That frees the entry's address and handle, so the delegate can register
-again.
 
 ## Actions Outside Coordinator Multisig
 

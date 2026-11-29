@@ -73,7 +73,7 @@ Each is a payload-only message (no Msg RPC), registered like the existing ones (
 - `MsgSetProxyDelegationPause` sets `paused`;
 - `MsgSetDelegateStatus` applies `action` 1 suspend, 2 lift or 3 retire to its `delegate_indexes`, with `reason` 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review or 99 other.
 
-Two coordinators register each delegate: one proposes `MsgRegisterDelegate` after reading the delegate's marker post on X (§11.5), and a second approves it (§5.5). They refuse a handle that impersonates another person or project, since nothing else checks for that.
+Coordinators read the delegate's marker post on X (§11.5) before proposing or approving `MsgRegisterDelegate`, which needs two approvals (§5.5). `docs/vote-coordinator-actions.md` gives what they check.
 
 ### 2.5 ValidateBasic
 
@@ -400,11 +400,7 @@ dc_seed = BLAKE2b-256(key = hrk, personal = "ZVoteProxySeed01", van_nf(32) || d_
 - **Batch identity.** zcash_voting tracks a batch by `batch_digest` (§4.1), which excludes `expiry_height` and the D1 signatures. So re-signing with a new expiry is a retry of the same batch.
 - **Expiry.** The wallet sets `expiry_height = h_sign + PROXY_BATCH_EXPIRY_BLOCKS`, where `PROXY_BATCH_EXPIRY_BLOCKS = 500` (about 10 minutes at about 1.2 s blocks). The constant is fixed so the value never identifies a wallet. The wallet re-signs only after the previous attempt's expiry has passed, so one signed attempt is live at a time, and it persists each new expiry and its signatures before the POST that carries them.
 - **Heights.** A wallet reads the latest height from `GET /shielded-vote/v1/height` and, on a node whose answer gives no height (404, missing or malformed field), from the Cosmos SDK validator-set route's `block_height`, taking the highest any endpoint reports.
-- **Finality.** A committed delegation is final, like a sent vote. Nothing returns its weight.
-  - The wallet sends each bundle's batch, and resends the same batch, re-signed after each expiry, until it lands or voting ends. A pause, any other rejection and a submission without a hash all keep it pending. A committed batch that was never sent is sent when the job next runs.
-  - A resend of a batch that already landed is answered code 2, and the exact-tree recovery pass confirms it. So a batch that landed despite a rejection is still found.
-  - If a bundle's batch hasn't landed when voting ends, that bundle isn't counted this round, its kept ballots included, since they are cast from the batch's successor VAN. The wallet reports it as not counted.
-- **Split-off.** After a relayer lifts the registration out of a batch, a batch retry gets code 2. Recovery first looks for the registration's standalone VAN leaf, appended only by a standalone 0x02; finding it means the registration landed alone.
+- **Finality.** A committed delegation is final, like a sent vote. Nothing returns its weight. zcash_voting's `docs/chain_submission_invariants.md` gives how the wallet resends a batch until it lands or voting ends, and how recovery finds a landed batch or a registration that landed alone.
 
 ### 11.4 Availability
 
@@ -421,7 +417,7 @@ dc_seed = BLAKE2b-256(key = hrk, personal = "ZVoteProxySeed01", van_nf(32) || d_
 
 - The proxy flag and the round's timing come from the sources ordinary votes already use. The wallet proves no round record: the chain rejects a batch for a round without the flag before it spends the VAN (§5.1 step 2).
 - The last-moment window that picks the single-share layout (§15.2) is computed from the same `ceremony_phase_start` and `vote_end_time`.
-- An undispatched vote is not `AlreadyVoted` until its helper share plan is saved: committing an allocation holds the bundle from casts, and the vote flow later plans the user's answers against the remainder. A saved plan has already fixed which share the round sends at once. A delegation that then took another bundle's whole weight could move that share onto the saved vote, whose plan lacks it, and the round's vote shares would no longer deliver. So preview and commit refuse with `AlreadyVoted` in the same case.
+- Why a saved vote share plan counts as `AlreadyVoted`, and makes preview and commit refuse too, is in zcash_voting's `docs/helper_submission_invariants.md`.
 
 ### 11.5 Marker text
 
@@ -458,8 +454,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 - For `proposal_id = 0`, the helper checks `vote_decision ≥ 1` and skips today's `vote_decision < 8` bound. It verifies the commitment first, then checks the index.
 - **Client handling.** A wallet reads these answers as it reads any helper answer: a 422 is that helper's definite failure, and a 503 `leaf_not_found` is an unknown outcome that a later re-post reconciles. An unknown outcome counts only at a helper still in the configured fleet.
-- **Handed off.** A DC share is handed off once `min(target_count, current fleet size)` configured helpers hold it, and at least one does.
-- **After hand-off.** The wallet tracks a handed-off DC share as it tracks a vote share a helper accepted. It polls the share's status and confirms its reveal through the configured helper quorum. Before the resubmit cutoff it sends a share no helper revealed in time to another helper with `submit_at = 0`, derived again from the round hotkey, since a DC's share secrets are never stored. Without the hotkey it only polls.
+- **Hand-off.** zcash_voting's `docs/helper_submission_invariants.md` gives when a DC share is handed off and how the wallet tracks and resends it afterwards.
 
 ### 11.10 Finding a delegate
 
@@ -581,10 +576,7 @@ Vizor pins one key per chain and accepts no other:
 - Browse shows the stored list while a fetch fails or does not verify. Without one, browse is empty.
 - There is no expiry and no freshness gate: the list is long-lived, and every safety fact comes from the chain. A mirror can serve a fresh install an older signed list, which can only show a delegate the wallet has since removed, still subject to every chain check at confirm.
 
-**Config repo operations.** These are not wire formats, but the format relies on them:
-- **Signing.** The signer signs the list on the admin UI's Sign Wallet List page, or with `voting-config wallet-list sign`, and opens the pull request by hand.
-- **CI** checks each `<env>/wallets/<wallet_id>/list.json` with `voting-config wallet-list verify`: the format and field rules, a valid signature by the key the wallet pins for that environment, a `wallet_id` equal to its directory name, a `chain_id` equal to the environment's chain, and a `version` that rose whenever the payload changed. CI refuses a change that removes a list existing at the base revision; to withdraw a list, publish an empty one with a higher `version`. The Pages build runs the same verification before it publishes. A bad merge can only make the list fail verification, which leaves browse on the stored list or empty; it can never list someone unsigned.
-- **Re-review alert.** A scheduled check runs `wallet-list verify --chain-check` and alerts the wallet's team when a row is no longer reviewed (§11.11): its entry is missing, suspended or retired, or has another handle or address.
+**Config repo operations.** The config repo's README (Wallet Lists) gives how lists are signed, checked by CI and watched for re-review, and `cmd/voting-config/README.md` gives the `wallet-list` commands.
 
 ## 13. Golden vectors
 
