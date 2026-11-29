@@ -138,7 +138,8 @@ func TestProxyVectorFilesAreFrozen(t *testing.T) {
 	}
 }
 
-// TestProxyVectorsD1 checks D1 and batch_digest (contracts-v1 §4.1).
+// TestProxyVectorsD1 checks D1 and batch_digest, and how they relate
+// (contracts-v1 §4.1).
 func TestProxyVectorsD1(t *testing.T) {
 	type dc struct {
 		RVpk                      hexBytes `json:"r_vpk"`
@@ -183,12 +184,34 @@ func TestProxyVectorsD1(t *testing.T) {
 					DcSlotNullifier:           d.DCSlotNullifier,
 				})
 			}
-			d1, err := types.ComputeProxyDelegationBatchSighash(in.ChainID, msg)
-			require.NoError(t, err)
+			sighash := func() []byte {
+				d1, err := types.ComputeProxyDelegationBatchSighash(in.ChainID, msg)
+				require.NoError(t, err)
+				return d1
+			}
+			batchDigest := func() []byte {
+				digest, err := types.ComputeProxyDelegationBatchDigest(in.ChainID, msg)
+				require.NoError(t, err)
+				return digest
+			}
+			d1 := sighash()
 			requireHex(t, c.Expected.D1, d1, "d1")
-			batchDigest, err := types.ComputeProxyDelegationBatchDigest(in.ChainID, msg)
-			require.NoError(t, err)
-			requireHex(t, c.Expected.BatchDigest, batchDigest, "batch_digest")
+			requireHex(t, c.Expected.BatchDigest, batchDigest(), "batch_digest")
+
+			// Re-signing with a new expiry keeps the batch identity, since
+			// batch_digest is D1 at expiry 0, and the registration is signed.
+			msg.ExpiryHeight++
+			require.NotEqual(t, d1, sighash(), "expiry must change D1")
+			requireHex(t, c.Expected.BatchDigest, batchDigest(), "expiry must not change batch_digest")
+			msg.ExpiryHeight = 0
+			requireHex(t, c.Expected.BatchDigest, sighash(), "batch_digest is D1 at expiry 0")
+			msg.ExpiryHeight = in.ExpiryHeight
+			if msg.Registration == nil {
+				msg.Registration = &types.MsgDelegateVote{VanCmx: bytes.Repeat([]byte{7}, 32)}
+			} else {
+				msg.Registration = nil
+			}
+			require.NotEqual(t, d1, sighash(), "the registration must change D1")
 		})
 	}
 }
