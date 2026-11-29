@@ -24,22 +24,6 @@ import (
 // (docs/proxy-delegation/contracts-v1.md §5.6), which a real hash reaches
 // with probability about 2^-250.
 
-// scriptedHash stands in for ScalarPallas.Hash: call i records its preimage
-// and returns script[i], and calls past the script use ScalarPallas.Hash.
-type scriptedHash struct {
-	script    []curvey.Scalar
-	preimages [][]byte
-}
-
-// hash is the hash-to-scalar function the tests pass to rerandomizeRoutedBucket.
-func (h *scriptedHash) hash(preimage []byte) curvey.Scalar {
-	h.preimages = append(h.preimages, bytes.Clone(preimage))
-	if i := len(h.preimages) - 1; i < len(h.script) {
-		return h.script[i]
-	}
-	return new(curvey.ScalarPallas).Hash(preimage)
-}
-
 // routingDegenerateFixture is a valid bucket and two buckets whose C1 or C2
 // the randomness s cancels.
 type routingDegenerateFixture struct {
@@ -85,82 +69,56 @@ func TestRerandomizeRoutedBucketDegenerate(t *testing.T) {
 		{"identity C2", f.cancelsC2, f.s},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h := &scriptedHash{script: []curvey.Scalar{tc.rho}}
-			final, rho, err := rerandomizeRoutedBucket(h.hash, f.eaPK, f.roundID, 1, 0, tc.combined)
+			calls := 0
+			hash := func([]byte) curvey.Scalar {
+				calls++
+				return tc.rho
+			}
+			final, rho, err := rerandomizeRoutedBucket(hash, f.eaPK, f.roundID, 1, 0, tc.combined)
 			require.ErrorIs(t, err, ErrRoutingRerandomizerDegenerate)
 			require.Nil(t, final)
 			require.Nil(t, rho)
-			require.Len(t, h.preimages, 1)
+			require.Equal(t, 1, calls)
 		})
 	}
-}
-
-// routingHookFixture is a proxy round in a fresh store under the
-// degenerate fixture's election key, with two proposals of three options, a direct vote
-// for option 1 of proposal 1, and pools and ballots for delegates 1 to 3 that
-// route into options 0 and 2 of proposal 1 and options 0 and 1 of proposal 2.
-type routingHookFixture struct {
-	ctx    sdk.Context
-	keeper *Keeper
-	round  *types.VoteRound
-}
-
-// newRoutingHookFixture stores the fixture's round, tallies and ballots.
-func newRoutingHookFixture(t *testing.T) routingHookFixture {
-	t.Helper()
-	key := storetypes.NewKVStoreKey(types.StoreKey)
-	testCtx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test"))
-	f := routingHookFixture{
-		ctx:    testCtx.Ctx.WithEventManager(sdk.NewEventManager()),
-		keeper: NewKeeper(runtime.NewKVStoreService(key), "sv1authority", log.NewNopLogger(), nil, nil),
-	}
-	base := newRoutingDegenerateFixture(t)
-	f.round = proxytest.Round(base.roundID, 3, 3)
-	f.round.EaPk = base.eaPK.Point.ToAffineCompressed()
-	kv := f.keeper.OpenKVStore(f.ctx)
-	require.NoError(t, f.keeper.SetVoteRound(kv, f.round))
-	add := func(proposalID, decision uint32, value uint64) {
-		ct, err := elgamal.EncryptWithRandomness(base.eaPK, value, new(curvey.ScalarPallas).New(int(100*proposalID+decision+1)))
-		require.NoError(t, err)
-		bz, err := elgamal.MarshalCiphertext(ct)
-		require.NoError(t, err)
-		require.NoError(t, f.keeper.AddToTally(kv, base.roundID, proposalID, decision, bz))
-	}
-	add(1, 1, 4)
-	for d, options := range map[uint32][]uint32{1: {2, 0}, 2: {0, 0}, 3: {2, 1}} {
-		add(types.PoolProposalID, d, uint64(10*d))
-		require.NoError(t, f.keeper.SetDelegateBallot(kv, &types.DelegateBallotRecord{VoteRoundId: base.roundID, DelegateIndex: d, Options: options}))
-	}
-	return f
-}
-
-// tallies returns every tally of the fixture's round by raw key.
-func (f routingHookFixture) tallies(t *testing.T) map[string][]byte {
-	return proxytest.Values(t, f.keeper.OpenKVStore(f.ctx), append(slices.Clone(types.TallyPrefix), f.round.VoteRoundId...))
 }
 
 // TestRouteProxyPoolsHaltsWhenRerandomizerDegenerate checks that a bucket
 // whose rho is zero ends routing with ErrRoutingRerandomizerDegenerate, which
 // EndBlock returns to halt the chain, with no retry and nothing written, even
-// for buckets computed before it: no tally changes, the round is not marked
-// and no event is emitted. The fixture routes four buckets and the last one
-// fails.
+// for a bucket computed before it: no tally changes, the round is not marked
+// and no event is emitted. One delegate's pool routes into two buckets, and
+// the second one fails.
 func TestRouteProxyPoolsHaltsWhenRerandomizerDegenerate(t *testing.T) {
-	const lastBucket = 3
-	f := newRoutingHookFixture(t)
-	before := f.tallies(t)
+	f := newRoutingDegenerateFixture(t)
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	testCtx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test"))
+	ctx := testCtx.Ctx.WithEventManager(sdk.NewEventManager())
+	k := NewKeeper(runtime.NewKVStoreService(key), "sv1authority", log.NewNopLogger(), nil, nil)
+	kv := k.OpenKVStore(ctx)
+	round := proxytest.Round(f.roundID, 3, 3)
+	round.EaPk = f.eaPK.Point.ToAffineCompressed()
+	require.NoError(t, k.SetVoteRound(kv, round))
+	pool, err := elgamal.MarshalCiphertext(f.plain)
+	require.NoError(t, err)
+	require.NoError(t, k.AddToTally(kv, f.roundID, types.PoolProposalID, 1, pool))
+	require.NoError(t, k.SetDelegateBallot(kv, &types.DelegateBallotRecord{VoteRoundId: f.roundID, DelegateIndex: 1, Options: []uint32{2, 0}}))
+	tallies := func() map[string][]byte {
+		return proxytest.Values(t, kv, append(slices.Clone(types.TallyPrefix), f.roundID...))
+	}
+	before := tallies()
+
 	calls := 0
 	hash := func(preimage []byte) curvey.Scalar {
 		calls++
-		if calls > lastBucket {
+		if calls == 2 {
 			return new(curvey.ScalarPallas).Zero()
 		}
 		return new(curvey.ScalarPallas).Hash(preimage)
 	}
-	err := f.keeper.routeProxyPools(f.ctx, f.round, hash)
-	require.ErrorIs(t, err, ErrRoutingRerandomizerDegenerate)
-	require.Equal(t, lastBucket+1, calls)
-	require.Equal(t, before, f.tallies(t))
-	require.False(t, f.round.ProxyDelegation.PoolsRouted)
-	require.Empty(t, f.ctx.EventManager().Events())
+	require.ErrorIs(t, k.routeProxyPools(ctx, round, hash), ErrRoutingRerandomizerDegenerate)
+	require.Equal(t, 2, calls)
+	require.Equal(t, before, tallies())
+	require.False(t, round.ProxyDelegation.PoolsRouted)
+	require.Empty(t, ctx.EventManager().Events())
 }
