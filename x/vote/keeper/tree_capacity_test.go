@@ -12,33 +12,6 @@ import (
 // types.ProxyMaxTreePosition once proxy delegation is enabled
 // (docs/proxy-delegation/contracts-v1.md §5.1).
 
-// appendingTx is a tx of a tag that appends to the tree.
-type appendingTx struct {
-	tag     string
-	msg     types.VoteMessage
-	appends uint64 // the leaves its handler appends
-}
-
-// existingAppendingTxs returns a tx in proxyBatchRound of each existing tag
-// that appends, each with its own nullifiers: 0x02, 0x03, and 0x06 and 0x07
-// with two casts.
-func existingAppendingTxs() []appendingTx {
-	castBatch := func(anchor, seed uint64) *types.MsgCastVoteBatch {
-		votes := svtest.ValidCastVoteN(proxyBatchRound, anchor, 2, seed)
-		votes[1].ProposalId = 2
-		return &types.MsgCastVoteBatch{Votes: votes}
-	}
-	return []appendingTx{
-		{tag: "0x02", msg: svtest.ValidDelegation(proxyBatchRound, 0x61), appends: 1},
-		{tag: "0x03", msg: svtest.ValidCastVote(proxyBatchRound, proxyBatchAnchor, 0x63), appends: 2},
-		{tag: "0x06", msg: castBatch(proxyBatchAnchor, 0x600), appends: 3},
-		{tag: "0x07", msg: &types.MsgDelegateAndCastVoteBatch{
-			Delegation: svtest.ValidDelegation(proxyBatchRound, 0x65),
-			Batch:      castBatch(0, 0x700),
-		}, appends: 3},
-	}
-}
-
 // deliver runs msg through the handler for its tag.
 func (s *ProxyBatchTestSuite) deliver(msg types.VoteMessage) error {
 	h := s.msgServer
@@ -79,22 +52,22 @@ func (s *ProxyBatchTestSuite) requireTreeFull(err error, tag string) {
 // and when its last leaf lands at ProxyMaxTreePosition it succeeds, having
 // appended exactly CommitmentAppendCount leaves.
 func (s *ProxyBatchTestSuite) TestTreeCapacityExactFit() {
-	txs := append(existingAppendingTxs(), appendingTx{tag: "0x09", msg: proxyBatch(3, false), appends: 4})
+	txs := append(svtest.AppendingTxs(proxyBatchRound, proxyBatchAnchor), svtest.AppendingTx{Tag: "0x09", Msg: proxyBatch(3, false), Appends: 4})
 	for _, tx := range txs {
-		s.Run(tx.tag, func() {
+		s.Run(tx.Tag, func() {
 			s.SetupTest()
-			s.Require().Equal(tx.appends, keeper.CommitmentAppendCount(tx.msg))
+			s.Require().Equal(tx.Appends, keeper.CommitmentAppendCount(tx.Msg))
 
-			s.seedTree(types.ProxyMaxTreePosition + 2 - tx.appends)
+			s.seedTree(types.ProxyMaxTreePosition + 2 - tx.Appends)
 			before := s.state()
-			s.requireTreeFull(s.deliver(tx.msg), tx.tag)
+			s.requireTreeFull(s.deliver(tx.Msg), tx.Tag)
 			s.Require().Equal(before, s.state())
 
-			s.seedTree(types.ProxyMaxTreePosition + 1 - tx.appends)
-			s.Require().NoError(s.deliver(tx.msg))
+			s.seedTree(types.ProxyMaxTreePosition + 1 - tx.Appends)
+			s.Require().NoError(s.deliver(tx.Msg))
 			after := s.state()
 			s.Require().Equal(types.ProxyMaxTreePosition+1, after.treeSize)
-			s.Require().Len(after.leaves, int(tx.appends))
+			s.Require().Len(after.leaves, int(tx.Appends))
 		})
 	}
 }

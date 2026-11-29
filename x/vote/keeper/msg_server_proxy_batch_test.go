@@ -74,37 +74,15 @@ func (s *ProxyBatchTestSuite) kv() store.KVStore {
 	return s.keeper.OpenKVStore(s.ctx)
 }
 
-// proxyBatchDC returns a DC whose fields derive from seed, as canonical Fp
-// encodings.
-func proxyBatchDC(seed uint64) *types.ProxyDelegationAction {
-	return &types.ProxyDelegationAction{
-		VanNullifier:              svtest.FpLE(seed<<8 | 1),
-		RVpk:                      append([]byte(nil), svtest.DummyPallasPoint...),
-		VoteAuthorityNoteNew:      svtest.FpLE(seed<<8 | 2),
-		ProxyDelegationCommitment: svtest.FpLE(seed<<8 | 3),
-		DcSlotNullifier:           svtest.FpLE(seed<<8 | 4),
-		Proof:                     []byte("mock-zkp4-proof"),
-		VoteAuthSig:               bytes.Repeat([]byte{byte(seed)}, 64),
-	}
-}
-
-// proxyBatch returns a batch of n DCs expiring at proxyBatchHeight + 10,
-// anchored at proxyBatchAnchor or, with registration, carrying one at
-// anchor 0.
+// proxyBatch returns proxytest.Batch's n DCs expiring at
+// proxyBatchHeight + 10, anchored at proxyBatchAnchor or, with
+// registration, carrying one at anchor 0.
 func proxyBatch(n int, registration bool) *types.MsgProxyDelegationBatch {
-	msg := &types.MsgProxyDelegationBatch{
-		VoteRoundId:              append([]byte(nil), proxyBatchRound...),
-		VoteCommTreeAnchorHeight: proxyBatchAnchor,
-		ExpiryHeight:             proxyBatchHeight + 10,
-	}
-	for i := range n {
-		msg.Dcs = append(msg.Dcs, proxyBatchDC(uint64(0x10+i)))
-	}
+	var delegation *types.MsgDelegateVote
 	if registration {
-		msg.VoteCommTreeAnchorHeight = 0
-		msg.Registration = svtest.ValidDelegation(proxyBatchRound, 0x51)
+		delegation = svtest.ValidDelegation(proxyBatchRound, 0x51)
 	}
-	return msg
+	return proxytest.Batch(proxyBatchRound, proxyBatchAnchor, proxyBatchHeight+10, n, delegation)
 }
 
 // proxyBatchState is everything a 0x09 batch can write: every nullifier key,

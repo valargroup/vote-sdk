@@ -36,10 +36,7 @@ const proxyRouteTestChainID = "svote-proxy-route-test"
 // proxyBatchForRouteTest returns a 0x09 batch without a registration that
 // passes ValidateBasic.
 func proxyBatchForRouteTest() *types.MsgProxyDelegationBatch {
-	batch := proxyBatchForCodecTest()
-	batch.Registration = nil
-	batch.VoteCommTreeAnchorHeight = 10
-	return batch
+	return proxytest.Batch(bytes.Repeat([]byte{0x01}, 32), 10, 2_000_500, 2, nil)
 }
 
 // fakeQueryNode answers ABCI queries with handle. The client.CometRPC methods
