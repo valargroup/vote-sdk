@@ -1,12 +1,13 @@
 // Package proxytest holds the fixtures the proxy delegation tests share:
-// deterministic addresses and scalars, proxy rounds, delegate registrations
-// and store dumps. It imports neither the keeper nor the app, so the keeper's internal
+// deterministic addresses and scalars, proxy rounds, 0x09 batches, delegate
+// registrations and store dumps. It imports neither the keeper nor the app, so the keeper's internal
 // tests can use it too.
 package proxytest
 
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"testing"
 
@@ -98,6 +99,46 @@ func Round(roundID []byte, optionCounts ...int) *types.VoteRound {
 		Proposals:       Proposals(optionCounts...),
 		ProxyDelegation: &types.ProxyDelegationRoundState{Enabled: true},
 	}
+}
+
+// DC returns a DC whose fields derive from seed as canonical Fp encodings,
+// so DCs with different seeds share no value. Its proof and signature are
+// placeholders, for tests that mock or skip their verification.
+func DC(seed uint64) *types.ProxyDelegationAction {
+	fp := func(v uint64) []byte {
+		b := make([]byte, 32)
+		binary.LittleEndian.PutUint64(b, v)
+		return b
+	}
+	return &types.ProxyDelegationAction{
+		VanNullifier:              fp(seed<<8 | 1),
+		RVpk:                      elgamal.PallasGenerator().ToAffineCompressed(),
+		VoteAuthorityNoteNew:      fp(seed<<8 | 2),
+		ProxyDelegationCommitment: fp(seed<<8 | 3),
+		DcSlotNullifier:           fp(seed<<8 | 4),
+		Proof:                     []byte("mock-zkp4-proof"),
+		VoteAuthSig:               bytes.Repeat([]byte{byte(seed)}, 64),
+	}
+}
+
+// Batch returns a batch in roundID of n DCs, DC(0x10) onward, expiring at
+// expiry and anchored at anchor. With registration set, the batch carries it
+// at anchor 0 instead, as a batch with a registration must (contracts-v1
+// §2.1).
+func Batch(roundID []byte, anchor, expiry uint64, n int, registration *types.MsgDelegateVote) *types.MsgProxyDelegationBatch {
+	msg := &types.MsgProxyDelegationBatch{
+		VoteRoundId:              bytes.Clone(roundID),
+		VoteCommTreeAnchorHeight: anchor,
+		Registration:             registration,
+		ExpiryHeight:             expiry,
+	}
+	if registration != nil {
+		msg.VoteCommTreeAnchorHeight = 0
+	}
+	for i := range n {
+		msg.Dcs = append(msg.Dcs, DC(uint64(0x10+i)))
+	}
+	return msg
 }
 
 // Values returns every key and value in kv under the given prefixes, by raw

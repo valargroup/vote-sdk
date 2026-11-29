@@ -15,34 +15,14 @@ import (
 // proxyTestRoundID is the round of the proxy delegation message fixtures.
 var proxyTestRoundID = bytes.Repeat([]byte{0x01}, 32)
 
-// validProxyDC returns a DC whose byte fields are derived from seed, so DCs
-// with seeds at least 8 apart share no value.
-func validProxyDC(seed byte) *types.ProxyDelegationAction {
-	return &types.ProxyDelegationAction{
-		VanNullifier:              bytes.Repeat([]byte{seed}, 32),
-		RVpk:                      append([]byte(nil), svtest.DummyPallasPoint...),
-		VoteAuthorityNoteNew:      bytes.Repeat([]byte{seed + 1}, 32),
-		ProxyDelegationCommitment: bytes.Repeat([]byte{seed + 2}, 32),
-		DcSlotNullifier:           bytes.Repeat([]byte{seed + 3}, 32),
-		Proof:                     []byte("mock-zkp4-proof"),
-		VoteAuthSig:               bytes.Repeat([]byte{seed + 4}, 64),
-	}
-}
-
 // validProxyBatch returns a valid two-DC batch, anchored to height 42 or,
 // with registration, carrying a ZKP1 registration at anchor 0.
 func validProxyBatch(registration bool) *types.MsgProxyDelegationBatch {
-	msg := &types.MsgProxyDelegationBatch{
-		VoteRoundId:              append([]byte(nil), proxyTestRoundID...),
-		VoteCommTreeAnchorHeight: 42,
-		Dcs:                      []*types.ProxyDelegationAction{validProxyDC(0x10), validProxyDC(0x20)},
-		ExpiryHeight:             1_000,
-	}
+	var delegation *types.MsgDelegateVote
 	if registration {
-		msg.VoteCommTreeAnchorHeight = 0
-		msg.Registration = svtest.ValidDelegation(msg.VoteRoundId, 0x30)
+		delegation = svtest.ValidDelegation(proxyTestRoundID, 0x30)
 	}
-	return msg
+	return proxytest.Batch(proxyTestRoundID, 42, 1_000, 2, delegation)
 }
 
 // requireInvalidField fails unless err is ErrInvalidField whose message
@@ -64,7 +44,7 @@ func TestMsgProxyDelegationBatchValidateBasic(t *testing.T) {
 	full := validProxyBatch(false)
 	full.Dcs = nil
 	for i := range types.MaxProxyDelegationDCs {
-		full.Dcs = append(full.Dcs, validProxyDC(byte(0x10+8*i)))
+		full.Dcs = append(full.Dcs, proxytest.DC(uint64(0x10+i)))
 	}
 	require.NoError(t, full.ValidateBasic(), "eight DCs fill every slot")
 
@@ -78,7 +58,7 @@ func TestMsgProxyDelegationBatchValidateBasic(t *testing.T) {
 		{"no dcs", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs = nil }, "dcs count must be between 1 and 8, got 0"},
 		{"nine dcs", false, func(m *types.MsgProxyDelegationBatch) {
 			for i := 2; i < 9; i++ {
-				m.Dcs = append(m.Dcs, validProxyDC(byte(0x30+8*i)))
+				m.Dcs = append(m.Dcs, proxytest.DC(uint64(0x10+i)))
 			}
 		}, "got 9"},
 		{"zero expiry", false, func(m *types.MsgProxyDelegationBatch) { m.ExpiryHeight = 0 }, "expiry_height cannot be zero"},

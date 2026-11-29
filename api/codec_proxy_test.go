@@ -18,27 +18,11 @@ var unknownField99 = protoreflect.RawFields{0x98, 0x06, 0x01}
 // proxyBatchForCodecTest returns a 0x09 batch with a registration and two DCs.
 func proxyBatchForCodecTest() *types.MsgProxyDelegationBatch {
 	roundID := bytes.Repeat([]byte{0x01}, 32)
-	dc := func(seed byte) *types.ProxyDelegationAction {
-		return &types.ProxyDelegationAction{
-			VanNullifier:              bytes.Repeat([]byte{seed}, 32),
-			RVpk:                      bytes.Repeat([]byte{seed + 1}, 32),
-			VoteAuthorityNoteNew:      bytes.Repeat([]byte{seed + 2}, 32),
-			ProxyDelegationCommitment: bytes.Repeat([]byte{seed + 3}, 32),
-			DcSlotNullifier:           bytes.Repeat([]byte{seed + 4}, 32),
-			Proof:                     []byte("proof"),
-			VoteAuthSig:               bytes.Repeat([]byte{seed + 5}, 64),
-		}
-	}
-	return &types.MsgProxyDelegationBatch{
-		VoteRoundId: roundID,
-		Registration: &types.MsgDelegateVote{
-			VoteRoundId:   roundID,
-			VanCmx:        bytes.Repeat([]byte{0x02}, 32),
-			GovNullifiers: [][]byte{bytes.Repeat([]byte{0x03}, 32)},
-		},
-		Dcs:          []*types.ProxyDelegationAction{dc(0x10), dc(0x20)},
-		ExpiryHeight: 2_000_500,
-	}
+	return proxytest.Batch(roundID, 0, 2_000_500, 2, &types.MsgDelegateVote{
+		VoteRoundId:   roundID,
+		VanCmx:        bytes.Repeat([]byte{0x02}, 32),
+		GovNullifiers: [][]byte{bytes.Repeat([]byte{0x03}, 32)},
+	})
 }
 
 // TestProxyDelegationTagsEnabled checks that 0x09 is a vote tag with the gate
