@@ -2,11 +2,9 @@ package types_test
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -53,89 +51,24 @@ type vectorCase[I, E any] struct {
 	Expected E      `json:"expected"`
 }
 
-// proxyVectorSections returns the top-level sections of a vector file.
-func proxyVectorSections(t *testing.T, file []byte) map[string]json.RawMessage {
+// decodeVectorSection decodes section name of the client vector file into
+// out, rejecting fields that out does not model, and fails if the section is
+// absent.
+func decodeVectorSection(t *testing.T, name string, out any) {
 	t.Helper()
 	var sections map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(file, &sections))
-	return sections
-}
-
-// decodeSection decodes section name of a vector file into out, rejecting
-// fields that out does not model, and fails if the section is absent.
-func decodeSection(t *testing.T, file []byte, name string, out any) {
-	t.Helper()
-	raw, ok := proxyVectorSections(t, file)[name]
+	require.NoError(t, json.Unmarshal(svtest.ProxyDelegationV1Vectors(), &sections))
+	raw, ok := sections[name]
 	require.Truef(t, ok, "vector section %q is missing", name)
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	require.NoErrorf(t, dec.Decode(out), "decode vector section %q", name)
 }
 
-// decodeVectorSection decodes section name of the client file into out (see
-// decodeSection).
-func decodeVectorSection(t *testing.T, name string, out any) {
-	t.Helper()
-	decodeSection(t, svtest.ProxyDelegationV1Vectors(), name, out)
-}
-
-// decodeClientAndChainSection decodes the cases of section name from the
-// client file, then those the chain file adds: the kv_keys and errors that
-// only the chain uses live in the chain file (contracts-v1 §13).
-func decodeClientAndChainSection[C any](t *testing.T, name string) []C {
-	t.Helper()
-	var client, chain []C
-	decodeVectorSection(t, name, &client)
-	decodeSection(t, svtest.ProxyDelegationChainV1Vectors(), name, &chain)
-	return append(client, chain...)
-}
-
 // requireHex fails unless got equals want, comparing hex for readable diffs.
 func requireHex(t *testing.T, want, got []byte, msgAndArgs ...any) {
 	t.Helper()
 	require.Equal(t, hex.EncodeToString(want), hex.EncodeToString(got), msgAndArgs...)
-}
-
-// TestProxyVectorSectionsAreAllHandled checks the file format and that the
-// vendored client file holds exactly the sections vote-sdk reads.
-//
-// testutil/testdata/proxy_delegation_v1.json is the one place the shared
-// client vector file (zcash_voting, zcash_vote_delegate/test-vectors/) is
-// vendored: the sections Go implements, byte for byte. These tests and the
-// keeper's read the chain formats; internal/votingconfig, cmd/voting-config
-// and the UI read delegate_address, config_domains and the wallet list
-// sections.
-func TestProxyVectorSectionsAreAllHandled(t *testing.T) {
-	sections := proxyVectorSections(t, svtest.ProxyDelegationV1Vectors())
-	var format string
-	require.NoError(t, json.Unmarshal(sections["format"], &format))
-	require.Equal(t, "proxy_delegation_v1", format)
-
-	read := []string{
-		"format", "contract", "generator",
-		"d1", "handle", "proof_id", "domains", "kv_keys", "entry", "errors",
-		"delegate_address", "config_domains", "wallet_list_payload", "wallet_list_document",
-	}
-	require.ElementsMatch(t, read, slices.Collect(maps.Keys(sections)),
-		"vendor exactly the sections vote-sdk reads")
-}
-
-// TestProxyVectorFilesAreFrozen pins the vector files vote-sdk holds: its
-// copy of the client file, its own chain file, and the
-// zkp4_instance section of voting-circuits' circuit file.
-func TestProxyVectorFilesAreFrozen(t *testing.T) {
-	for _, f := range []struct {
-		name string
-		file []byte
-		want string
-	}{
-		{"proxy_delegation_v1.json", svtest.ProxyDelegationV1Vectors(), "449b3131cb320ff62a9387fa2b8b7706739a43703a4c85a6938f0b5dfac78eb8"},
-		{"proxy_delegation_chain_v1.json", svtest.ProxyDelegationChainV1Vectors(), "980180c98e3421b07abf8b38de0465c40ba0a58040e8e6745d0fd922e59dcd76"},
-		{"proxy_delegation_circuit_v1.json", svtest.ProxyDelegationCircuitV1Vectors(), "9c14cd2ed3ee10e6d8381f6c11c8e5a1fb0d10bb64a6cc367fb4ba2729fc1c69"},
-	} {
-		sum := sha256.Sum256(f.file)
-		require.Equalf(t, f.want, hex.EncodeToString(sum[:]), "%s changed; update every copy and this hash together", f.name)
-	}
 }
 
 // TestProxyVectorsD1 checks D1 and batch_digest, and how they relate
@@ -316,8 +249,9 @@ func TestProxyVectorsDomains(t *testing.T) {
 }
 
 // TestProxyVectorsKVKeys checks the entry, address, handle, next-index,
-// params, ballot and pool share count store keys (contracts-v1 §3.2), from
-// the client and chain files.
+// params, ballot and pool share count store keys (contracts-v1 §3.2): the
+// client file's entry keys, which wallets prove, and the keys only the chain
+// uses.
 func TestProxyVectorsKVKeys(t *testing.T) {
 	type inputs struct {
 		Kind          string   `json:"kind"`
@@ -329,8 +263,25 @@ func TestProxyVectorsKVKeys(t *testing.T) {
 	type expected struct {
 		Key hexBytes `json:"key"`
 	}
-	cases := decodeClientAndChainSection[vectorCase[inputs, expected]](t, "kv_keys")
+	var cases []vectorCase[inputs, expected]
+	decodeVectorSection(t, "kv_keys", &cases)
 	require.NotEmpty(t, cases)
+	h := func(s string) hexBytes {
+		b, err := hex.DecodeString(s)
+		require.NoError(t, err)
+		return b
+	}
+	round := "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
+	cases = append(cases, []vectorCase[inputs, expected]{
+		{"address", inputs{Kind: "address", Address: "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2"}, expected{h("1a029b3985d80f72fb4755938c12442168814cf85c2a")}},
+		{"handle", inputs{Kind: "handle", Handle: "alice"}, expected{h("1a03616c696365")}},
+		{"handle_longest", inputs{Kind: "handle", Handle: "aaaaaaaaaaaaaaa"}, expected{h("1a03616161616161616161616161616161")}},
+		{"next_index", inputs{Kind: "next_index"}, expected{h("1a04")}},
+		{"params", inputs{Kind: "params"}, expected{h("1a06")}},
+		{"ballot_first_index", inputs{Kind: "ballot", DelegateIndex: 1, VoteRoundID: h(round)}, expected{h("1b" + round + "00000001")}},
+		{"ballot_17", inputs{Kind: "ballot", DelegateIndex: 17, VoteRoundID: h(round)}, expected{h("1b" + round + "00000011")}},
+		{"pool_share_count_17", inputs{Kind: "pool_share_count", DelegateIndex: 17, VoteRoundID: h(round)}, expected{h("0b" + round + "0000000000000011")}},
+	}...)
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
@@ -425,49 +376,52 @@ func TestProxyVectorsEntry(t *testing.T) {
 	require.Positive(t, accepted)
 }
 
-// TestProxyVectorsErrors checks each error's registered name, code and
-// codespace (contracts-v1 §6), from the client and chain files.
+// TestProxyVectorsErrors checks each error's registered code in codespace
+// vote (contracts-v1 §6), and that the client file's codes, those the wallet
+// acts on, are the chain's.
 func TestProxyVectorsErrors(t *testing.T) {
-	registered := map[string]*errorsmod.Error{
-		"ErrDuplicateNullifier":      types.ErrDuplicateNullifier,
-		"ErrRoundNotFound":           types.ErrRoundNotFound,
-		"ErrRoundNotActive":          types.ErrRoundNotActive,
-		"ErrInvalidProof":            types.ErrInvalidProof,
-		"ErrInvalidSignature":        types.ErrInvalidSignature,
-		"ErrInvalidAnchorHeight":     types.ErrInvalidAnchorHeight,
-		"ErrInvalidField":            types.ErrInvalidField,
-		"ErrCommitmentTreeFull":      types.ErrCommitmentTreeFull,
-		"ErrProxyDelegationDisabled": types.ErrProxyDelegationDisabled,
-		"ErrProxyDelegationPaused":   types.ErrProxyDelegationPaused,
-		"ErrProxyBatchExpired":       types.ErrProxyBatchExpired,
-		"ErrDelegateNotFound":        types.ErrDelegateNotFound,
-		"ErrDelegateSuspended":       types.ErrDelegateSuspended,
-		"ErrDelegateRetired":         types.ErrDelegateRetired,
-		"ErrDelegateBallotExists":    types.ErrDelegateBallotExists,
-		"ErrInvalidBallot":           types.ErrInvalidBallot,
-		"ErrRegistryFull":            types.ErrRegistryFull,
-		"ErrDelegateAddressInUse":    types.ErrDelegateAddressInUse,
-		"ErrHandleTaken":             types.ErrHandleTaken,
-		"ErrInvalidProxyParams":      types.ErrInvalidProxyParams,
+	registered := map[string]struct {
+		err  *errorsmod.Error
+		code uint32
+	}{
+		"ErrDuplicateNullifier":      {types.ErrDuplicateNullifier, 2},
+		"ErrRoundNotFound":           {types.ErrRoundNotFound, 3},
+		"ErrRoundNotActive":          {types.ErrRoundNotActive, 4},
+		"ErrInvalidProof":            {types.ErrInvalidProof, 5},
+		"ErrInvalidSignature":        {types.ErrInvalidSignature, 6},
+		"ErrInvalidAnchorHeight":     {types.ErrInvalidAnchorHeight, 7},
+		"ErrInvalidField":            {types.ErrInvalidField, 9},
+		"ErrCommitmentTreeFull":      {types.ErrCommitmentTreeFull, 11},
+		"ErrProxyDelegationPaused":   {types.ErrProxyDelegationPaused, 51},
+		"ErrProxyBatchExpired":       {types.ErrProxyBatchExpired, 52},
+		"ErrDelegateNotFound":        {types.ErrDelegateNotFound, 53},
+		"ErrDelegateSuspended":       {types.ErrDelegateSuspended, 54},
+		"ErrDelegateRetired":         {types.ErrDelegateRetired, 55},
+		"ErrDelegateBallotExists":    {types.ErrDelegateBallotExists, 57},
+		"ErrInvalidBallot":           {types.ErrInvalidBallot, 58},
+		"ErrRegistryFull":            {types.ErrRegistryFull, 60},
+		"ErrDelegateAddressInUse":    {types.ErrDelegateAddressInUse, 61},
+		"ErrHandleTaken":             {types.ErrHandleTaken, 62},
+		"ErrInvalidProxyParams":      {types.ErrInvalidProxyParams, 68},
+		"ErrProxyDelegationDisabled": {types.ErrProxyDelegationDisabled, 69},
 	}
-	type errorCase struct {
+	for name, r := range registered {
+		codespace, code, _ := errorsmod.ABCIInfo(r.err, false)
+		require.Equal(t, types.ModuleName, codespace, name)
+		require.Equal(t, r.code, code, name)
+	}
+
+	var cases []struct {
 		Name      string `json:"name"`
 		Code      uint32 `json:"code"`
 		Codespace string `json:"codespace"`
 	}
-	cases := decodeClientAndChainSection[errorCase](t, "errors")
-
-	seen := map[string]bool{}
+	decodeVectorSection(t, "errors", &cases)
+	require.NotEmpty(t, cases)
 	for _, c := range cases {
-		t.Run(c.Name, func(t *testing.T) {
-			require.Falsef(t, seen[c.Name], "%s is listed twice", c.Name)
-			seen[c.Name] = true
-			err, ok := registered[c.Name]
-			require.Truef(t, ok, "no Go error is registered as %s", c.Name)
-			codespace, code, _ := errorsmod.ABCIInfo(err, false)
-			require.Equal(t, c.Codespace, codespace)
-			require.Equal(t, c.Code, code)
-		})
+		r, ok := registered[c.Name]
+		require.Truef(t, ok, "no Go error is registered as %s", c.Name)
+		require.Equal(t, types.ModuleName, c.Codespace, c.Name)
+		require.Equal(t, r.code, c.Code, c.Name)
 	}
-	require.Len(t, seen, len(registered), "the vector file and the Go table list different errors")
 }

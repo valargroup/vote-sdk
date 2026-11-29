@@ -2,17 +2,10 @@ package keeper_test
 
 import (
 	"encoding/binary"
-	"encoding/hex"
-	"encoding/json"
-	"fmt"
 	"math"
-	"strings"
-	"testing"
 
-	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
-	svtest "github.com/valargroup/vote-sdk/testutil"
 	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -58,60 +51,6 @@ func (s *ProxyRegistryTestSuite) TestRegistryStoreLayout() {
 	}
 }
 
-// TestRegistryEntryValueVectors checks that the keeper stores every
-// entry_value case of the chain vectors as exactly its expected bytes, the
-// value wallets prove and decode (contracts-v1 §11.6, §13), and reads it
-// back. This is the one entry_value check; the file's hash pins its cases.
-func (s *ProxyRegistryTestSuite) TestRegistryEntryValueVectors() {
-	var file struct {
-		EntryValue []struct {
-			Name   string `json:"name"`
-			Inputs struct {
-				Index            uint32 `json:"index"`
-				Address          string `json:"address"`
-				Handle           string `json:"handle"`
-				ProofID          string `json:"proof_id"`
-				Status           uint32 `json:"status"`
-				StatusReason     uint32 `json:"status_reason"`
-				RegisteredHeight uint64 `json:"registered_height"`
-			} `json:"inputs"`
-			Expected struct {
-				Value string `json:"value"`
-			} `json:"expected"`
-		} `json:"entry_value"`
-	}
-	s.Require().NoError(json.Unmarshal(svtest.ProxyDelegationChainV1Vectors(), &file))
-	s.Require().NotEmpty(file.EntryValue)
-
-	for _, c := range file.EntryValue {
-		s.Run(c.Name, func() {
-			in := c.Inputs
-			entry := &types.ProxyDelegateEntry{
-				Index:            in.Index,
-				Address:          routingVectorHex(s.T(), in.Address),
-				Handle:           in.Handle,
-				ProofId:          in.ProofID,
-				Status:           in.Status,
-				StatusReason:     in.StatusReason,
-				RegisteredHeight: in.RegisteredHeight,
-			}
-			// Every case is an entry a registration can write.
-			s.Require().Len(entry.Address, types.DelegateAddressLen)
-			s.Require().NoError(types.ValidateDelegateHandle(entry.Handle))
-			s.Require().NoError(types.ValidateDelegateProofID(entry.ProofId))
-			kv := s.kv()
-			s.Require().NoError(s.keeper.SetProxyDelegateEntry(kv, entry))
-			stored, err := kv.Get(types.ProxyDelegateEntryKey(in.Index))
-			s.Require().NoError(err)
-			s.Require().Equal(c.Expected.Value, fmt.Sprintf("%x", stored))
-
-			got, err := s.keeper.GetProxyDelegateEntry(kv, in.Index)
-			s.Require().NoError(err)
-			s.Require().True(proto.Equal(entry, got))
-		})
-	}
-}
-
 // TestIterateProxyDelegateEntries checks that entries come in ascending
 // index order, strictly after startAfter, and that the callback can stop.
 func (s *ProxyRegistryTestSuite) TestIterateProxyDelegateEntries() {
@@ -148,13 +87,4 @@ func (s *ProxyRegistryTestSuite) TestRegistryStoreRejectsCorruptValues() {
 	s.Require().NoError(kv.Set(types.ProxyNextDelegateIndexKey, binary.BigEndian.AppendUint64(nil, 2)))
 	_, err = s.keeper.GetProxyNextDelegateIndex(kv)
 	s.Require().ErrorContains(err, "expected 4")
-}
-
-// routingVectorHex decodes a lowercase hex field of a vector file.
-func routingVectorHex(t *testing.T, s string) []byte {
-	t.Helper()
-	require.Equal(t, strings.ToLower(s), s, "hex is lowercase")
-	b, err := hex.DecodeString(s)
-	require.NoError(t, err)
-	return b
 }

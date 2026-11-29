@@ -593,34 +593,18 @@ Vizor pins one key per chain and accepts no other:
 
 ## 13. Golden vectors
 
-The vector set is three files. Each has one home repo and is copied wherever another repo checks it. Any change to a file is made together with every copy and every test that pins its hash.
+The vector set is two files. Each has one home repo and is copied wherever another repo checks it. Any change to a file is made together with every copy.
 
-| File | Home | SHA-256 |
-|---|---|---|
-| `proxy_delegation_v1.json`, the client file | zcash_voting, `zcash_vote_delegate/test-vectors/` | `95a301520d2df7e07440d5ca12233bc6443d9a561604641e42f4fca0abb39093` |
-| `proxy_delegation_chain_v1.json`, the chain file | vote-sdk, `testutil/testdata/` | `980180c98e3421b07abf8b38de0465c40ba0a58040e8e6745d0fd922e59dcd76` |
-| `proxy_delegation_circuit_v1.json`, the circuit file | voting-circuits, `test-vectors/` | `6293658ba866a7738f5d34ae5364559938b8f3b3b8175bbd77ac6b3431e5b883` |
+| File | Home |
+|---|---|
+| `proxy_delegation_v1.json`, the client file | zcash_voting, `zcash_vote_delegate/test-vectors/` |
+| `proxy_delegation_circuit_v1.json`, the circuit file | voting-circuits, `test-vectors/` |
 
-**The client file.** Its inputs were written once and are edited by hand. `make delegate-vectors` in zcash_voting recomputes every expected output from its inputs through the crate's public API. Its sections:
-- `d1`: with and without a registration, 1 and 8 DCs; each with `d1` and `batch_digest` (§4.1).
-- `handle`, `proof_id`: canonical and refused X forms (§2.5).
-- `domains`: the prefix-free `SVOTE_` set, four domains (§4.3).
-- `kv_keys`: the entry key the wallet proves (§3.2, §11.6).
-- `entry`: `ProxyDelegateEntry` values with the entry the strict client decoder reads, or its refusal (§11.6).
-- `delegate_address`: the `sv1…` string, the fingerprint and the display form of addresses, and canonical and refused strings (§11.2).
-- `dc_secrets`: `hrk` and `dc_seed` for both layouts (§11.1).
-- `config_domains`: the config family's signing domains (§12.3).
-- `wallet_list_payload`: list fields and a signer seed, giving the payload, the signature and the published document, or the first rule a list breaks (§12.3).
-- `wallet_list_document`: a fetched document with the pinned wallet, chain and keys, giving the verified payload and signer or the error, including a signature that only ZIP-215 accepts (§12.3).
-- `errors`: name, code and codespace of the codes the wallet acts on (§6).
+**The client file.** Its inputs were written once and are edited by hand. `make delegate-vectors` in zcash_voting recomputes every expected output from its inputs through the crate's public API.
 
-**The chain file** is committed, and vote-sdk's tests recompute every expected value from its inputs, so changing its format means editing the file. `entry_value` holds `ProxyDelegateEntry` values as the chain stores them, each address as 20 bytes of lowercase hex. `routing` holds ρ derivations and the identity-C1 case they block (§5.6). `kv_keys` and `errors` hold the store keys and error codes only the chain uses, in the client file's shape (§3.2, §6).
+**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a wallet list row whose address is not canonical); each implementation still checks the specific cause in its own tests.
 
-**The circuit file** holds `zkp4_instance`, the public-input packing with and without a registration (anchor 0), and `share_secrets`: for given `dc_seed`, `w` and layout, the PRF outputs, the 16 shares, their El Gamal randomness and blinds (§10).
-
-**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address in the client file is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a wallet list row whose address is not canonical); each implementation still checks the specific cause in its own tests.
-
-**vote-sdk's copies** live in `testutil/testdata/`. Of the client and circuit files vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets`, and the circuit file's `zkp4_instance`. `x/vote/types/proxy_vectors_test.go` pins each copy's own SHA-256.
+**vote-sdk's copies** live in `testutil/testdata/`. vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets`, and the circuit file's `zkp4_instance`. The store keys, error codes and routing cases only the chain uses are tables in vote-sdk's Go tests.
 
 ## 14. Shared crate
 
