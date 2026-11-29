@@ -451,6 +451,7 @@ The reader proves a key in the `vote` store with an IAVL existence or non-existe
 | Governance nullifier | `[0x01, 0x00] || round(32) || nf(32)` | exactly `[1]` | Availability |
 | Registry entry | `0x1A 0x01 || u32be(d)`, `d ≥ 1` | 1 to 65,536 bytes | The pre-proving check (§11.11) |
 
+- **Host.** Registry entries are proven by the same vote chain RPC host as governance nullifiers: the one compiled into the wallet, or on regtest the local endpoint the participation check uses.
 - **Absence.** An entry proven absent is `NotFound`.
 - **Decoding.** zcash_voting decodes an entry as `ProxyDelegateEntry`. It accepts only the deterministic encoding and refuses unknown fields, field 3 included, so adding a field to the chain record is a contract change.
 - **Batching.** One evidence answer may prove up to 8 entries.
@@ -516,21 +517,6 @@ Vizor has no delegate mode. A delegate uses the admin page with its Keplr accoun
 - **Status.** The page reads the account's entry with `GET /delegates/by-address/{sv1…}` (§8). A CheckTx code of 0 means only that the transaction was accepted. Code 57 counts as success only when the round's ballot list shows the stored ballot.
 
 ## 12. Off-chain formats
-
-### 12.1 Dynamic config extension
-
-```json
-"extensions": {
-  "proxy_delegation_v1": {
-    "proof_rpc_urls": ["https://<rpc-a>", "https://<rpc-b>"]
-  }
-}
-```
-
-- **Unsigned.** The URL list is an unsigned wrapper field of at least two distinct https URLs. Config CI checks the shape.
-- **Other members.** Wallets ignore members of the extension they do not know; config CI refuses them.
-- **Name.** The key's `v1` is the chain's proxy delegation version (capability field 4).
-- **Wallet list URL.** It is not here. It comes from the wallet build (§12.3).
 
 ### 12.3 Wallet list (`<env>/wallets/<wallet_id>/list.json`)
 
