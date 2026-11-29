@@ -1,7 +1,7 @@
 {
   "format": "proxy_delegation_chain_v1",
   "contract": "Proxy delegation contracts, version 1, section 13",
-  "generator": "vote-sdk: written by hand, and vote-sdk's tests recompute every expected value from its inputs. Seeded bytes are BLAKE2b-256(\"vote-sdk proxy chain vectors v1/\" || label), unkeyed, for a label naming the section, case and field (for example \"entry_value/active/address\"). Each address is the first 20 bytes of its seeded bytes, as lowercase hex; each routing vote_round_id is its seeded bytes with the top two bits cleared, a canonical Pallas field encoding; and routing's ea_sk and ciphertext randomness are curvey's ScalarPallas.Hash of their seeded bytes. The rest are literals. entry_value.expected.value is the entry's deterministic protobuf encoding, the bytes the chain stores at 0x1A 0x01 u32be(index) (contracts-v1 §3.2). routing.expected is keeper.RerandomizeRoutedBucket's output (contracts-v1 §5.6). combined and final are MarshalCiphertext encodings (compressed C1 || C2, the identity as 32 zero bytes), ea_pk is a compressed point, and ea_sk and rho are 32-byte little-endian scalars; ea_sk is given only so tests can decrypt.",
+  "generator": "vote-sdk: written by hand, and vote-sdk's tests recompute every expected value from its inputs. Seeded bytes are BLAKE2b-256(\"vote-sdk proxy chain vectors v1/\" || label), unkeyed, for a label naming the section, case and field (for example \"entry_value/active/address\"). Each address is the first 20 bytes of its seeded bytes, as lowercase hex; each routing vote_round_id is its seeded bytes with the top two bits cleared, a canonical Pallas field encoding; and routing's ea_sk and ciphertext randomness are curvey's ScalarPallas.Hash of their seeded bytes. The rest are literals. entry_value.expected.value is the entry's deterministic protobuf encoding, the bytes the chain stores at 0x1A 0x01 u32be(index) (contracts-v1 §3.2). routing.expected is keeper.RerandomizeRoutedBucket's output (contracts-v1 §5.6). combined and final are MarshalCiphertext encodings (compressed C1 || C2, the identity as 32 zero bytes), ea_pk is a compressed point, and ea_sk and rho are 32-byte little-endian scalars; ea_sk is given only so tests can decrypt. kv_keys and errors hold the store keys and error codes only the chain uses, moved unchanged from the client file (contracts-v1 §13); their address input is its sv1 string.",
   "entry_value": [
     {
       "name": "active",
@@ -169,6 +169,176 @@
         "rho": "8cb920e20cd35c2ae9ec74367d194e25e1eb8a6bd8a9eff1d5397169fd3b420f",
         "final": "b03afcc5e1ade5de4196a9a26ac4476836fabf0fbabe20f5ab37ffbd6784b7375949428d7b645464e74064324a2fb01e111101261af3093d358ff7b6e40c699e"
       }
+    }
+  ],
+  "kv_keys": [
+    {
+      "name": "address",
+      "inputs": {
+        "kind": "address",
+        "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2"
+      },
+      "expected": {
+        "key": "1a029b3985d80f72fb4755938c12442168814cf85c2a"
+      }
+    },
+    {
+      "name": "handle",
+      "inputs": {
+        "kind": "handle",
+        "handle": "alice"
+      },
+      "expected": {
+        "key": "1a03616c696365"
+      }
+    },
+    {
+      "name": "handle_longest",
+      "inputs": {
+        "kind": "handle",
+        "handle": "aaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "key": "1a03616161616161616161616161616161"
+      }
+    },
+    {
+      "name": "next_index",
+      "inputs": {
+        "kind": "next_index"
+      },
+      "expected": {
+        "key": "1a04"
+      }
+    },
+    {
+      "name": "params",
+      "inputs": {
+        "kind": "params"
+      },
+      "expected": {
+        "key": "1a06"
+      }
+    },
+    {
+      "name": "ballot_first_index",
+      "inputs": {
+        "kind": "ballot",
+        "delegate_index": 1,
+        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
+      },
+      "expected": {
+        "key": "1bc142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e1712800000001"
+      }
+    },
+    {
+      "name": "ballot_17",
+      "inputs": {
+        "kind": "ballot",
+        "delegate_index": 17,
+        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
+      },
+      "expected": {
+        "key": "1bc142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e1712800000011"
+      }
+    },
+    {
+      "name": "pool_share_count_17",
+      "inputs": {
+        "kind": "pool_share_count",
+        "delegate_index": 17,
+        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
+      },
+      "expected": {
+        "key": "0bc142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e171280000000000000011"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "name": "ErrRoundNotFound",
+      "code": 3,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrRoundNotActive",
+      "code": 4,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrInvalidProof",
+      "code": 5,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrInvalidSignature",
+      "code": 6,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrInvalidAnchorHeight",
+      "code": 7,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrInvalidField",
+      "code": 9,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrCommitmentTreeFull",
+      "code": 11,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrDelegateNotFound",
+      "code": 53,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrDelegateSuspended",
+      "code": 54,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrDelegateRetired",
+      "code": 55,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrDelegateBallotExists",
+      "code": 57,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrInvalidBallot",
+      "code": 58,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrRegistryFull",
+      "code": 60,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrDelegateAddressInUse",
+      "code": 61,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrHandleTaken",
+      "code": 62,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrInvalidProxyParams",
+      "code": 68,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrProxyDelegationDisabled",
+      "code": 69,
+      "codespace": "vote"
     }
   ]
 }

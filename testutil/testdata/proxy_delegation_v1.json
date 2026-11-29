@@ -410,87 +410,6 @@
       "expected": {
         "key": "1a0140000000"
       }
-    },
-    {
-      "name": "address",
-      "inputs": {
-        "kind": "address",
-        "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2"
-      },
-      "expected": {
-        "key": "1a029b3985d80f72fb4755938c12442168814cf85c2a"
-      }
-    },
-    {
-      "name": "handle",
-      "inputs": {
-        "kind": "handle",
-        "handle": "alice"
-      },
-      "expected": {
-        "key": "1a03616c696365"
-      }
-    },
-    {
-      "name": "handle_longest",
-      "inputs": {
-        "kind": "handle",
-        "handle": "aaaaaaaaaaaaaaa"
-      },
-      "expected": {
-        "key": "1a03616161616161616161616161616161"
-      }
-    },
-    {
-      "name": "next_index",
-      "inputs": {
-        "kind": "next_index"
-      },
-      "expected": {
-        "key": "1a04"
-      }
-    },
-    {
-      "name": "params",
-      "inputs": {
-        "kind": "params"
-      },
-      "expected": {
-        "key": "1a06"
-      }
-    },
-    {
-      "name": "ballot_first_index",
-      "inputs": {
-        "kind": "ballot",
-        "delegate_index": 1,
-        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
-      },
-      "expected": {
-        "key": "1bc142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e1712800000001"
-      }
-    },
-    {
-      "name": "ballot_17",
-      "inputs": {
-        "kind": "ballot",
-        "delegate_index": 17,
-        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
-      },
-      "expected": {
-        "key": "1bc142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e1712800000011"
-      }
-    },
-    {
-      "name": "pool_share_count_17",
-      "inputs": {
-        "kind": "pool_share_count",
-        "delegate_index": 17,
-        "vote_round_id": "c142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e17128"
-      },
-      "expected": {
-        "key": "0bc142ce6987b7d2b1133e86ebf059fc97f80c65d36825adc7febbef6694e171280000000000000011"
-      }
     }
   ],
   "entry": [
@@ -619,7 +538,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "Truncated"
+        "error": "Malformed"
       }
     },
     {
@@ -629,7 +548,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "UnknownField"
+        "error": "NonCanonical"
       }
     },
     {
@@ -639,7 +558,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "UnknownField"
+        "error": "NonCanonical"
       }
     },
     {
@@ -649,7 +568,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "WrongWireType"
+        "error": "Malformed"
       }
     },
     {
@@ -659,7 +578,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "IntegerOverflow"
+        "error": "InvalidValue"
       }
     },
     {
@@ -669,7 +588,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "IntegerOverflow"
+        "error": "NonCanonical"
       }
     },
     {
@@ -679,7 +598,7 @@
       },
       "expected": {
         "entry": null,
-        "error": "MalformedVarint"
+        "error": "Malformed"
       }
     },
     {
@@ -950,11 +869,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -973,10 +887,10 @@
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a0000000002001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "930b4168118ec0e0b726d5f9d0e749fb917f694f2f300ecb67fd13ec5934872756009e36b08658a9a087c1e9526772960e28d3f0e289e5a0588340da7debeb08",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "signature": "90085031859bd58b42a607049f1cedad93f94e0c0ce3a5dc2d904c8ea3c4703ae2d67a71664d84d5c6f8ac0e96c9ecf90be7f1e2341aa0a1f481fef08b024505",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "error": null
       }
     },
@@ -987,54 +901,15 @@
         "chain_id": "zvote-1",
         "version": 2,
         "issued_at": 1790000000,
-        "reserved_names": [],
         "delegates": [],
         "signer_key_id": "valargroup",
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310200000000000000803bb16a0000000000000000",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310200000000000000803bb16a000000000000",
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "ced28896ac66696b4a8f94f8e655d5f574509bac1ac54c71d21909472b243cb95ee101dda2871190a86bd9f14ad519b250db2d3c44526e78b5c05dfa3afcd00f",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 2,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [],\n  \"delegates\": [],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"ztKIlqxmaWtKj5T45lXV9XRQm6waxUxx0hkJRyskPLle4QHdoocRkKhr2fFK1RmyUNstPERSbni1wF36OvzQDw==\"\n    }\n  ]\n}\n",
-        "error": null
-      }
-    },
-    {
-      "name": "reserved_names_up_to_64_bytes",
-      "inputs": {
-        "wallet_id": "vizor",
-        "chain_id": "zvote-1",
-        "version": 1,
-        "issued_at": 1790000000,
-        "reserved_names": [
-          "a_b-c",
-          "_",
-          "-",
-          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
-        ],
-        "delegates": [
-          {
-            "index": 17,
-            "handle": "alice",
-            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
-            "name": "Alice Example"
-          },
-          {
-            "index": 23,
-            "handle": "bob_dev",
-            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
-            "name": "Bób Ñandú"
-          }
-        ],
-        "signer_key_id": "valargroup",
-        "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
-      },
-      "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a00000000040005615f622d63015f012d407a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
-        "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "23ceb3f032be61c82b8420d0e1a1cf896a6c8bc505195de17a1210444ebeb7ca68f172893ef9017d758c49c0daef9d62160f59d5889b0c349d3af66a574cb505",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"a_b-c\",\n    \"_\",\n    \"-\",\n    \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"I86z8DK+YcgrhCDQ4aHPiWpsi8UFGV3hehIQRE6+t8po8XKJPvkBfXWMScDa751iFg9Z1YibDDSdOvZqV0y1BQ==\"\n    }\n  ]\n}\n",
+        "signature": "f4a433e0471a6a7b66f5bed3bed7fdd62a80ce199388e90a08af963b4204ea95fc919000808e8dd1ec1845911dd34360470ad93e2ea4b63dc72ffa5eddbd2506",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 2,\n  \"issued_at\": 1790000000,\n  \"delegates\": [],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"9KQz4Ecaantm9b7Tvtf91iqAzhmTiOkKCK+WO0IE6pX8kZAAgI6N0ewYRZEd00NgRwrZPi6ktj3HL/pe3b0lBg==\"\n    }\n  ]\n}\n",
         "error": null
       }
     },
@@ -1045,11 +920,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1068,10 +938,10 @@
         "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b01c8f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a0000000002001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b01c8f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3f09f97b3",
         "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": "cbf93ecd0f9724a237a06f46e15adfd9510f27978f1546315e88caad33662751b70b1ddba5b4e3e5bd3ee9b94cfe9bea94dbff8fb9ad1976f73f11011a69d103",
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"y/k+zQ+XJKI3oG9G4Vrf2VEPJ5ePFUYxXojKrTNmJ1G3Cx3bpbTj5b0+6blM/pvqlNv/j7mtGXb3PxEBGmnRAw==\"\n    }\n  ]\n}\n",
+        "signature": "cebbcf8bfd80de14c6fc244e094d9de532e11e83c9e5761774cc71906db878f331bb9d310bb573497d96cf278d8a59bd377e8f243b2f90dc3a977ce0ed9b5808",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳🗳\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zrvPi/2A3hTG/CROCU2d5TLhHoPJ5XYXdMxxkG24ePMxu50xC7VzSX2WzyeNilm9N36PJDsvkNw6l3zg7ZtYCA==\"\n    }\n  ]\n}\n",
         "error": null
       }
     },
@@ -1082,11 +952,6 @@
         "chain_id": "zvote-1",
         "version": 0,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1119,11 +984,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 0,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1156,11 +1016,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1193,11 +1048,6 @@
         "chain_id": "zvote 1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1224,124 +1074,12 @@
       }
     },
     {
-      "name": "reserved_name_uppercase",
-      "inputs": {
-        "wallet_id": "vizor",
-        "chain_id": "zvote-1",
-        "version": 1,
-        "issued_at": 1790000000,
-        "reserved_names": [
-          "Zcash"
-        ],
-        "delegates": [
-          {
-            "index": 17,
-            "handle": "alice",
-            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
-            "name": "Alice Example"
-          },
-          {
-            "index": 23,
-            "handle": "bob_dev",
-            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
-            "name": "Bób Ñandú"
-          }
-        ],
-        "signer_key_id": "valargroup",
-        "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
-      },
-      "expected": {
-        "payload": null,
-        "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": null,
-        "document": null,
-        "error": "InvalidReservedName"
-      }
-    },
-    {
-      "name": "reserved_name_of_65_bytes",
-      "inputs": {
-        "wallet_id": "vizor",
-        "chain_id": "zvote-1",
-        "version": 1,
-        "issued_at": 1790000000,
-        "reserved_names": [
-          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
-        ],
-        "delegates": [
-          {
-            "index": 17,
-            "handle": "alice",
-            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
-            "name": "Alice Example"
-          },
-          {
-            "index": 23,
-            "handle": "bob_dev",
-            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
-            "name": "Bób Ñandú"
-          }
-        ],
-        "signer_key_id": "valargroup",
-        "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
-      },
-      "expected": {
-        "payload": null,
-        "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": null,
-        "document": null,
-        "error": "InvalidReservedName"
-      }
-    },
-    {
-      "name": "reserved_name_repeated",
-      "inputs": {
-        "wallet_id": "vizor",
-        "chain_id": "zvote-1",
-        "version": 1,
-        "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "zodl",
-          "zcash"
-        ],
-        "delegates": [
-          {
-            "index": 17,
-            "handle": "alice",
-            "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
-            "name": "Alice Example"
-          },
-          {
-            "index": 23,
-            "handle": "bob_dev",
-            "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
-            "name": "Bób Ñandú"
-          }
-        ],
-        "signer_key_id": "valargroup",
-        "signer_secret_seed": "886accc8fe382075bf6452af618dfd18eb4a1ffc5d801f2458b67362d168cb8d"
-      },
-      "expected": {
-        "payload": null,
-        "signer_key": "7d678752b0cb35541f72eef1a54c6a1fe30691cf41cef4590a3cb43d655bc5ac",
-        "signature": null,
-        "document": null,
-        "error": "RepeatedReservedName"
-      }
-    },
-    {
       "name": "index_zero",
       "inputs": {
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 0,
@@ -1374,11 +1112,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 23,
@@ -1411,11 +1144,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1448,11 +1176,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1485,11 +1208,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1522,11 +1240,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1559,11 +1272,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1596,11 +1304,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1633,11 +1336,6 @@
         "chain_id": "zvote-1",
         "version": 0,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1670,11 +1368,6 @@
         "chain_id": "zvote-1",
         "version": 1,
         "issued_at": 1790000000,
-        "reserved_names": [
-          "zcash",
-          "electriccoin",
-          "zodl"
-        ],
         "delegates": [
           {
             "index": 17,
@@ -1705,7 +1398,7 @@
     {
       "name": "pinned_key_verifies",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1716,7 +1409,7 @@
         ]
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a0000000002001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signed_by": "valargroup",
         "error": null
       }
@@ -1724,7 +1417,7 @@
     {
       "name": "second_signature_is_pinned",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zFNVo+QjOg0smKdn45eEVazXmMkQi1RFV1BHNV5gLpT/ognkfqkIZTVuME7M1X+fICTRb412dhAlCL3tR+20Cw==\"\n    },\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"nLinQ02gUGx9v5KUsI1wxhC6IlZJzCauuu3gApW+nSbKNY0QpOKJ/BQR0nuatT+l29lza1hKc1HbEMebdLhrAg==\"\n    },\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1735,7 +1428,7 @@
         ]
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a0000000002001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signed_by": "valargroup",
         "error": null
       }
@@ -1743,7 +1436,7 @@
     {
       "name": "only_another_trusted_key",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zFNVo+QjOg0smKdn45eEVazXmMkQi1RFV1BHNV5gLpT/ognkfqkIZTVuME7M1X+fICTRb412dhAlCL3tR+20Cw==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"tachyon\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"nLinQ02gUGx9v5KUsI1wxhC6IlZJzCauuu3gApW+nSbKNY0QpOKJ/BQR0nuatT+l29lza1hKc1HbEMebdLhrAg==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1762,7 +1455,7 @@
     {
       "name": "pinned_key_id_other_key",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"zFNVo+QjOg0smKdn45eEVazXmMkQi1RFV1BHNV5gLpT/ognkfqkIZTVuME7M1X+fICTRb412dhAlCL3tR+20Cw==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"nLinQ02gUGx9v5KUsI1wxhC6IlZJzCauuu3gApW+nSbKNY0QpOKJ/BQR0nuatT+l29lza1hKc1HbEMebdLhrAg==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1781,7 +1474,7 @@
     {
       "name": "name_edited_after_signing",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Exampl3\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Exampl3\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1800,7 +1493,7 @@
     {
       "name": "address_swapped_after_signing",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1819,7 +1512,7 @@
     {
       "name": "other_wallet",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "zodl",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1838,7 +1531,7 @@
     {
       "name": "other_chain",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "svote-1",
         "pinned_keys": [
@@ -1857,7 +1550,7 @@
     {
       "name": "field_rule_before_other_chain",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 0,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 0,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "svote-1",
         "pinned_keys": [
@@ -1876,7 +1569,7 @@
     {
       "name": "unsupported_format",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v2\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v2\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1895,7 +1588,7 @@
     {
       "name": "unknown_field",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"note\": \"x\",\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"note\": \"x\",\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1914,7 +1607,7 @@
     {
       "name": "unknown_row_field",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"reviewed_keys\": [],\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"reviewed_keys\": [],\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1933,7 +1626,7 @@
     {
       "name": "repeated_key",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"version\": 2,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"version\": 2,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1952,7 +1645,7 @@
     {
       "name": "row_without_address",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCA==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBQ==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1971,7 +1664,7 @@
     {
       "name": "non_canonical_signature",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kwtBaBGOwOC3JtX50OdJ+5F/aU8vMA7LZ/0T7Fk0hydWAJ42sIZYqaCHwelSZ3KWDijT8OKJ5aBYg0DafevrCB==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"kAhQMYWb1YtCpgcEnxztrZP5TgwM46XcLZBMjqPEcDri1npxZk2E1cb4rA6Wyez5C+fx4jQaoKH0gf7wiwJFBR==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -1990,7 +1683,7 @@
     {
       "name": "torsion_in_commitment_verifies",
       "inputs": {
-        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"reserved_names\": [\n    \"zcash\",\n    \"electriccoin\",\n    \"zodl\"\n  ],\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"hjRK18vwx9wxaAis6qTTGvkiWV3hQ4I7gFS1OGwk9IhNva8U6pIU/K3HTRrUbzRbMq2Wx6KZ1KYEl5WOkJS3Dw==\"\n    }\n  ]\n}\n",
+        "document": "{\n  \"format\": \"zcash-vote-wallet-list/v1\",\n  \"wallet_id\": \"vizor\",\n  \"chain_id\": \"zvote-1\",\n  \"version\": 1,\n  \"issued_at\": 1790000000,\n  \"delegates\": [\n    {\n      \"index\": 17,\n      \"handle\": \"alice\",\n      \"address\": \"sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\",\n      \"name\": \"Alice Example\"\n    },\n    {\n      \"index\": 23,\n      \"handle\": \"bob_dev\",\n      \"address\": \"sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05\",\n      \"name\": \"Bób Ñandú\"\n    }\n  ],\n  \"signatures\": [\n    {\n      \"key_id\": \"valargroup\",\n      \"alg\": \"ed25519\",\n      \"sig\": \"W7JMUUNMrWJDwMmacGo4imvO3d4gqV3p4BToUC80OCX+7OS2qlhqBK8B3yVrst1htzeueadMkKj6JixvxQrzAA==\"\n    }\n  ]\n}\n",
         "wallet_id": "vizor",
         "chain_id": "zvote-1",
         "pinned_keys": [
@@ -2001,7 +1694,7 @@
         ]
       },
       "expected": {
-        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a000000000300057a636173680c656c656374726963636f696e047a6f646c02001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
+        "payload": "7a636173682d736869656c6465642d766f74653a77616c6c65742d6c6973743a76310576697a6f72077a766f74652d310100000000000000803bb16a0000000002001100000005616c6963659b3985d80f72fb4755938c12442168814cf85c2a0d416c696365204578616d706c651700000007626f625f646576c83068fde4bce4c296d475c8a2217f4fa7324b010c42c3b36220c391616e64c3ba",
         "signed_by": "valargroup",
         "error": null
       }
@@ -2014,41 +1707,6 @@
       "codespace": "vote"
     },
     {
-      "name": "ErrRoundNotFound",
-      "code": 3,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrRoundNotActive",
-      "code": 4,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidProof",
-      "code": 5,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidSignature",
-      "code": 6,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidAnchorHeight",
-      "code": 7,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidField",
-      "code": 9,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrCommitmentTreeFull",
-      "code": 11,
-      "codespace": "vote"
-    },
-    {
       "name": "ErrProxyDelegationPaused",
       "code": 51,
       "codespace": "vote"
@@ -2056,56 +1714,6 @@
     {
       "name": "ErrProxyBatchExpired",
       "code": 52,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrDelegateNotFound",
-      "code": 53,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrDelegateSuspended",
-      "code": 54,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrDelegateRetired",
-      "code": 55,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrDelegateBallotExists",
-      "code": 57,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidBallot",
-      "code": 58,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrRegistryFull",
-      "code": 60,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrDelegateAddressInUse",
-      "code": 61,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrHandleTaken",
-      "code": 62,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrInvalidProxyParams",
-      "code": 68,
-      "codespace": "vote"
-    },
-    {
-      "name": "ErrProxyDelegationDisabled",
-      "code": 69,
       "codespace": "vote"
     }
   ]

@@ -53,23 +53,41 @@ type vectorCase[I, E any] struct {
 	Expected E      `json:"expected"`
 }
 
-// proxyVectorSections returns the top-level sections of the vector file.
-func proxyVectorSections(t *testing.T) map[string]json.RawMessage {
+// proxyVectorSections returns the top-level sections of a vector file.
+func proxyVectorSections(t *testing.T, file []byte) map[string]json.RawMessage {
 	t.Helper()
 	var sections map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(svtest.ProxyDelegationV1Vectors(), &sections))
+	require.NoError(t, json.Unmarshal(file, &sections))
 	return sections
 }
 
-// decodeVectorSection decodes section name into out, rejecting fields that
-// out does not model, and fails if the section is absent.
-func decodeVectorSection(t *testing.T, name string, out any) {
+// decodeSection decodes section name of a vector file into out, rejecting
+// fields that out does not model, and fails if the section is absent.
+func decodeSection(t *testing.T, file []byte, name string, out any) {
 	t.Helper()
-	raw, ok := proxyVectorSections(t)[name]
+	raw, ok := proxyVectorSections(t, file)[name]
 	require.Truef(t, ok, "vector section %q is missing", name)
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	require.NoErrorf(t, dec.Decode(out), "decode vector section %q", name)
+}
+
+// decodeVectorSection decodes section name of the client file into out (see
+// decodeSection).
+func decodeVectorSection(t *testing.T, name string, out any) {
+	t.Helper()
+	decodeSection(t, svtest.ProxyDelegationV1Vectors(), name, out)
+}
+
+// decodeClientAndChainSection decodes the cases of section name from the
+// client file, then those the chain file adds: the kv_keys and errors that
+// only the chain uses live in the chain file (contracts-v1 §13).
+func decodeClientAndChainSection[C any](t *testing.T, name string) []C {
+	t.Helper()
+	var client, chain []C
+	decodeVectorSection(t, name, &client)
+	decodeSection(t, svtest.ProxyDelegationChainV1Vectors(), name, &chain)
+	return append(client, chain...)
 }
 
 // requireHex fails unless got equals want, comparing hex for readable diffs.
@@ -88,7 +106,7 @@ func requireHex(t *testing.T, want, got []byte, msgAndArgs ...any) {
 // and the UI read delegate_address, config_domains and the wallet list
 // sections.
 func TestProxyVectorSectionsAreAllHandled(t *testing.T) {
-	sections := proxyVectorSections(t)
+	sections := proxyVectorSections(t, svtest.ProxyDelegationV1Vectors())
 	var format string
 	require.NoError(t, json.Unmarshal(sections["format"], &format))
 	require.Equal(t, "proxy_delegation_v1", format)
@@ -111,8 +129,8 @@ func TestProxyVectorFilesAreFrozen(t *testing.T) {
 		file []byte
 		want string
 	}{
-		{"proxy_delegation_v1.json", svtest.ProxyDelegationV1Vectors(), "df5b6bad0a16c7514e4357802f95651b6ae4e49fc79d5e88fd2ace91a1c28fe2"},
-		{"proxy_delegation_chain_v1.json", svtest.ProxyDelegationChainV1Vectors(), "cbeaa12d18039607950516aa06cd511e24aac9300152ea3d9dc74b61ba6c8fbf"},
+		{"proxy_delegation_v1.json", svtest.ProxyDelegationV1Vectors(), "449b3131cb320ff62a9387fa2b8b7706739a43703a4c85a6938f0b5dfac78eb8"},
+		{"proxy_delegation_chain_v1.json", svtest.ProxyDelegationChainV1Vectors(), "980180c98e3421b07abf8b38de0465c40ba0a58040e8e6745d0fd922e59dcd76"},
 		{"proxy_delegation_circuit_v1.json", svtest.ProxyDelegationCircuitV1Vectors(), "9c14cd2ed3ee10e6d8381f6c11c8e5a1fb0d10bb64a6cc367fb4ba2729fc1c69"},
 	} {
 		sum := sha256.Sum256(f.file)
@@ -275,7 +293,8 @@ func TestProxyVectorsDomains(t *testing.T) {
 }
 
 // TestProxyVectorsKVKeys checks the entry, address, handle, next-index,
-// params, ballot and pool share count store keys (contracts-v1 §3.2).
+// params, ballot and pool share count store keys (contracts-v1 §3.2), from
+// the client and chain files.
 func TestProxyVectorsKVKeys(t *testing.T) {
 	type inputs struct {
 		Kind          string   `json:"kind"`
@@ -287,8 +306,7 @@ func TestProxyVectorsKVKeys(t *testing.T) {
 	type expected struct {
 		Key hexBytes `json:"key"`
 	}
-	var cases []vectorCase[inputs, expected]
-	decodeVectorSection(t, "kv_keys", &cases)
+	cases := decodeClientAndChainSection[vectorCase[inputs, expected]](t, "kv_keys")
 	require.NotEmpty(t, cases)
 
 	for _, c := range cases {
@@ -385,7 +403,7 @@ func TestProxyVectorsEntry(t *testing.T) {
 }
 
 // TestProxyVectorsErrors checks each error's registered name, code and
-// codespace (contracts-v1 §6).
+// codespace (contracts-v1 §6), from the client and chain files.
 func TestProxyVectorsErrors(t *testing.T) {
 	registered := map[string]*errorsmod.Error{
 		"ErrDuplicateNullifier":      types.ErrDuplicateNullifier,
@@ -409,12 +427,12 @@ func TestProxyVectorsErrors(t *testing.T) {
 		"ErrHandleTaken":             types.ErrHandleTaken,
 		"ErrInvalidProxyParams":      types.ErrInvalidProxyParams,
 	}
-	var cases []struct {
+	type errorCase struct {
 		Name      string `json:"name"`
 		Code      uint32 `json:"code"`
 		Codespace string `json:"codespace"`
 	}
-	decodeVectorSection(t, "errors", &cases)
+	cases := decodeClientAndChainSection[errorCase](t, "errors")
 
 	seen := map[string]bool{}
 	for _, c := range cases {
