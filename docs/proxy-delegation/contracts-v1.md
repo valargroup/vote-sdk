@@ -491,7 +491,7 @@ A choice carries what the user picked: `{delegate_index, percent_bps, handle, ad
 | `Retired` | The proven entry is RETIRED |
 | `Ok` | The proven entry is ACTIVE with exactly the choice's `address` and `handle` |
 
-Commit refuses unless every verdict is `Ok`.
+Commit refuses unless every verdict is `Ok`. The check takes only the choices, the proofs and the verified wallet list (§15.1).
 
 **Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry. Reviewed status is recomputed from the proven values.
 
@@ -630,7 +630,17 @@ The vector set is three files. Each has one home repo and is copied wherever ano
 
 ### 15.1 Client API
 
-zcash_voting's `wire` module defines the client types, and Vizor's bridge exposes them to Dart as they are. This contract fixes what they mean across repos:
+zcash_voting's `wire` module defines the client types, and Vizor's bridge exposes them to Dart as they are. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. In round order:
+
+- **Registry cache.** The host fetches `proxy::registry::registry_path()`, which asks for `limit=2000` (`REGISTRY_LIMIT`), and reads the answer with `RegistryCache::from_response(chain_id, status, body)`, which refuses an answer that reports a next page (§11.10).
+- **Wallet list.** `registry::resolve_wallet_list(pin, document, stored)` checks a fetched document against the wallet's `WalletListPin` and its stored list, and answers a `WalletListResolution` whose `update` is a `WalletListUpdate`: `Adopted`, `Unchanged`, `Older`, `ConflictingPayload` or `Rejected` (§12.3).
+- **Finding a delegate.** A `RegistryView` over the cache and the verified list browses (`ProxyDelegateBrowse`), searches handles (`ProxyDelegateListing`) and answers a paste or scan with a `DelegateLookup`, whose `DelegateLookupKind` is `Found` with its listing, `NotFound` or `Unrecognized` (§11.10).
+- **Availability.** `proxy::availability` answers a `ProxyAvailability`: its `ProxyAvailabilityKind` is one of the results of §11.4, and `used_elsewhere` qualifies `AlreadyVoted`.
+- **Confirm.** `registry::confirm_proof_requests(request)` names the entries to prove, and `registry::check_delegates(context, request, proven)` answers one `ConfirmedDelegate` per choice: its `DelegateCheck` verdict and, once proven, the listing from the proven entry (§11.11). The `ConfirmContext` holds only the verified wallet list.
+- **Preview and commit.** `proxy::preview` plans a request. `proxy::commit` takes the confirmed preview, the verdicts and the round hotkey's secret, from which every slot nullifier derives, and writes each slot's whole plan in the allocation's transaction.
+- **Status.** The host fetches `proxy::delegate_ballots_path(round_id)`, the round's whole ballot list with `limit=2000`, and reads it with `DelegateBallotList::from_response`, which also refuses a next page. `proxy::progress` and `proxy::status` read the chosen delegates' ballots from that list, so the server never learns whom the delegator follows. Each delegation's ballot is a `DelegateBallotView`: a `DelegateBallotKind` and, once submitted, its options.
+
+The types mean the same across repos:
 
 - **Availability** is one of the results of §11.4.
 - **A choice** is `{delegate_index, percent_bps, handle, address}`, filled from what the user picked: the delegate's index, its share in basis points, and the handle and address the wallet showed for it. A wallet picks 1 to 8 delegates. The choices' shares total at most 10,000, and the rest is kept for the user's own vote.
