@@ -16,7 +16,7 @@ import { parseWalletListDraft, walletListPayload } from "../utils/walletList";
 const VECTOR = clientVectors.wallet_list_payload[0];
 const DOCUMENT = VECTOR.expected.document!;
 const LIST = parseWalletListDraft(DOCUMENT).list;
-const SEED = Uint8Array.from(VECTOR.inputs.signer_secret_seed.match(/../g)!, (byte) => parseInt(byte, 16));
+const SEED = Uint8Array.from(VECTOR.inputs.signer_secret_seed!.match(/../g)!, (byte) => parseInt(byte, 16));
 
 vi.mock("../api/chain", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/chain")>();

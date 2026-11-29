@@ -123,11 +123,6 @@ func TestWalletListPayloadVectors(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			in, want := c.Inputs, c.Expected
-			priv := ed25519.NewKeyFromSeed(mustDecodeHex(t, in.SignerSecretSeed, ed25519.SeedSize))
-			pub := priv.Public().(ed25519.PublicKey)
-			if got := hex.EncodeToString(pub); got != want.SignerKey {
-				t.Fatalf("signer key = %s, want %s", got, want.SignerKey)
-			}
 			list := WalletList{WalletID: in.WalletID, ChainID: in.ChainID, Version: in.Version, IssuedAt: in.IssuedAt, Delegates: in.Delegates}
 			payload, err := list.Payload()
 			ruleErr := errorName(t, err)
@@ -145,6 +140,11 @@ func TestWalletListPayloadVectors(t *testing.T) {
 			}
 			if want.Payload == nil || want.Signature == nil || want.Document == nil {
 				t.Fatal("a success case must carry a payload, signature and document")
+			}
+			priv := ed25519.NewKeyFromSeed(mustDecodeHex(t, in.SignerSecretSeed, ed25519.SeedSize))
+			pub := priv.Public().(ed25519.PublicKey)
+			if got := hex.EncodeToString(pub); got != want.SignerKey {
+				t.Fatalf("signer key = %s, want %s", got, want.SignerKey)
 			}
 			if got := hex.EncodeToString(payload); got != *want.Payload {
 				t.Fatalf("payload mismatch\n got: %s\nwant: %s", got, *want.Payload)

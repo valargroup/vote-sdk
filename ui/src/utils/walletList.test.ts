@@ -57,7 +57,7 @@ describe("WalletListPayloadV1", () => {
   it.each(vectors.wallet_list_payload.map((c) => [c.name, c] as const))("matches the %s vector", async (_, vector) => {
     const list = vectorList(vector.inputs);
     const { expected } = vector;
-    if (expected.error !== null) {
+    if (expected.error != null) {
       expect(errorCode(() => walletListPayload(list))).toBe(expected.error);
       return;
     }
@@ -65,19 +65,20 @@ describe("WalletListPayloadV1", () => {
     expect(toHex(payload)).toBe(expected.payload);
 
     // The admin UI signs with the Keplr-derived key through this call.
-    const seed = fromHex(vector.inputs.signer_secret_seed);
+    const keyId = vector.inputs.signer_key_id!;
+    const seed = fromHex(vector.inputs.signer_secret_seed!);
     const sig = await signCanonicalPayload(toBase64(payload), {
-      signerId: vector.inputs.signer_key_id,
+      signerId: keyId,
       seedB64: toBase64(seed),
       publicKeyB64: "",
       createdAt: "",
     });
     expect(toHex(Uint8Array.from(atob(sig), (ch) => ch.charCodeAt(0)))).toBe(expected.signature);
-    expect(walletListDocument(list, [{ key_id: vector.inputs.signer_key_id, alg: "ed25519", sig }])).toBe(expected.document);
+    expect(walletListDocument(list, [{ key_id: keyId, alg: "ed25519", sig }])).toBe(expected.document);
 
     const parsed = parseWalletListDraft(expected.document!);
     expect(toHex(walletListPayload(parsed.list))).toBe(expected.payload);
-    expect(parsed.signatures).toEqual([{ key_id: vector.inputs.signer_key_id, alg: "ed25519", sig }]);
+    expect(parsed.signatures).toEqual([{ key_id: keyId, alg: "ed25519", sig }]);
   });
 });
 
@@ -88,7 +89,7 @@ describe("parseWalletListDraft", () => {
   it.each(vectors.wallet_list_document.map((c) => [c.name, c] as const))("reads the %s document", (_, vector) => {
     const want = vector.expected.error;
     const got = errorCode(() => parseWalletListDraft(vector.inputs.document));
-    expect(got).toBe(want === null || signerErrors.has(want) ? null : want);
+    expect(got).toBe(want == null || signerErrors.has(want) ? null : want);
   });
 
   it("reads an unsigned draft and writes it without signatures", () => {
