@@ -56,47 +56,15 @@ The delegate ballot (§2.2) has no tag. It is a standard Cosmos SDK message, sen
 
 ## 2. Messages (`proto/svote/v1/tx.proto`)
 
+The schema declares every message below, with each field's size and meaning in its comments. This section gives what the schema cannot.
+
 ### 2.1 0x09 `MsgProxyDelegationBatch`
 
-```proto
-message ProxyDelegationAction {
-  bytes van_nullifier = 1;               // 32
-  bytes r_vpk = 2;                       // 32, compressed, non-identity
-  bytes vote_authority_note_new = 3;     // 32, successor VAN (W - w, MAX authority)
-  bytes proxy_delegation_commitment = 4; // 32, the DC
-  bytes dc_slot_nullifier = 5;           // 32
-  bytes proof = 6;                       // ZKP4, 1..MaxProofSize bytes
-  bytes vote_auth_sig = 7;               // 64, RedPallas under r_vpk over D1
-}
-
-message MsgProxyDelegationBatch {
-  bytes vote_round_id = 1;                 // 32
-  uint64 vote_comm_tree_anchor_height = 2; // 0 if and only if registration is set
-  MsgDelegateVote registration = 3;        // optional ZKP1, today's message unchanged
-  repeated ProxyDelegationAction dcs = 4;  // 1..8
-  uint64 expiry_height = 5;                // rejected at or after this height
-}
-
-message MsgProxyDelegationBatchResponse {
-  bytes batch_digest = 1; // D1 with expiry_height = 0 (§4.1)
-}
-```
+A batch (`MsgProxyDelegationBatch`) carries 1 to 8 DCs (`ProxyDelegationAction`), each with its ZKP4 proof and a RedPallas signature under its `r_vpk` over D1 (§4.1). Its optional `registration` is today's ZKP1 `MsgDelegateVote`, unchanged, and `vote_comm_tree_anchor_height` is 0 if and only if it is set. The chain rejects the batch at or after `expiry_height`. The response's `batch_digest` is D1 with `expiry_height = 0`.
 
 ### 2.2 Delegate ballot
 
-A delegate is an account on the vote chain. Its entry's address (§3.1) signs the ballot, which names no index: the chain finds the signer's live entry through its address record (§3.2).
-
-```proto
-// MsgSubmitDelegateBallot is a delegate's one public, complete vote for a
-// round, sent by the address of its live entry.
-message MsgSubmitDelegateBallot {
-  option (cosmos.msg.v1.signer) = "creator";
-  string creator = 1;          // bech32 sv1, the live entry's address
-  bytes vote_round_id = 2;     // 32
-  repeated uint32 options = 3; // options[i] is the choice on proposal i + 1
-}
-message MsgSubmitDelegateBallotResponse { uint32 delegate_index = 1; }
-```
+A delegate is an account on the vote chain. Its entry's address (§3.1) signs `MsgSubmitDelegateBallot` as `creator`, its `cosmos.msg.v1.signer`. The ballot names no index: the chain finds the signer's live entry through its address record (§3.2), and the response names that entry's `delegate_index`. `options[i]` is the choice on proposal `i + 1`.
 
 ### 2.3 Round creation
 
@@ -104,34 +72,11 @@ message MsgSubmitDelegateBallotResponse { uint32 delegate_index = 1; }
 
 ### 2.4 Coordinator payloads
 
-Each is a payload-only message (no Msg RPC), registered like the existing ones (§5.5).
-
-```proto
-message MsgRegisterDelegate {
-  string creator = 1;   // the proposing coordinator, as for every payload
-  string address = 2;   // bech32 sv1 of a 20-byte account
-  string handle = 3;    // canonical X handle (§2.5)
-  string proof_id = 4;  // canonical X post id (§2.5)
-}
-
-message MsgSetProxyDelegationParams {
-  string creator = 1;
-  reserved 2, 3;
-  uint32 max_delegates = 4;             // 0..2000; 0 closes registration
-}
-
-message MsgSetProxyDelegationPause {
-  string creator = 1;
-  bool paused = 2;
-}
-
-message MsgSetDelegateStatus {
-  string creator = 1;
-  repeated uint32 delegate_indexes = 2; // 1..64, each >= 1, unique
-  uint32 action = 3;                    // 1 suspend, 2 lift, 3 retire
-  uint32 reason = 4;                    // 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other
-}
-```
+Each is a payload-only message (no Msg RPC), registered like the existing ones (§5.5), whose `creator` is the proposing coordinator:
+- `MsgRegisterDelegate` names an account's `address`, its X `handle` and the `proof_id` of its marker post (§2.5);
+- `MsgSetProxyDelegationParams` sets `max_delegates`, where 0 closes registration;
+- `MsgSetProxyDelegationPause` sets `paused`;
+- `MsgSetDelegateStatus` applies `action` 1 suspend, 2 lift or 3 retire to its `delegate_indexes`, with `reason` 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review or 99 other.
 
 Two coordinators register each delegate: one proposes `MsgRegisterDelegate` after reading the delegate's marker post on X (§11.5), and a second approves it (§5.5).
 
@@ -162,39 +107,10 @@ Two coordinators register each delegate: one proposes `MsgRegisterDelegate` afte
 
 ### 3.1 Types (`proto/svote/v1/types.proto`)
 
-```proto
-message ProxyDelegationRoundState {
-  bool enabled = 1;
-  uint32 next_delegate_index_at_creation = 2;
-  bool pools_routed = 3;
-}
-// VoteRound gains: ProxyDelegationRoundState proxy_delegation = 31;
-// Written only for rounds created with the proxy flag. It is outside the round-id preimage.
-
-message ProxyDelegateEntry {
-  uint32 index = 1;
-  bytes address = 2;           // 20; the entry's account address, for life
-  reserved 3;
-  string handle = 4;
-  string proof_id = 5;
-  uint32 status = 6;           // 0 ACTIVE, 1 SUSPENDED, 2 RETIRED
-  uint32 status_reason = 7;    // coordinator reason code; 0 while ACTIVE
-  uint64 registered_height = 8;
-}
-
-message DelegateBallotRecord {
-  bytes vote_round_id = 1;
-  uint32 delegate_index = 2;
-  repeated uint32 options = 3;    // one per proposal, in proposal order
-  uint64 height = 4;
-}
-
-message ProxyDelegationParams {
-  reserved 1, 2;
-  uint32 max_delegates = 3;
-  bool proxy_dc_paused = 4;
-}
-```
+- `ProxyDelegationRoundState` is `VoteRound` field 31, written only for rounds created with the proxy flag. It is outside the round-id preimage.
+- `ProxyDelegateEntry` is a registry entry. Its `address` is the entry's 20-byte account address, for life. `status` is 0 ACTIVE, 1 SUSPENDED or 2 RETIRED, and `status_reason` is the coordinator's reason code, 0 while ACTIVE. Field 3 is reserved.
+- `DelegateBallotRecord` is a stored ballot, with one option per proposal, in proposal order.
+- `ProxyDelegationParams` holds `max_delegates` and `proxy_dc_paused`.
 
 ### 3.2 KV layout
 
@@ -382,29 +298,12 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 
 ## 8. Queries and REST
 
-**gRPC (`proto/svote/v1/query.proto`).**
-
-```proto
-message QueryProxyDelegatesRequest { uint32 start_after = 1; uint32 limit = 2; }
-message QueryProxyDelegatesResponse { repeated ProxyDelegateEntry delegates = 1; uint32 next_start_after = 2; }
-message QueryProxyDelegateRequest { uint32 delegate_index = 1; }
-message QueryProxyDelegateResponse { ProxyDelegateEntry delegate = 1; }
-message QueryProxyDelegateByAddressRequest { string address = 1; }
-message QueryProxyDelegateByAddressResponse { ProxyDelegateEntry delegate = 1; }
-message QueryProxyDelegateByHandleRequest { string handle = 1; }
-message QueryProxyDelegateByHandleResponse { ProxyDelegateEntry delegate = 1; }
-message QueryDelegateBallotsRequest { bytes vote_round_id = 1; uint32 start_after = 2; uint32 limit = 3; }
-message QueryDelegateBallotsResponse { repeated DelegateBallotRecord ballots = 1; uint32 next_start_after = 2; }
-message QueryProxyDelegationParamsRequest {}
-message QueryProxyDelegationParamsResponse { ProxyDelegationParams params = 1; uint32 next_delegate_index = 2; }
-```
+**gRPC (`proto/svote/v1/query.proto`).** The `Query` service gains `ProxyDelegates`, `ProxyDelegate`, `ProxyDelegateByAddress`, `ProxyDelegateByHandle`, `DelegateBallots` and `ProxyDelegationParams`, whose answer also carries `next_delegate_index`.
 
 - **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 1000 is `InvalidArgument` (HTTP 400).
 - **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02` and `ProxyDelegateByHandle` reads `0x1A 0x03`, so each names only a live entry: an address or handle without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
 - **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
-- `QueryProtocolCapabilitiesResponse` appends:
-  - `uint32 proxy_delegation_version = 4;` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots);
-  - `repeated CircuitFingerprint circuit_fingerprints = 5;`, where `message CircuitFingerprint { string name = 1; bytes vk_blake2b = 2; }` names `zkp1` to `zkp4`.
+- `QueryProtocolCapabilitiesResponse` appends field 4, `proxy_delegation_version` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots), and field 5, `circuit_fingerprints`, which names `zkp1` to `zkp4`.
 
 **REST (`/shielded-vote/v1/...`).**
 
