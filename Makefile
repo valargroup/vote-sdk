@@ -186,7 +186,7 @@ test-all-ffi: circuits
 
 ## proxy-fixtures: Regenerate the proxy delegation proof and signature fixtures with the test-only provers (build tag proxyfixtures)
 proxy-fixtures: circuits-test-provers
-	CGO_LDFLAGS="-L$(CURDIR)/circuits/target/test-provers/release" go test -tags "halo2 redpallas proxyfixtures" -count=1 -run TestWrite ./testutil/proxyprover/
+	CGO_LDFLAGS="-L$(CURDIR)/circuits/target/test-provers/release" go test -tags "halo2 redpallas proxyfixtures" -count=1 -run TestWrite ./testutil/proxyprover/ ./x/vote/ante/
 
 ## test-proxy-e2e: Run the proxy delegation flow on one app with real proofs except ZKP1 (CGO_LDFLAGS links the test-provers library)
 test-proxy-e2e: circuits-test-provers
