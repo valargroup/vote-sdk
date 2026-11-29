@@ -3,6 +3,8 @@ package types
 import (
 	errorsmod "cosmossdk.io/errors"
 	"github.com/cosmos/cosmos-sdk/types/bech32"
+
+	"github.com/valargroup/vote-sdk/internal/delegateid"
 )
 
 // MaxProxyDelegationDCs is the most DCs one 0x09 batch carries: one per DC
@@ -24,12 +26,8 @@ const PoolProposalID uint32 = 0
 // depth 24 (contracts-v1 §5.1 step 5).
 const ProxyMaxTreePosition uint64 = 1<<24 - 1
 
-// DelegateAddressHRP is the bech32 prefix of a delegate's account address,
-// the chain's account prefix (contracts-v1 §2.5).
-const DelegateAddressHRP = "sv"
-
 // DelegateAddressLen is the length of a delegate's account address.
-const DelegateAddressLen = 20
+const DelegateAddressLen = delegateid.AddressLen
 
 // MaxDelegates is the largest max_delegates the params accept, so the
 // largest registry (contracts-v1 §2.5), the size routing at the tally
@@ -70,16 +68,11 @@ const (
 const MinProxyCoordinatorApprovals uint32 = 2
 
 // ValidateDelegateHandle checks that handle is the canonical form of an X
-// account name (contracts-v1 §2.5): 1 to 15 bytes of [a-z0-9_]. A failure is
+// account name (contracts-v1 §2.5, delegateid.CheckHandle). A failure is
 // ErrInvalidField.
 func ValidateDelegateHandle(handle string) error {
-	if n := len(handle); n == 0 || n > 15 {
-		return errorsmod.Wrapf(ErrInvalidField, "handle must be 1..15 bytes, got %d", n)
-	}
-	for i := 0; i < len(handle); i++ {
-		if c := handle[i]; !isLowerAlnum(c) && c != '_' {
-			return errorsmod.Wrapf(ErrInvalidField, "handle %q is not canonical", handle)
-		}
+	if err := delegateid.CheckHandle(handle); err != nil {
+		return errorsmod.Wrap(ErrInvalidField, err.Error())
 	}
 	return nil
 }
@@ -102,19 +95,13 @@ func ValidateDelegateProofID(proofID string) error {
 	return nil
 }
 
-// ParseDelegateAddress decodes a delegate's account address
-// (contracts-v1 §2.5): classic bech32 with HRP sv over exactly 20 bytes, in
-// its canonical lowercase form. A failure is ErrInvalidField.
+// ParseDelegateAddress decodes a delegate's account address in its canonical
+// form (contracts-v1 §2.5, delegateid.ParseAddress). A failure is
+// ErrInvalidField.
 func ParseDelegateAddress(address string) ([]byte, error) {
-	hrp, decoded, err := bech32.DecodeAndConvert(address)
+	decoded, err := delegateid.ParseAddress(address)
 	if err != nil {
-		return nil, errorsmod.Wrapf(ErrInvalidField, "address %q is not bech32: %v", address, err)
-	}
-	if hrp != DelegateAddressHRP || len(decoded) != DelegateAddressLen {
-		return nil, errorsmod.Wrapf(ErrInvalidField, "address %q must be %d bytes under prefix %s", address, DelegateAddressLen, DelegateAddressHRP)
-	}
-	if canonical, err := FormatDelegateAddress(decoded); err != nil || canonical != address {
-		return nil, errorsmod.Wrapf(ErrInvalidField, "address %q is not in canonical lowercase form", address)
+		return nil, errorsmod.Wrap(ErrInvalidField, err.Error())
 	}
 	return decoded, nil
 }
@@ -125,10 +112,5 @@ func FormatDelegateAddress(address []byte) (string, error) {
 	if len(address) != DelegateAddressLen {
 		return "", errorsmod.Wrapf(ErrInvalidField, "address must be %d bytes, got %d", DelegateAddressLen, len(address))
 	}
-	return bech32.ConvertAndEncode(DelegateAddressHRP, address)
-}
-
-// isLowerAlnum reports whether c is in [a-z0-9].
-func isLowerAlnum(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= '0' && c <= '9'
+	return bech32.ConvertAndEncode(delegateid.AddressHRP, address)
 }
