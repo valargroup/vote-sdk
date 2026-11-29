@@ -28,10 +28,10 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// These tests cover the routing hook in EndBlock
-// (docs/proxy-delegation/contracts-v1.md §5.6): when it runs with the gate
-// open (-tags proxyenabled), its determinism and how it halts.
-// keeper's routing tests cover RouteProxyPools itself.
+// These tests cover routing in EndBlock (docs/proxy-delegation/contracts-v1.md
+// §5.6) with the gate open (-tags proxyenabled): when it runs, the buckets it
+// writes, its determinism and how it halts. keeper's routing tests cover the
+// rounds RouteProxyPools skips or refuses.
 
 // routingEnd is the routed round's vote_end_time.
 const routingEnd uint64 = 1_000_000
@@ -206,6 +206,52 @@ func (c *routingChain) requireBuckets(want map[[2]uint32]uint64) {
 	}
 }
 
+// requireRouted checks the routed round's tallies against unrouted, those
+// before routing: each bucket a counted pool chose holds
+// RerandomizeRoutedBucket of its direct tally, the identity if absent, plus
+// every such pool, and every other key, pools and share counts included, is
+// unchanged. Matching plaintexts alone would miss a skipped re-randomization.
+func (c *routingChain) requireRouted(unrouted map[string][]byte) {
+	c.t.Helper()
+	ciphertext := func(p, o uint32) (string, *elgamal.Ciphertext) {
+		key, err := types.TallyKey(routingRoundID, p, o)
+		require.NoError(c.t, err)
+		bz, ok := unrouted[string(key)]
+		if !ok {
+			return string(key), nil
+		}
+		ct, err := elgamal.UnmarshalCiphertext(bz)
+		require.NoError(c.t, err)
+		return string(key), ct
+	}
+	sums := map[[2]uint32]*elgamal.Ciphertext{}
+	require.NoError(c.t, c.keeper.IterateDelegateBallots(c.kv(), routingRoundID, 0, func(ballot *types.DelegateBallotRecord) bool {
+		if _, pool := ciphertext(types.PoolProposalID, ballot.DelegateIndex); pool != nil {
+			for i, o := range ballot.Options {
+				b := [2]uint32{uint32(i + 1), o}
+				if sum, ok := sums[b]; ok {
+					sums[b] = elgamal.HomomorphicAdd(sum, pool)
+				} else {
+					sums[b] = pool
+				}
+			}
+		}
+		return false
+	}))
+	want := maps.Clone(unrouted)
+	for b, sum := range sums {
+		key, direct := ciphertext(b[0], b[1])
+		if direct != nil {
+			sum = elgamal.HomomorphicAdd(direct, sum)
+		}
+		final, _, err := keeper.RerandomizeRoutedBucket(routingEaPK(), routingRoundID, b[0], b[1], sum)
+		require.NoError(c.t, err)
+		want[key], err = elgamal.MarshalCiphertext(final)
+		require.NoError(c.t, err)
+	}
+	require.Equal(c.t, want, c.tallies(routingRoundID))
+}
+
 // seedRoutedRound stores the routed round and its shares and ballots in
 // one block before the round ends, and returns the plaintext model.
 func (c *routingChain) seedRoutedRound(reverse bool) map[[2]uint32]uint64 {
@@ -231,10 +277,11 @@ func eventTypes(events sdk.Events) []string {
 }
 
 // TestEndBlockRoutesProxyPools checks the hook with the gate open: the
-// block that moves a proxy round from ACTIVE to TALLYING routes its pools,
-// stores pools_routed with the new status, and emits proxy_pools_routed
-// before round_status_change. Earlier blocks route nothing, and later ones
-// never route again.
+// block that moves a proxy round from ACTIVE to TALLYING routes its pools
+// into exactly the buckets requireRouted derives, each decrypting to the
+// model, stores pools_routed with the new status, and emits
+// proxy_pools_routed before round_status_change. Earlier blocks route
+// nothing, and later ones never route again.
 func TestEndBlockRoutesProxyPools(t *testing.T) {
 	proxytest.SkipUnlessEnabled(t)
 	c := newRoutingChain(t)
@@ -257,6 +304,7 @@ func TestEndBlockRoutesProxyPools(t *testing.T) {
 	round = c.round(routingRoundID)
 	require.Equal(t, types.SessionStatus_SESSION_STATUS_TALLYING, round.Status)
 	require.True(t, round.ProxyDelegation.PoolsRouted)
+	c.requireRouted(unrouted)
 	c.requireBuckets(want)
 	events := c.ctx.EventManager().Events()
 	require.Equal(t, []string{types.EventTypeProxyPoolsRouted, types.EventTypeRoundStatusChange}, eventTypes(events))
