@@ -28,10 +28,11 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// These tests cover routing in EndBlock (docs/proxy-delegation/contracts-v1.md
-// §5.6) with the gate open (-tags proxyenabled): when it runs, the buckets it
-// writes, its determinism and how it halts. keeper's routing tests cover the
-// rounds RouteProxyPools skips or refuses.
+// These tests cover routing (docs/proxy-delegation/contracts-v1.md §5.6). The
+// EndBlock tests run with the gate open (-tags proxyenabled): when routing
+// runs, the buckets it writes, its determinism and how it halts. The
+// RouteProxyPools tests call the keeper directly, with either gate, on an
+// uncached context, so a refusal must write nothing on its own.
 
 // routingEnd is the routed round's vote_end_time.
 const routingEnd uint64 = 1_000_000
@@ -377,6 +378,92 @@ func TestEndBlockHaltsOnCorruptRouting(t *testing.T) {
 	require.Equal(t, types.SessionStatus_SESSION_STATUS_ACTIVE, round.Status)
 	require.False(t, round.ProxyDelegation.PoolsRouted)
 	require.Equal(t, unrouted, c.tallies(routingRoundID))
+}
+
+// TestRouteProxyPoolsRunsOnce checks that pools_routed makes routing run
+// once: routing again, with the same round or the one read back from the
+// store, changes nothing and emits nothing.
+func TestRouteProxyPoolsRunsOnce(t *testing.T) {
+	c := newRoutingChain(t)
+	c.seedRoutedRound(false)
+	round := c.round(routingRoundID)
+	unrouted := c.tallies(routingRoundID)
+	require.NoError(t, c.keeper.RouteProxyPools(c.ctx, round))
+	require.NoError(t, c.keeper.SetVoteRound(c.kv(), round))
+	routed := c.tallies(routingRoundID)
+	require.NotEqual(t, unrouted, routed)
+	stored := c.round(routingRoundID)
+	require.True(t, stored.ProxyDelegation.PoolsRouted)
+
+	for _, round := range []*types.VoteRound{round, stored} {
+		ctx := c.ctx.WithEventManager(sdk.NewEventManager())
+		require.NoError(t, c.keeper.RouteProxyPools(ctx, round))
+		require.Equal(t, routed, c.tallies(routingRoundID))
+		require.Empty(t, ctx.EventManager().Events())
+	}
+}
+
+// TestRouteProxyPoolsSkipsRoundsWithoutTheFlag checks that a round without
+// field 31, or with it unset, is left alone even with pools and ballots
+// stored under it: no tally changes, the round is not marked and no event
+// is emitted.
+func TestRouteProxyPoolsSkipsRoundsWithoutTheFlag(t *testing.T) {
+	for name, state := range map[string]*types.ProxyDelegationRoundState{
+		"without field 31": nil,
+		"not enabled":      {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newRoutingChain(t)
+			c.seedRoutedRound(false)
+			round := c.round(routingRoundID)
+			round.ProxyDelegation = state
+			unrouted := c.tallies(routingRoundID)
+			ctx := c.ctx.WithEventManager(sdk.NewEventManager())
+			require.NoError(t, c.keeper.RouteProxyPools(ctx, round))
+			require.Equal(t, unrouted, c.tallies(routingRoundID))
+			require.False(t, round.GetProxyDelegation().GetPoolsRouted())
+			require.Empty(t, ctx.EventManager().Events())
+		})
+	}
+}
+
+// TestRouteProxyPoolsHaltsOnCorruptState checks that routing refuses state
+// the chain never writes with ErrRoutingCorruptState, which EndBlock returns
+// to halt the chain, before writing anything: no tally changes, the round is
+// not marked and no event is emitted.
+func TestRouteProxyPoolsHaltsOnCorruptState(t *testing.T) {
+	// set writes value at key, failing the test on a store error.
+	set := func(c *routingChain, key []byte, err error, value []byte) {
+		require.NoError(c.t, err)
+		require.NoError(c.t, c.kv().Set(key, value))
+	}
+	for _, tc := range []struct {
+		name    string
+		corrupt func(c *routingChain, round *types.VoteRound)
+	}{
+		{"a ballot that does not decode", func(c *routingChain, _ *types.VoteRound) {
+			key, err := types.DelegateBallotKey(routingRoundID, 1)
+			set(c, key, err, []byte{0xff})
+		}},
+		{"a pool that does not decode", func(c *routingChain, _ *types.VoteRound) {
+			key, err := types.TallyKey(routingRoundID, types.PoolProposalID, 1)
+			set(c, key, err, bytes.Repeat([]byte{0xff}, elgamal.CiphertextSize))
+		}},
+		{"a missing ea_pk", func(_ *routingChain, round *types.VoteRound) { round.EaPk = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newRoutingChain(t)
+			c.seedRoutedRound(false)
+			round := c.round(routingRoundID)
+			tc.corrupt(c, round)
+			unrouted := c.tallies(routingRoundID)
+			ctx := c.ctx.WithEventManager(sdk.NewEventManager())
+			require.ErrorIs(t, c.keeper.RouteProxyPools(ctx, round), keeper.ErrRoutingCorruptState)
+			require.Equal(t, unrouted, c.tallies(routingRoundID))
+			require.False(t, round.ProxyDelegation.PoolsRouted)
+			require.Empty(t, ctx.EventManager().Events())
+		})
+	}
 }
 
 // seedRoutingBenchmark stores, in one block before routingEnd, the routed
