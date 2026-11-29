@@ -41,7 +41,6 @@ const (
 	Query_ProxyDelegates_FullMethodName            = "/svote.v1.Query/ProxyDelegates"
 	Query_ProxyDelegate_FullMethodName             = "/svote.v1.Query/ProxyDelegate"
 	Query_ProxyDelegateByAddress_FullMethodName    = "/svote.v1.Query/ProxyDelegateByAddress"
-	Query_ProxyDelegateByHandle_FullMethodName     = "/svote.v1.Query/ProxyDelegateByHandle"
 	Query_DelegateBallots_FullMethodName           = "/svote.v1.Query/DelegateBallots"
 	Query_ProxyDelegationParams_FullMethodName     = "/svote.v1.Query/ProxyDelegationParams"
 )
@@ -99,8 +98,6 @@ type QueryClient interface {
 	ProxyDelegate(ctx context.Context, in *QueryProxyDelegateRequest, opts ...grpc.CallOption) (*QueryProxyDelegateResponse, error)
 	// ProxyDelegateByAddress returns the live entry of an account address.
 	ProxyDelegateByAddress(ctx context.Context, in *QueryProxyDelegateByAddressRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByAddressResponse, error)
-	// ProxyDelegateByHandle returns the live entry registered to a handle.
-	ProxyDelegateByHandle(ctx context.Context, in *QueryProxyDelegateByHandleRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByHandleResponse, error)
 	// DelegateBallots pages through a round's delegate ballots by delegate index.
 	DelegateBallots(ctx context.Context, in *QueryDelegateBallotsRequest, opts ...grpc.CallOption) (*QueryDelegateBallotsResponse, error)
 	// ProxyDelegationParams returns the registry params and the next delegate index.
@@ -335,16 +332,6 @@ func (c *queryClient) ProxyDelegateByAddress(ctx context.Context, in *QueryProxy
 	return out, nil
 }
 
-func (c *queryClient) ProxyDelegateByHandle(ctx context.Context, in *QueryProxyDelegateByHandleRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByHandleResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(QueryProxyDelegateByHandleResponse)
-	err := c.cc.Invoke(ctx, Query_ProxyDelegateByHandle_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *queryClient) DelegateBallots(ctx context.Context, in *QueryDelegateBallotsRequest, opts ...grpc.CallOption) (*QueryDelegateBallotsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QueryDelegateBallotsResponse)
@@ -418,8 +405,6 @@ type QueryServer interface {
 	ProxyDelegate(context.Context, *QueryProxyDelegateRequest) (*QueryProxyDelegateResponse, error)
 	// ProxyDelegateByAddress returns the live entry of an account address.
 	ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error)
-	// ProxyDelegateByHandle returns the live entry registered to a handle.
-	ProxyDelegateByHandle(context.Context, *QueryProxyDelegateByHandleRequest) (*QueryProxyDelegateByHandleResponse, error)
 	// DelegateBallots pages through a round's delegate ballots by delegate index.
 	DelegateBallots(context.Context, *QueryDelegateBallotsRequest) (*QueryDelegateBallotsResponse, error)
 	// ProxyDelegationParams returns the registry params and the next delegate index.
@@ -499,9 +484,6 @@ func (UnimplementedQueryServer) ProxyDelegate(context.Context, *QueryProxyDelega
 }
 func (UnimplementedQueryServer) ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProxyDelegateByAddress not implemented")
-}
-func (UnimplementedQueryServer) ProxyDelegateByHandle(context.Context, *QueryProxyDelegateByHandleRequest) (*QueryProxyDelegateByHandleResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ProxyDelegateByHandle not implemented")
 }
 func (UnimplementedQueryServer) DelegateBallots(context.Context, *QueryDelegateBallotsRequest) (*QueryDelegateBallotsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DelegateBallots not implemented")
@@ -926,24 +908,6 @@ func _Query_ProxyDelegateByAddress_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Query_ProxyDelegateByHandle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(QueryProxyDelegateByHandleRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(QueryServer).ProxyDelegateByHandle(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: Query_ProxyDelegateByHandle_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(QueryServer).ProxyDelegateByHandle(ctx, req.(*QueryProxyDelegateByHandleRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _Query_DelegateBallots_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(QueryDelegateBallotsRequest)
 	if err := dec(in); err != nil {
@@ -1074,10 +1038,6 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ProxyDelegateByAddress",
 			Handler:    _Query_ProxyDelegateByAddress_Handler,
-		},
-		{
-			MethodName: "ProxyDelegateByHandle",
-			Handler:    _Query_ProxyDelegateByHandle_Handler,
 		},
 		{
 			MethodName: "DelegateBallots",

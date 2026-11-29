@@ -2362,94 +2362,6 @@ func (x *QueryProxyDelegationParamsResponse) GetNextDelegateIndex() uint32 {
 	return 0
 }
 
-type QueryProxyDelegateByHandleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Handle        string                 `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QueryProxyDelegateByHandleRequest) Reset() {
-	*x = QueryProxyDelegateByHandleRequest{}
-	mi := &file_svote_v1_query_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QueryProxyDelegateByHandleRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QueryProxyDelegateByHandleRequest) ProtoMessage() {}
-
-func (x *QueryProxyDelegateByHandleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QueryProxyDelegateByHandleRequest.ProtoReflect.Descriptor instead.
-func (*QueryProxyDelegateByHandleRequest) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *QueryProxyDelegateByHandleRequest) GetHandle() string {
-	if x != nil {
-		return x.Handle
-	}
-	return ""
-}
-
-type QueryProxyDelegateByHandleResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Delegate      *ProxyDelegateEntry    `protobuf:"bytes,1,opt,name=delegate,proto3" json:"delegate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QueryProxyDelegateByHandleResponse) Reset() {
-	*x = QueryProxyDelegateByHandleResponse{}
-	mi := &file_svote_v1_query_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QueryProxyDelegateByHandleResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QueryProxyDelegateByHandleResponse) ProtoMessage() {}
-
-func (x *QueryProxyDelegateByHandleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QueryProxyDelegateByHandleResponse.ProtoReflect.Descriptor instead.
-func (*QueryProxyDelegateByHandleResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *QueryProxyDelegateByHandleResponse) GetDelegate() *ProxyDelegateEntry {
-	if x != nil {
-		return x.Delegate
-	}
-	return nil
-}
-
 var File_svote_v1_query_proto protoreflect.FileDescriptor
 
 const file_svote_v1_query_proto_rawDesc = "" +
@@ -2585,11 +2497,7 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"!QueryProxyDelegationParamsRequest\"\x8d\x01\n" +
 	"\"QueryProxyDelegationParamsResponse\x127\n" +
 	"\x06params\x18\x01 \x01(\v2\x1f.svote.v1.ProxyDelegationParamsR\x06params\x12.\n" +
-	"\x13next_delegate_index\x18\x02 \x01(\rR\x11nextDelegateIndex\";\n" +
-	"!QueryProxyDelegateByHandleRequest\x12\x16\n" +
-	"\x06handle\x18\x01 \x01(\tR\x06handle\"^\n" +
-	"\"QueryProxyDelegateByHandleResponse\x128\n" +
-	"\bdelegate\x18\x01 \x01(\v2\x1c.svote.v1.ProxyDelegateEntryR\bdelegate2\x87\x13\n" +
+	"\x13next_delegate_index\x18\x02 \x01(\rR\x11nextDelegateIndex2\x93\x12\n" +
 	"\x05Query\x12e\n" +
 	"\x16CommitmentTreeAtHeight\x12$.svote.v1.QueryCommitmentTreeRequest\x1a%.svote.v1.QueryCommitmentTreeResponse\x12[\n" +
 	"\x14LatestCommitmentTree\x12 .svote.v1.QueryLatestTreeRequest\x1a!.svote.v1.QueryLatestTreeResponse\x12N\n" +
@@ -2614,8 +2522,7 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"\x14ProtocolCapabilities\x12*.svote.v1.QueryProtocolCapabilitiesRequest\x1a+.svote.v1.QueryProtocolCapabilitiesResponse\x12]\n" +
 	"\x0eProxyDelegates\x12$.svote.v1.QueryProxyDelegatesRequest\x1a%.svote.v1.QueryProxyDelegatesResponse\x12Z\n" +
 	"\rProxyDelegate\x12#.svote.v1.QueryProxyDelegateRequest\x1a$.svote.v1.QueryProxyDelegateResponse\x12u\n" +
-	"\x16ProxyDelegateByAddress\x12,.svote.v1.QueryProxyDelegateByAddressRequest\x1a-.svote.v1.QueryProxyDelegateByAddressResponse\x12r\n" +
-	"\x15ProxyDelegateByHandle\x12+.svote.v1.QueryProxyDelegateByHandleRequest\x1a,.svote.v1.QueryProxyDelegateByHandleResponse\x12`\n" +
+	"\x16ProxyDelegateByAddress\x12,.svote.v1.QueryProxyDelegateByAddressRequest\x1a-.svote.v1.QueryProxyDelegateByAddressResponse\x12`\n" +
 	"\x0fDelegateBallots\x12%.svote.v1.QueryDelegateBallotsRequest\x1a&.svote.v1.QueryDelegateBallotsResponse\x12r\n" +
 	"\x15ProxyDelegationParams\x12+.svote.v1.QueryProxyDelegationParamsRequest\x1a,.svote.v1.QueryProxyDelegationParamsResponseB-Z+github.com/valargroup/vote-sdk/x/vote/typesb\x06proto3"
 
@@ -2631,7 +2538,7 @@ func file_svote_v1_query_proto_rawDescGZIP() []byte {
 	return file_svote_v1_query_proto_rawDescData
 }
 
-var file_svote_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_svote_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_svote_v1_query_proto_goTypes = []any{
 	(*QueryProtocolCapabilitiesRequest)(nil),       // 0: svote.v1.QueryProtocolCapabilitiesRequest
 	(*QueryProtocolCapabilitiesResponse)(nil),      // 1: svote.v1.QueryProtocolCapabilitiesResponse
@@ -2683,103 +2590,98 @@ var file_svote_v1_query_proto_goTypes = []any{
 	(*QueryDelegateBallotsResponse)(nil),           // 47: svote.v1.QueryDelegateBallotsResponse
 	(*QueryProxyDelegationParamsRequest)(nil),      // 48: svote.v1.QueryProxyDelegationParamsRequest
 	(*QueryProxyDelegationParamsResponse)(nil),     // 49: svote.v1.QueryProxyDelegationParamsResponse
-	(*QueryProxyDelegateByHandleRequest)(nil),      // 50: svote.v1.QueryProxyDelegateByHandleRequest
-	(*QueryProxyDelegateByHandleResponse)(nil),     // 51: svote.v1.QueryProxyDelegateByHandleResponse
-	nil,                           // 52: svote.v1.QueryProposalTallyResponse.TallyEntry
-	(*CommitmentTreeState)(nil),   // 53: svote.v1.CommitmentTreeState
-	(*VoteRound)(nil),             // 54: svote.v1.VoteRound
-	(*TallyResult)(nil),           // 55: svote.v1.TallyResult
-	(*BlockCommitments)(nil),      // 56: svote.v1.BlockCommitments
-	(*CeremonyState)(nil),         // 57: svote.v1.CeremonyState
-	(SessionStatus)(0),            // 58: svote.v1.SessionStatus
-	(*ProposalSummary)(nil),       // 59: svote.v1.ProposalSummary
-	(*ValidatorPallasKey)(nil),    // 60: svote.v1.ValidatorPallasKey
-	(*Endorser)(nil),              // 61: svote.v1.Endorser
-	(*CoordinatorAction)(nil),     // 62: svote.v1.CoordinatorAction
-	(*ProxyDelegateEntry)(nil),    // 63: svote.v1.ProxyDelegateEntry
-	(*DelegateBallotRecord)(nil),  // 64: svote.v1.DelegateBallotRecord
-	(*ProxyDelegationParams)(nil), // 65: svote.v1.ProxyDelegationParams
+	nil,                           // 50: svote.v1.QueryProposalTallyResponse.TallyEntry
+	(*CommitmentTreeState)(nil),   // 51: svote.v1.CommitmentTreeState
+	(*VoteRound)(nil),             // 52: svote.v1.VoteRound
+	(*TallyResult)(nil),           // 53: svote.v1.TallyResult
+	(*BlockCommitments)(nil),      // 54: svote.v1.BlockCommitments
+	(*CeremonyState)(nil),         // 55: svote.v1.CeremonyState
+	(SessionStatus)(0),            // 56: svote.v1.SessionStatus
+	(*ProposalSummary)(nil),       // 57: svote.v1.ProposalSummary
+	(*ValidatorPallasKey)(nil),    // 58: svote.v1.ValidatorPallasKey
+	(*Endorser)(nil),              // 59: svote.v1.Endorser
+	(*CoordinatorAction)(nil),     // 60: svote.v1.CoordinatorAction
+	(*ProxyDelegateEntry)(nil),    // 61: svote.v1.ProxyDelegateEntry
+	(*DelegateBallotRecord)(nil),  // 62: svote.v1.DelegateBallotRecord
+	(*ProxyDelegationParams)(nil), // 63: svote.v1.ProxyDelegationParams
 }
 var file_svote_v1_query_proto_depIdxs = []int32{
 	39, // 0: svote.v1.QueryProtocolCapabilitiesResponse.circuit_fingerprints:type_name -> svote.v1.CircuitFingerprint
-	53, // 1: svote.v1.QueryCommitmentTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
-	53, // 2: svote.v1.QueryLatestTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
-	54, // 3: svote.v1.QueryVoteRoundResponse.round:type_name -> svote.v1.VoteRound
-	52, // 4: svote.v1.QueryProposalTallyResponse.tally:type_name -> svote.v1.QueryProposalTallyResponse.TallyEntry
-	55, // 5: svote.v1.QueryTallyResultsResponse.results:type_name -> svote.v1.TallyResult
+	51, // 1: svote.v1.QueryCommitmentTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
+	51, // 2: svote.v1.QueryLatestTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
+	52, // 3: svote.v1.QueryVoteRoundResponse.round:type_name -> svote.v1.VoteRound
+	50, // 4: svote.v1.QueryProposalTallyResponse.tally:type_name -> svote.v1.QueryProposalTallyResponse.TallyEntry
+	53, // 5: svote.v1.QueryTallyResultsResponse.results:type_name -> svote.v1.TallyResult
 	14, // 6: svote.v1.QueryPartialDecryptionsResponse.entries:type_name -> svote.v1.StoredPartialDecryption
-	56, // 7: svote.v1.QueryCommitmentLeavesResponse.blocks:type_name -> svote.v1.BlockCommitments
-	54, // 8: svote.v1.QueryActiveRoundResponse.round:type_name -> svote.v1.VoteRound
-	57, // 9: svote.v1.QueryCeremonyStateResponse.ceremony:type_name -> svote.v1.CeremonyState
-	58, // 10: svote.v1.QueryVoteSummaryResponse.status:type_name -> svote.v1.SessionStatus
-	59, // 11: svote.v1.QueryVoteSummaryResponse.proposals:type_name -> svote.v1.ProposalSummary
-	54, // 12: svote.v1.QueryListRoundsResponse.rounds:type_name -> svote.v1.VoteRound
-	60, // 13: svote.v1.QueryPallasKeysResponse.validators:type_name -> svote.v1.ValidatorPallasKey
-	61, // 14: svote.v1.QueryEndorsersResponse.endorsers:type_name -> svote.v1.Endorser
-	62, // 15: svote.v1.QueryCoordinatorActionResponse.action:type_name -> svote.v1.CoordinatorAction
-	62, // 16: svote.v1.QueryPendingCoordinatorActionsResponse.actions:type_name -> svote.v1.CoordinatorAction
-	54, // 17: svote.v1.QueryRoundOverviewResponse.current_rounds:type_name -> svote.v1.VoteRound
-	63, // 18: svote.v1.QueryProxyDelegatesResponse.delegates:type_name -> svote.v1.ProxyDelegateEntry
-	63, // 19: svote.v1.QueryProxyDelegateResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
-	63, // 20: svote.v1.QueryProxyDelegateByAddressResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
-	64, // 21: svote.v1.QueryDelegateBallotsResponse.ballots:type_name -> svote.v1.DelegateBallotRecord
-	65, // 22: svote.v1.QueryProxyDelegationParamsResponse.params:type_name -> svote.v1.ProxyDelegationParams
-	63, // 23: svote.v1.QueryProxyDelegateByHandleResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
-	2,  // 24: svote.v1.Query.CommitmentTreeAtHeight:input_type -> svote.v1.QueryCommitmentTreeRequest
-	4,  // 25: svote.v1.Query.LatestCommitmentTree:input_type -> svote.v1.QueryLatestTreeRequest
-	6,  // 26: svote.v1.Query.VoteRound:input_type -> svote.v1.QueryVoteRoundRequest
-	8,  // 27: svote.v1.Query.ProposalTally:input_type -> svote.v1.QueryProposalTallyRequest
-	10, // 28: svote.v1.Query.TallyResults:input_type -> svote.v1.QueryTallyResultsRequest
-	12, // 29: svote.v1.Query.PartialDecryptions:input_type -> svote.v1.QueryPartialDecryptionsRequest
-	15, // 30: svote.v1.Query.CommitmentLeaves:input_type -> svote.v1.QueryCommitmentLeavesRequest
-	17, // 31: svote.v1.Query.ActiveRound:input_type -> svote.v1.QueryActiveRoundRequest
-	19, // 32: svote.v1.Query.CeremonyState:input_type -> svote.v1.QueryCeremonyStateRequest
-	21, // 33: svote.v1.Query.VoteManagers:input_type -> svote.v1.QueryVoteManagersRequest
-	23, // 34: svote.v1.Query.VoteSummary:input_type -> svote.v1.QueryVoteSummaryRequest
-	25, // 35: svote.v1.Query.ListRounds:input_type -> svote.v1.QueryListRoundsRequest
-	27, // 36: svote.v1.Query.PallasKeys:input_type -> svote.v1.QueryPallasKeysRequest
-	29, // 37: svote.v1.Query.Endorsers:input_type -> svote.v1.QueryEndorsersRequest
-	31, // 38: svote.v1.Query.EndorsedRounds:input_type -> svote.v1.QueryEndorsedRoundsRequest
-	33, // 39: svote.v1.Query.CoordinatorAction:input_type -> svote.v1.QueryCoordinatorActionRequest
-	35, // 40: svote.v1.Query.PendingCoordinatorActions:input_type -> svote.v1.QueryPendingCoordinatorActionsRequest
-	37, // 41: svote.v1.Query.RoundOverview:input_type -> svote.v1.QueryRoundOverviewRequest
-	0,  // 42: svote.v1.Query.ProtocolCapabilities:input_type -> svote.v1.QueryProtocolCapabilitiesRequest
-	40, // 43: svote.v1.Query.ProxyDelegates:input_type -> svote.v1.QueryProxyDelegatesRequest
-	42, // 44: svote.v1.Query.ProxyDelegate:input_type -> svote.v1.QueryProxyDelegateRequest
-	44, // 45: svote.v1.Query.ProxyDelegateByAddress:input_type -> svote.v1.QueryProxyDelegateByAddressRequest
-	50, // 46: svote.v1.Query.ProxyDelegateByHandle:input_type -> svote.v1.QueryProxyDelegateByHandleRequest
-	46, // 47: svote.v1.Query.DelegateBallots:input_type -> svote.v1.QueryDelegateBallotsRequest
-	48, // 48: svote.v1.Query.ProxyDelegationParams:input_type -> svote.v1.QueryProxyDelegationParamsRequest
-	3,  // 49: svote.v1.Query.CommitmentTreeAtHeight:output_type -> svote.v1.QueryCommitmentTreeResponse
-	5,  // 50: svote.v1.Query.LatestCommitmentTree:output_type -> svote.v1.QueryLatestTreeResponse
-	7,  // 51: svote.v1.Query.VoteRound:output_type -> svote.v1.QueryVoteRoundResponse
-	9,  // 52: svote.v1.Query.ProposalTally:output_type -> svote.v1.QueryProposalTallyResponse
-	11, // 53: svote.v1.Query.TallyResults:output_type -> svote.v1.QueryTallyResultsResponse
-	13, // 54: svote.v1.Query.PartialDecryptions:output_type -> svote.v1.QueryPartialDecryptionsResponse
-	16, // 55: svote.v1.Query.CommitmentLeaves:output_type -> svote.v1.QueryCommitmentLeavesResponse
-	18, // 56: svote.v1.Query.ActiveRound:output_type -> svote.v1.QueryActiveRoundResponse
-	20, // 57: svote.v1.Query.CeremonyState:output_type -> svote.v1.QueryCeremonyStateResponse
-	22, // 58: svote.v1.Query.VoteManagers:output_type -> svote.v1.QueryVoteManagersResponse
-	24, // 59: svote.v1.Query.VoteSummary:output_type -> svote.v1.QueryVoteSummaryResponse
-	26, // 60: svote.v1.Query.ListRounds:output_type -> svote.v1.QueryListRoundsResponse
-	28, // 61: svote.v1.Query.PallasKeys:output_type -> svote.v1.QueryPallasKeysResponse
-	30, // 62: svote.v1.Query.Endorsers:output_type -> svote.v1.QueryEndorsersResponse
-	32, // 63: svote.v1.Query.EndorsedRounds:output_type -> svote.v1.QueryEndorsedRoundsResponse
-	34, // 64: svote.v1.Query.CoordinatorAction:output_type -> svote.v1.QueryCoordinatorActionResponse
-	36, // 65: svote.v1.Query.PendingCoordinatorActions:output_type -> svote.v1.QueryPendingCoordinatorActionsResponse
-	38, // 66: svote.v1.Query.RoundOverview:output_type -> svote.v1.QueryRoundOverviewResponse
-	1,  // 67: svote.v1.Query.ProtocolCapabilities:output_type -> svote.v1.QueryProtocolCapabilitiesResponse
-	41, // 68: svote.v1.Query.ProxyDelegates:output_type -> svote.v1.QueryProxyDelegatesResponse
-	43, // 69: svote.v1.Query.ProxyDelegate:output_type -> svote.v1.QueryProxyDelegateResponse
-	45, // 70: svote.v1.Query.ProxyDelegateByAddress:output_type -> svote.v1.QueryProxyDelegateByAddressResponse
-	51, // 71: svote.v1.Query.ProxyDelegateByHandle:output_type -> svote.v1.QueryProxyDelegateByHandleResponse
-	47, // 72: svote.v1.Query.DelegateBallots:output_type -> svote.v1.QueryDelegateBallotsResponse
-	49, // 73: svote.v1.Query.ProxyDelegationParams:output_type -> svote.v1.QueryProxyDelegationParamsResponse
-	49, // [49:74] is the sub-list for method output_type
-	24, // [24:49] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	54, // 7: svote.v1.QueryCommitmentLeavesResponse.blocks:type_name -> svote.v1.BlockCommitments
+	52, // 8: svote.v1.QueryActiveRoundResponse.round:type_name -> svote.v1.VoteRound
+	55, // 9: svote.v1.QueryCeremonyStateResponse.ceremony:type_name -> svote.v1.CeremonyState
+	56, // 10: svote.v1.QueryVoteSummaryResponse.status:type_name -> svote.v1.SessionStatus
+	57, // 11: svote.v1.QueryVoteSummaryResponse.proposals:type_name -> svote.v1.ProposalSummary
+	52, // 12: svote.v1.QueryListRoundsResponse.rounds:type_name -> svote.v1.VoteRound
+	58, // 13: svote.v1.QueryPallasKeysResponse.validators:type_name -> svote.v1.ValidatorPallasKey
+	59, // 14: svote.v1.QueryEndorsersResponse.endorsers:type_name -> svote.v1.Endorser
+	60, // 15: svote.v1.QueryCoordinatorActionResponse.action:type_name -> svote.v1.CoordinatorAction
+	60, // 16: svote.v1.QueryPendingCoordinatorActionsResponse.actions:type_name -> svote.v1.CoordinatorAction
+	52, // 17: svote.v1.QueryRoundOverviewResponse.current_rounds:type_name -> svote.v1.VoteRound
+	61, // 18: svote.v1.QueryProxyDelegatesResponse.delegates:type_name -> svote.v1.ProxyDelegateEntry
+	61, // 19: svote.v1.QueryProxyDelegateResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
+	61, // 20: svote.v1.QueryProxyDelegateByAddressResponse.delegate:type_name -> svote.v1.ProxyDelegateEntry
+	62, // 21: svote.v1.QueryDelegateBallotsResponse.ballots:type_name -> svote.v1.DelegateBallotRecord
+	63, // 22: svote.v1.QueryProxyDelegationParamsResponse.params:type_name -> svote.v1.ProxyDelegationParams
+	2,  // 23: svote.v1.Query.CommitmentTreeAtHeight:input_type -> svote.v1.QueryCommitmentTreeRequest
+	4,  // 24: svote.v1.Query.LatestCommitmentTree:input_type -> svote.v1.QueryLatestTreeRequest
+	6,  // 25: svote.v1.Query.VoteRound:input_type -> svote.v1.QueryVoteRoundRequest
+	8,  // 26: svote.v1.Query.ProposalTally:input_type -> svote.v1.QueryProposalTallyRequest
+	10, // 27: svote.v1.Query.TallyResults:input_type -> svote.v1.QueryTallyResultsRequest
+	12, // 28: svote.v1.Query.PartialDecryptions:input_type -> svote.v1.QueryPartialDecryptionsRequest
+	15, // 29: svote.v1.Query.CommitmentLeaves:input_type -> svote.v1.QueryCommitmentLeavesRequest
+	17, // 30: svote.v1.Query.ActiveRound:input_type -> svote.v1.QueryActiveRoundRequest
+	19, // 31: svote.v1.Query.CeremonyState:input_type -> svote.v1.QueryCeremonyStateRequest
+	21, // 32: svote.v1.Query.VoteManagers:input_type -> svote.v1.QueryVoteManagersRequest
+	23, // 33: svote.v1.Query.VoteSummary:input_type -> svote.v1.QueryVoteSummaryRequest
+	25, // 34: svote.v1.Query.ListRounds:input_type -> svote.v1.QueryListRoundsRequest
+	27, // 35: svote.v1.Query.PallasKeys:input_type -> svote.v1.QueryPallasKeysRequest
+	29, // 36: svote.v1.Query.Endorsers:input_type -> svote.v1.QueryEndorsersRequest
+	31, // 37: svote.v1.Query.EndorsedRounds:input_type -> svote.v1.QueryEndorsedRoundsRequest
+	33, // 38: svote.v1.Query.CoordinatorAction:input_type -> svote.v1.QueryCoordinatorActionRequest
+	35, // 39: svote.v1.Query.PendingCoordinatorActions:input_type -> svote.v1.QueryPendingCoordinatorActionsRequest
+	37, // 40: svote.v1.Query.RoundOverview:input_type -> svote.v1.QueryRoundOverviewRequest
+	0,  // 41: svote.v1.Query.ProtocolCapabilities:input_type -> svote.v1.QueryProtocolCapabilitiesRequest
+	40, // 42: svote.v1.Query.ProxyDelegates:input_type -> svote.v1.QueryProxyDelegatesRequest
+	42, // 43: svote.v1.Query.ProxyDelegate:input_type -> svote.v1.QueryProxyDelegateRequest
+	44, // 44: svote.v1.Query.ProxyDelegateByAddress:input_type -> svote.v1.QueryProxyDelegateByAddressRequest
+	46, // 45: svote.v1.Query.DelegateBallots:input_type -> svote.v1.QueryDelegateBallotsRequest
+	48, // 46: svote.v1.Query.ProxyDelegationParams:input_type -> svote.v1.QueryProxyDelegationParamsRequest
+	3,  // 47: svote.v1.Query.CommitmentTreeAtHeight:output_type -> svote.v1.QueryCommitmentTreeResponse
+	5,  // 48: svote.v1.Query.LatestCommitmentTree:output_type -> svote.v1.QueryLatestTreeResponse
+	7,  // 49: svote.v1.Query.VoteRound:output_type -> svote.v1.QueryVoteRoundResponse
+	9,  // 50: svote.v1.Query.ProposalTally:output_type -> svote.v1.QueryProposalTallyResponse
+	11, // 51: svote.v1.Query.TallyResults:output_type -> svote.v1.QueryTallyResultsResponse
+	13, // 52: svote.v1.Query.PartialDecryptions:output_type -> svote.v1.QueryPartialDecryptionsResponse
+	16, // 53: svote.v1.Query.CommitmentLeaves:output_type -> svote.v1.QueryCommitmentLeavesResponse
+	18, // 54: svote.v1.Query.ActiveRound:output_type -> svote.v1.QueryActiveRoundResponse
+	20, // 55: svote.v1.Query.CeremonyState:output_type -> svote.v1.QueryCeremonyStateResponse
+	22, // 56: svote.v1.Query.VoteManagers:output_type -> svote.v1.QueryVoteManagersResponse
+	24, // 57: svote.v1.Query.VoteSummary:output_type -> svote.v1.QueryVoteSummaryResponse
+	26, // 58: svote.v1.Query.ListRounds:output_type -> svote.v1.QueryListRoundsResponse
+	28, // 59: svote.v1.Query.PallasKeys:output_type -> svote.v1.QueryPallasKeysResponse
+	30, // 60: svote.v1.Query.Endorsers:output_type -> svote.v1.QueryEndorsersResponse
+	32, // 61: svote.v1.Query.EndorsedRounds:output_type -> svote.v1.QueryEndorsedRoundsResponse
+	34, // 62: svote.v1.Query.CoordinatorAction:output_type -> svote.v1.QueryCoordinatorActionResponse
+	36, // 63: svote.v1.Query.PendingCoordinatorActions:output_type -> svote.v1.QueryPendingCoordinatorActionsResponse
+	38, // 64: svote.v1.Query.RoundOverview:output_type -> svote.v1.QueryRoundOverviewResponse
+	1,  // 65: svote.v1.Query.ProtocolCapabilities:output_type -> svote.v1.QueryProtocolCapabilitiesResponse
+	41, // 66: svote.v1.Query.ProxyDelegates:output_type -> svote.v1.QueryProxyDelegatesResponse
+	43, // 67: svote.v1.Query.ProxyDelegate:output_type -> svote.v1.QueryProxyDelegateResponse
+	45, // 68: svote.v1.Query.ProxyDelegateByAddress:output_type -> svote.v1.QueryProxyDelegateByAddressResponse
+	47, // 69: svote.v1.Query.DelegateBallots:output_type -> svote.v1.QueryDelegateBallotsResponse
+	49, // 70: svote.v1.Query.ProxyDelegationParams:output_type -> svote.v1.QueryProxyDelegationParamsResponse
+	47, // [47:71] is the sub-list for method output_type
+	23, // [23:47] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_svote_v1_query_proto_init() }
@@ -2794,7 +2696,7 @@ func file_svote_v1_query_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_query_proto_rawDesc), len(file_svote_v1_query_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

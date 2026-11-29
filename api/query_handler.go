@@ -46,10 +46,9 @@ import (
 //	GET /shielded-vote/v1/delegates?start_after=X&limit=Y
 //	GET /shielded-vote/v1/delegates/{index}
 //	GET /shielded-vote/v1/delegates/by-address/{address}
-//	GET /shielded-vote/v1/delegates/by-handle/{handle}
 //	GET /shielded-vote/v1/proxy-delegation-params
 //
-// The last five serve proxy delegation (contracts-v1 §8) and answer 404 while
+// The last four serve proxy delegation (contracts-v1 §8) and answer 404 while
 // it is dormant.
 func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Context) {
 	qh := &queryHandler{clientCtx: clientCtx}
@@ -79,7 +78,6 @@ func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Conte
 	router.Handle("/shielded-vote/v1/protocol-capabilities", trace(http.HandlerFunc(qh.handleProtocolCapabilities))).Methods("GET")
 	router.Handle("/shielded-vote/v1/delegates", trace(requireProxyEnabled(qh.handleProxyDelegates))).Methods("GET")
 	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(requireProxyEnabled(qh.handleProxyDelegateByAddress))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates/by-handle/{handle}", trace(requireProxyEnabled(qh.handleProxyDelegateByHandle))).Methods("GET")
 	router.Handle("/shielded-vote/v1/delegates/{index}", trace(requireProxyEnabled(qh.handleProxyDelegate))).Methods("GET")
 	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(requireProxyEnabled(qh.handleProxyDelegationParams))).Methods("GET")
 }
@@ -421,14 +419,6 @@ func (qh *queryHandler) handleProxyDelegateByAddress(w http.ResponseWriter, r *h
 	req := &types.QueryProxyDelegateByAddressRequest{Address: mux.Vars(r)["address"]}
 	resp := &types.QueryProxyDelegateByAddressResponse{}
 	qh.serveDelegateQuery(w, "/svote.v1.Query/ProxyDelegateByAddress", req, resp, resp.GetDelegate)
-}
-
-// handleProxyDelegateByHandle serves the live registry entry of a canonical
-// X handle (ProxyDelegateByHandle, contracts-v1 §8).
-func (qh *queryHandler) handleProxyDelegateByHandle(w http.ResponseWriter, r *http.Request) {
-	req := &types.QueryProxyDelegateByHandleRequest{Handle: mux.Vars(r)["handle"]}
-	resp := &types.QueryProxyDelegateByHandleResponse{}
-	qh.serveDelegateQuery(w, "/svote.v1.Query/ProxyDelegateByHandle", req, resp, resp.GetDelegate)
 }
 
 // serveDelegateQuery answers a single-entry registry query: once the ABCI

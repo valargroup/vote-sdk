@@ -121,9 +121,6 @@ func (s *QueryServerTestSuite) TestProxyDelegationQueriesDormant() {
 		"ProxyDelegateByAddress": func() (any, error) {
 			return s.queryServer.ProxyDelegateByAddress(s.ctx, &types.QueryProxyDelegateByAddressRequest{Address: proxytest.Bech32(proxytest.Address("alice"))})
 		},
-		"ProxyDelegateByHandle": func() (any, error) {
-			return s.queryServer.ProxyDelegateByHandle(s.ctx, &types.QueryProxyDelegateByHandleRequest{Handle: "alice"})
-		},
 		"DelegateBallots": func() (any, error) {
 			return s.queryServer.DelegateBallots(s.ctx, &types.QueryDelegateBallotsRequest{VoteRoundId: make([]byte, 32)})
 		},

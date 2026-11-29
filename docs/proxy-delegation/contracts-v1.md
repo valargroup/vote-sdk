@@ -298,10 +298,10 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 
 ## 8. Queries and REST
 
-**gRPC (`proto/svote/v1/query.proto`).** The `Query` service gains `ProxyDelegates`, `ProxyDelegate`, `ProxyDelegateByAddress`, `ProxyDelegateByHandle`, `DelegateBallots` and `ProxyDelegationParams`, whose answer also carries `next_delegate_index`.
+**gRPC (`proto/svote/v1/query.proto`).** The `Query` service gains `ProxyDelegates`, `ProxyDelegate`, `ProxyDelegateByAddress`, `DelegateBallots` and `ProxyDelegationParams`, whose answer also carries `next_delegate_index`.
 
 - **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 1000 is `InvalidArgument` (HTTP 400).
-- **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02` and `ProxyDelegateByHandle` reads `0x1A 0x03`, so each names only a live entry: an address or handle without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
+- **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02`, so it names only a live entry: an address without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
 - **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
 - `QueryProtocolCapabilitiesResponse` appends field 4, `proxy_delegation_version` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots), and field 5, `circuit_fingerprints`, which names `zkp1` to `zkp4`.
 
@@ -313,7 +313,6 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 | `GET /delegates?start_after=&limit=` | `ProxyDelegates`, each entry as below |
 | `GET /delegates/{index}` | `ProxyDelegate`, the entry as below |
 | `GET /delegates/by-address/{sv1…}` | `ProxyDelegateByAddress`, the entry as below |
-| `GET /delegates/by-handle/{handle}` | `ProxyDelegateByHandle`, the entry as below |
 | `GET /delegate-ballots/{round_id}?start_after=&limit=` | `DelegateBallots` |
 | `GET /proxy-delegation-params` | `ProxyDelegationParams` |
 | `GET /protocol-capabilities` | gains fields 4 and 5 |

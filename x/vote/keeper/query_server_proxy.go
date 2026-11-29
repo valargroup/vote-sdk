@@ -96,34 +96,6 @@ func (qs queryServer) ProxyDelegateByAddress(goCtx context.Context, req *types.Q
 	return &types.QueryProxyDelegateByAddressResponse{Delegate: entry}, nil
 }
 
-// ProxyDelegateByHandle returns the live entry registered to a canonical X
-// handle (contracts-v1 §8). A handle that is not canonical is
-// InvalidArgument, and one without a live entry is NotFound.
-func (qs queryServer) ProxyDelegateByHandle(goCtx context.Context, req *types.QueryProxyDelegateByHandleRequest) (*types.QueryProxyDelegateByHandleResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, errProxyDelegationQueryDormant()
-	}
-	if req == nil {
-		return nil, status.Error(codes.InvalidArgument, "empty request")
-	}
-	if err := types.ValidateDelegateHandle(req.Handle); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-	kvStore := qs.k.OpenKVStore(sdk.UnwrapSDKContext(goCtx))
-	delegateIndex, found, err := qs.k.GetProxyDelegateByHandle(kvStore, req.Handle)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to look up handle: %v", err)
-	}
-	if !found {
-		return nil, status.Errorf(codes.NotFound, "handle %q has no live delegate entry", req.Handle)
-	}
-	entry, err := proxyQueryEntry(qs.k, kvStore, delegateIndex)
-	if err != nil {
-		return nil, err
-	}
-	return &types.QueryProxyDelegateByHandleResponse{Delegate: entry}, nil
-}
-
 // DelegateBallots pages through a round's delegate ballots (contracts-v1
 // §8). Ballots are not stored yet, so it is gRPC Unimplemented whatever the
 // gate.

@@ -16,7 +16,7 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   handle through the new `MsgRegisterDelegate` action
   (`svoted tx vote propose-register-delegate`), and only coordinators retire
   it, with `MsgSetDelegateStatus` (`set-delegate-status retire`). The
-  registry is served by index, `sv1` address and handle. With the gate closed
+  registry is served by index and `sv1` address. With the gate closed
   every new tag, message, payload, query and REST route answers as if it did
   not exist, and existing failures keep their codes. Clients may now
   send `X-Svote-Codespace: 1` on the existing submission endpoints and

@@ -102,7 +102,6 @@ func TestProxyRoutesDormant(t *testing.T) {
 		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates?start_after=1&limit=2", nil),
 		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/1", nil),
 		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/by-address/"+proxytest.Bech32(proxytest.Address("alice")), nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/by-handle/alice", nil),
 		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/proxy-delegation-params", nil),
 	} {
 		rec := httptest.NewRecorder()
@@ -157,11 +156,6 @@ func TestProxyQueryRoutes(t *testing.T) {
 			`{"delegate":` + entryJSON + `}`},
 		{"malformed address", "/shielded-vote/v1/delegates/by-address/sv1x", "/svote.v1.Query/ProxyDelegateByAddress",
 			&types.QueryProxyDelegateByAddressRequest{Address: "sv1x"}, nil, status.Error(codes.InvalidArgument, "sv1x is not bech32"), http.StatusBadRequest, ""},
-		{"by handle", "/shielded-vote/v1/delegates/by-handle/alice", "/svote.v1.Query/ProxyDelegateByHandle",
-			&types.QueryProxyDelegateByHandleRequest{Handle: "alice"}, &types.QueryProxyDelegateByHandleResponse{Delegate: entry}, nil, http.StatusOK,
-			`{"delegate":` + entryJSON + `}`},
-		{"handle without a live entry", "/shielded-vote/v1/delegates/by-handle/bob", "/svote.v1.Query/ProxyDelegateByHandle",
-			&types.QueryProxyDelegateByHandleRequest{Handle: "bob"}, nil, status.Error(codes.NotFound, "no live delegate entry"), http.StatusNotFound, ""},
 		{"params", "/shielded-vote/v1/proxy-delegation-params", "/svote.v1.Query/ProxyDelegationParams",
 			&types.QueryProxyDelegationParamsRequest{},
 			&types.QueryProxyDelegationParamsResponse{Params: params, NextDelegateIndex: 8}, nil, http.StatusOK,

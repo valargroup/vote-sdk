@@ -76,9 +76,6 @@ service Query {
   // ProxyDelegateByAddress returns the live entry of an account address.
   rpc ProxyDelegateByAddress(QueryProxyDelegateByAddressRequest) returns (QueryProxyDelegateByAddressResponse);
 
-  // ProxyDelegateByHandle returns the live entry registered to a handle.
-  rpc ProxyDelegateByHandle(QueryProxyDelegateByHandleRequest) returns (QueryProxyDelegateByHandleResponse);
-
   // DelegateBallots pages through a round's delegate ballots by delegate index.
   rpc DelegateBallots(QueryDelegateBallotsRequest) returns (QueryDelegateBallotsResponse);
 
@@ -302,12 +299,4 @@ message QueryProxyDelegationParamsRequest {}
 message QueryProxyDelegationParamsResponse {
   ProxyDelegationParams params = 1;
   uint32 next_delegate_index = 2;
-}
-
-message QueryProxyDelegateByHandleRequest {
-  string handle = 1;
-}
-
-message QueryProxyDelegateByHandleResponse {
-  ProxyDelegateEntry delegate = 1;
 }
