@@ -195,7 +195,7 @@ func (h *Handler) handleDelegateVote(w http.ResponseWriter, r *http.Request) {
 	if !proceed {
 		return
 	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientKey, wantsCodespace(r))
+	h.broadcastVoteTx(w, r, msg, clientKey)
 }
 
 func (h *Handler) handleCastVote(w http.ResponseWriter, r *http.Request) {
@@ -206,7 +206,7 @@ func (h *Handler) handleCastVote(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeAndValidate(w, r, msg) {
 		return
 	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable, wantsCodespace(r))
+	h.broadcastVoteTx(w, r, msg, clientDelegationKeyNotApplicable)
 }
 
 func (h *Handler) handleCastVoteBatch(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +217,7 @@ func (h *Handler) handleCastVoteBatch(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeAndValidateCanonicalJSON(w, r, msg) {
 		return
 	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable, wantsCodespace(r))
+	h.broadcastVoteTx(w, r, msg, clientDelegationKeyNotApplicable)
 }
 
 func (h *Handler) handleDelegateAndCastVoteBatch(w http.ResponseWriter, r *http.Request) {
@@ -232,7 +232,7 @@ func (h *Handler) handleDelegateAndCastVoteBatch(w http.ResponseWriter, r *http.
 	if !proceed {
 		return
 	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientKey, wantsCodespace(r))
+	h.broadcastVoteTx(w, r, msg, clientKey)
 }
 
 func (h *Handler) handleRevealShare(w http.ResponseWriter, r *http.Request) {
@@ -243,7 +243,7 @@ func (h *Handler) handleRevealShare(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeAndValidate(w, r, msg) {
 		return
 	}
-	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable, wantsCodespace(r))
+	h.broadcastVoteTx(w, r, msg, clientDelegationKeyNotApplicable)
 }
 
 // requireProxyEnabled answers 404 instead of calling next unless
@@ -521,18 +521,18 @@ func (r *BroadcastResult) body(withCodespace bool) any {
 }
 
 // broadcastVoteTx encodes a vote message, broadcasts it to the local CometBFT
-// node, and translates the result into the REST response contract. Ambiguous
-// transport failures are reconciled by cometBroadcastTxSyncWithRetry before an
-// HTTP 502 is returned to the client. The body carries codespace only when
-// withCodespace is set, which the existing endpoints do only when the request
-// opts in (contracts-v1 §0).
+// node, and translates the result into the REST response contract for r.
+// Ambiguous transport failures are reconciled by cometBroadcastTxSyncWithRetry
+// before an HTTP 502 is returned to the client. The body carries codespace
+// only when r opts in (wantsCodespace, contracts-v1 §0).
 //
 // clientKey labels the delegation circuit key the client reported on a
 // delegation route (clientDelegationKeyNotApplicable elsewhere). When such a
 // request is rejected for an invalid zero-knowledge proof, the rejection is
 // logged and reported to Sentry with that label, so an outdated client can be
 // told apart from a genuinely bad proof.
-func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, msg types.VoteMessage, clientKey clientDelegationKey, withCodespace bool) {
+func (h *Handler) broadcastVoteTx(w http.ResponseWriter, r *http.Request, msg types.VoteMessage, clientKey clientDelegationKey) {
+	withCodespace := wantsCodespace(r)
 	raw, err := EncodeVoteTx(msg)
 	if err != nil {
 		sentry.CaptureErr(err, map[string]string{
@@ -545,7 +545,7 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 	}
 
 	start := time.Now()
-	result, err := h.cometBroadcastTxSyncWithRetry(ctx, raw, fmt.Sprintf("%T", msg))
+	result, err := h.cometBroadcastTxSyncWithRetry(r.Context(), raw, fmt.Sprintf("%T", msg))
 	elapsed := time.Since(start)
 	log.Printf("[shielded-vote-api] broadcast_tx_sync duration_ms=%d msg_type=%T", elapsed.Milliseconds(), msg)
 	if err != nil {
