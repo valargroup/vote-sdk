@@ -355,11 +355,10 @@ const MsgClearRoundEndorsementProto = {
   },
 };
 
-// ── Proxy delegate messages ─────────────────────────────────────
+// ── Proxy delegate ballot ───────────────────────────────────────
 //
 // message MsgSubmitDelegateBallot { string creator = 1; bytes vote_round_id = 2; repeated uint32 options = 3; }
-// message MsgRetireDelegate { string creator = 1; }
-// Both are signed by the delegate's own account, the address of its live
+// It is signed by the delegate's own account, the address of its live
 // registry entry, which the chain resolves (proxy delegation contracts-v1).
 export interface SubmitDelegateBallotValue {
   creator: string;
@@ -585,9 +584,6 @@ function createRegistry(): Registry {
   registry.register("/svote.v1.MsgClearRoundEndorsement", MsgClearRoundEndorsementProto as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   registry.register("/svote.v1.MsgSubmitDelegateBallot", MsgSubmitDelegateBallotProto as any);
-  // MsgRetireDelegate has MsgCancelUpgrade's one field, string creator = 1.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  registry.register("/svote.v1.MsgRetireDelegate", MsgCancelUpgradeProto as any);
   return registry;
 }
 
@@ -1026,21 +1022,6 @@ export async function submitDelegateBallot(
         value: { creator: account.address, voteRoundId: hexToBytes(roundIdHex), options },
       },
     ],
-  });
-}
-
-/** Sign and broadcast a MsgRetireDelegate, retiring the connected delegate's live entry for good. */
-export async function retireDelegate(
-  apiBase: string,
-  signer: OfflineDirectSigner,
-  assertContext?: (address: string, chainId: string) => void,
-): Promise<BroadcastResult> {
-  const [account] = await signer.getAccounts();
-  return signAndBroadcast({
-    apiBase,
-    signer,
-    assertContext,
-    messages: [{ typeUrl: "/svote.v1.MsgRetireDelegate", value: { creator: account.address } }],
   });
 }
 

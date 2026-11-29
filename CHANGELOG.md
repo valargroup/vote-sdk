@@ -15,7 +15,7 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   proxy delegation extension, keeping every extension byte for byte. On the
   admin UI's Delegate page any Keplr account asks to be registered for its X
   handle through the admin server's new pending delegate queue
-  (`POST /api/register-delegate`), then ballots on proxy rounds and retires.
+  (`POST /api/register-delegate`), then ballots on proxy rounds.
   Coordinators check each post on the Delegate queue page and propose the
   registration. The admin UI also gains a Sign Wallet List page that shows
   every signed field before signing, decodes the proxy coordinator payloads

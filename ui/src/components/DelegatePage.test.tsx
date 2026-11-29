@@ -23,7 +23,7 @@ vi.mock("../api/chain", async (importOriginal) => {
     getDelegateBallot: vi.fn(async () => null),
   };
 });
-vi.mock("../api/cosmosTx", () => ({ submitDelegateBallot: vi.fn(async () => ({ code: 0, tx_hash: "AB" })), retireDelegate: vi.fn() }));
+vi.mock("../api/cosmosTx", () => ({ submitDelegateBallot: vi.fn(async () => ({ code: 0, tx_hash: "AB" })) }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let container: HTMLDivElement;
@@ -106,7 +106,7 @@ it("drops a status read that finishes after Keplr switched accounts", async () =
     await settle();
   });
   expect(container.textContent).toContain("Not registered.");
-  expect(button("Retire")).toBeUndefined();
+  expect(container.textContent).not.toContain("Ballots");
 });
 
 /** An open proxy round with two proposals, and a plain round the page skips. */
@@ -135,6 +135,7 @@ async function sendBallot(...labels: string[]) {
     await settle();
   });
   expect(container.textContent).toContain("Registered as #17 @alice");
+  expect(container.textContent).toContain("ask the coordinators to retire #17");
   expect(container.textContent).not.toContain("Plain round");
 
   const radio = (label: string) =>

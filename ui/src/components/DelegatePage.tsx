@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Vote, Wallet } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, Vote, Wallet } from "lucide-react";
 import * as chainApi from "../api/chain";
 import * as cosmosTx from "../api/cosmosTx";
 import { useProxyDelegationSupported } from "../hooks/useProxyDelegationSupported";
@@ -57,9 +57,9 @@ function errorText(err: unknown): string {
 
 /**
  * The delegate area, for any connected account: ask coordinators to register
- * it for an X handle, see its registry status, ballot on each active proxy
- * round and retire. Delegates sign with their own account, which is the
- * address of their registry entry.
+ * it for an X handle, see its registry status and ballot on each active proxy
+ * round. Delegates sign with their own account, which is the address of their
+ * registry entry.
  */
 export function DelegatePage({ wallet }: { wallet: UseWallet }) {
   const address = wallet.address;
@@ -93,7 +93,7 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
   }, [address, refresh]);
 
   const status = loaded?.address === address ? loaded.status : null;
-  // Ballot and retire sign with the connected account, so they act only on its own entry.
+  // Ballots sign with the connected account, so they act only on its own entry.
   const live = status?.kind === "live" && status.entry.address === address ? status.entry : null;
 
   return (
@@ -144,6 +144,7 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
           {wallet.error && <p className="text-[10px] text-danger">{wallet.error}</p>}
           {statusError && <p className="text-[10px] text-danger">{statusError}</p>}
           {address && status && <StatusLine status={status} />}
+          {live && <p className="text-[10px] text-text-muted">To stop being a delegate, ask the coordinators to retire #{live.index}.</p>}
           {proxySupported === false && (
             <p className="text-[11px] text-text-muted">This chain hasn&apos;t enabled proxy delegation, so it can&apos;t register delegates yet.</p>
           )}
@@ -158,12 +159,7 @@ export function DelegatePage({ wallet }: { wallet: UseWallet }) {
           <RegisterSection wallet={wallet} address={address} pending={status.kind === "pending" ? status.request : null} onSent={refresh} />
         )}
 
-        {address && live && (
-          <>
-            <BallotsSection wallet={wallet} entry={live} reload={reloads} />
-            <RetireSection wallet={wallet} entry={live} onRetired={refresh} />
-          </>
-        )}
+        {address && live && <BallotsSection wallet={wallet} entry={live} reload={reloads} />}
       </div>
     </div>
   );
@@ -177,7 +173,7 @@ function StatusLine({ status }: { status: DelegateStatus }) {
         <p className="text-[11px] text-warning">
           Suspended: #{status.entry.index} @{status.entry.handle}, reason{" "}
           {STATUS_REASONS[status.entry.status_reason ?? 0] ?? status.entry.status_reason}. A suspended delegate can&apos;t
-          ballot or retire until coordinators lift the suspension.
+          ballot until coordinators lift the suspension.
         </p>
       ) : (
         <p className="text-[11px] text-success inline-flex items-center gap-1">
@@ -470,61 +466,5 @@ function RoundBallot({
       )}
       {error && <p className="text-[10px] text-danger">{error}</p>}
     </div>
-  );
-}
-
-/** Retires an ACTIVE entry for good, after a confirmation. */
-function RetireSection({
-  wallet,
-  entry,
-  onRetired,
-}: {
-  wallet: UseWallet;
-  entry: chainApi.ProxyDelegateEntry;
-  onRetired: () => Promise<void>;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  if (entry.status === chainApi.DELEGATE_SUSPENDED) return null;
-
-  const retire = async () => {
-    if (!wallet.signer) return;
-    setSending(true);
-    setError("");
-    try {
-      const result = await cosmosTx.retireDelegate(chainApi.getApiBase(), wallet.signer, sameAccount(entry.address));
-      if (result.code !== 0) throw new Error(result.log || `Transaction failed with code ${result.code}`);
-      await onRetired();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <section className="bg-surface-1 border border-border-subtle rounded-xl p-5 space-y-3">
-      <h2 className="text-xs font-semibold text-text-primary">Retire</h2>
-      <p className="text-[11px] text-text-secondary">
-        Retiring #{entry.index} is final. Ballots you already sent still count, but voters can no longer pick you. To
-        come back, you register again under a new number.
-      </p>
-      <div className="flex items-center justify-end gap-2">
-        {confirming && (
-          <span className="inline-flex items-center gap-1 text-[10px] text-warning">
-            <AlertCircle size={12} /> Retire #{entry.index} for good?
-          </span>
-        )}
-        <button
-          onClick={() => (confirming ? void retire() : setConfirming(true))}
-          disabled={sending || !wallet.signer}
-          className="px-3 py-2 rounded-lg border border-danger/40 text-danger hover:bg-danger/10 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-        >
-          {sending ? "Retiring..." : confirming ? "Confirm retire" : "Retire"}
-        </button>
-      </div>
-      {error && <p className="text-[10px] text-danger">{error}</p>}
-    </section>
   );
 }
