@@ -40,10 +40,10 @@
         }
       ]
     },
-    "proxy_delegation_v1": {
-      "proof_rpc_urls": [
-        "https://rpc-a.example",
-        "https://rpc-b.example"
+    "other_v1": {
+      "urls": [
+        "https://a.example",
+        "https://b.example"
       ]
     }
   }

@@ -42,10 +42,8 @@ type SignedConfig struct {
 	PIRLayout         PIRLayout             `json:"pir_layout"`
 	SupportedVersions SupportedVersions     `json:"supported_versions"`
 	Rounds            map[string]RoundEntry `json:"rounds"`
-	// Extensions is the top-level "extensions" object (contracts-v1
-	// §12.1), kept as raw JSON so a tool that rewrites the config never drops
-	// or reorders an extension. ProxyDelegationV1 reads the proxy delegation
-	// extension inside it.
+	// Extensions is the top-level "extensions" object, kept as raw JSON so a
+	// tool that rewrites the config never drops or reorders an extension.
 	Extensions json.RawMessage `json:"extensions,omitempty"`
 }
 

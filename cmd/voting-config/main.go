@@ -318,15 +318,6 @@ func newVerifyCmd() *cobra.Command {
 					return fmt.Errorf("round %s: no valid signature", roundID)
 				}
 			}
-			proxyExt, err := cfg.ProxyDelegationV1()
-			if err != nil {
-				return err
-			}
-			if proxyExt != nil {
-				if err := votingconfig.ValidateProxyDelegationV1(proxyExt); err != nil {
-					return err
-				}
-			}
 			if jsonOut {
 				result := struct {
 					OK     bool `json:"ok"`

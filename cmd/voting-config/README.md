@@ -59,7 +59,7 @@ voting-config verify \
 
 Use `--json` for CI output.
 
-When the config has `extensions.proxy_delegation_v1` (proxy delegation contracts-v1 §12.1), `verify` also checks its shape: only `proof_rpc_urls`, a list of at least two distinct https URLs.
+`sign --merge` and the admin server's config pull requests keep every member of `extensions` byte for byte.
 
 ## Wallet lists
 

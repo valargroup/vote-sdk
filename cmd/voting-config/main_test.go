@@ -197,21 +197,6 @@ func topLevelMembers(t *testing.T, raw []byte) map[string]json.RawMessage {
 	return members
 }
 
-// copyFixture copies the extensions fixture into dir and returns its path and
-// bytes.
-func copyFixture(t *testing.T, dir string) (string, []byte) {
-	t.Helper()
-	raw, err := os.ReadFile(extensionsFixture)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "dynamic-voting-config.json")
-	if err := os.WriteFile(path, raw, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path, raw
-}
-
 // run executes the CLI with args and returns its stdout.
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
@@ -233,8 +218,14 @@ func seedB64(priv ed25519.PrivateKey) string {
 // --merge and checks that the extensions keep every byte.
 func TestSignMergeKeepsExtensions(t *testing.T) {
 	const roundID = "c0ffee0000000000000000000000000000000000000000000000000000000002"
-	dir := t.TempDir()
-	configPath, before := copyFixture(t, dir)
+	before, err := os.ReadFile(extensionsFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(t.TempDir(), "dynamic-voting-config.json")
+	if err := os.WriteFile(configPath, before, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("VOTING_CONFIG_PRIVKEY", seedB64(fixtureSigner))
 	if _, err := run(t, "sign",
 		"--round-id", roundID,
@@ -255,41 +246,5 @@ func TestSignMergeKeepsExtensions(t *testing.T) {
 	}
 	if !strings.Contains(string(out["rounds"]), roundID) {
 		t.Fatalf("merged config misses the new round: %s", out["rounds"])
-	}
-}
-
-// TestVerifyChecksProxyExtension checks that verify refuses a proxy
-// extension with a bad URL list or a member it does not define.
-func TestVerifyChecksProxyExtension(t *testing.T) {
-	dir := t.TempDir()
-	configPath, raw := copyFixture(t, dir)
-	staticPath := filepath.Join(dir, "static-voting-config.json")
-	writeJSON(t, staticPath, votingconfig.StaticConfig{
-		StaticConfigVersion: votingconfig.StaticConfigVersionV1,
-		DynamicConfigURL:    "https://example.com/dynamic-voting-config.json",
-		TrustedKeys: []votingconfig.TrustedKey{{
-			KeyID: "valar-test", Alg: votingconfig.AlgEd25519,
-			Pubkey: base64.StdEncoding.EncodeToString(fixtureSigner.Public().(ed25519.PublicKey)),
-		}},
-	})
-	if _, err := run(t, "verify", "--config", configPath, "--static-config", staticPath); err != nil {
-		t.Fatalf("fixture: %v", err)
-	}
-	for name, edit := range map[string][2]string{
-		"verifier_api_urls": {`"proof_rpc_urls": [`, `"verifier_api_urls": ["https://verifier.example"], "proof_rpc_urls": [`},
-		"one proof RPC URL": {`"https://rpc-a.example",`, ``},
-	} {
-		t.Run(name, func(t *testing.T) {
-			edited := strings.Replace(string(raw), edit[0], edit[1], 1)
-			if edited == string(raw) {
-				t.Fatal("the edit did not apply")
-			}
-			if err := os.WriteFile(configPath, []byte(edited), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := run(t, "verify", "--config", configPath, "--static-config", staticPath); err == nil {
-				t.Fatal("accepted")
-			}
-		})
 	}
 }
