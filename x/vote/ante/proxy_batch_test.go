@@ -119,20 +119,10 @@ func proxyAnteBatch(n int, registration bool) *types.MsgProxyDelegationBatch {
 	return proxytest.Batch(proxyAnteRound, proxyBatchAnteAnchor, proxyBatchAnteHeight+10, n, delegation)
 }
 
-// proxyBatchWrites returns every nullifier key and the round's tree state,
-// to show the ante writes neither.
-func (s *ValidateTestSuite) proxyBatchWrites() []string {
-	kv := s.keeper.OpenKVStore(s.ctx)
-	iter, err := kv.Iterator(types.NullifierPrefix, types.PrefixEndBytes(types.NullifierPrefix))
-	s.Require().NoError(err)
-	defer iter.Close()
-	var writes []string
-	for ; iter.Valid(); iter.Next() {
-		writes = append(writes, fmt.Sprintf("%x", iter.Key()))
-	}
-	tree, err := s.keeper.GetCommitmentTreeState(kv, proxyAnteRound)
-	s.Require().NoError(err)
-	return append(writes, fmt.Sprintf("tree %d", tree.NextIndex))
+// proxyBatchWrites returns every nullifier and the round's tree state, to
+// show the ante writes neither.
+func (s *ValidateTestSuite) proxyBatchWrites() map[string][]byte {
+	return proxytest.Values(s.T(), s.keeper.OpenKVStore(s.ctx), types.NullifierPrefix, types.RoundTreeStateKey(proxyAnteRound))
 }
 
 // requireVoteCode fails unless err is want with its registered code in

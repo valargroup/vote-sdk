@@ -3,6 +3,7 @@ package keeper_test
 import (
 	"bytes"
 	"encoding/hex"
+	"slices"
 
 	errorsmod "cosmossdk.io/errors"
 
@@ -50,23 +51,13 @@ func (s *ProxyRegistryTestSuite) deliverReveal(msg *types.MsgRevealShare) error 
 
 // tallyState returns every tally, share count and share nullifier key and
 // value under roundID.
-func (s *ProxyRegistryTestSuite) tallyState(roundID []byte) map[string]string {
-	state := map[string]string{}
+func (s *ProxyRegistryTestSuite) tallyState(roundID []byte) map[string][]byte {
 	nullifiers, err := types.NullifierPrefixForRound(types.NullifierTypeShare, roundID)
 	s.Require().NoError(err)
-	for _, prefix := range [][]byte{
-		append(append([]byte(nil), types.TallyPrefix...), roundID...),
-		append(append([]byte(nil), types.ShareCountPrefix...), roundID...),
-		nullifiers,
-	} {
-		iter, err := s.kv().Iterator(prefix, types.PrefixEndBytes(prefix))
-		s.Require().NoError(err)
-		for ; iter.Valid(); iter.Next() {
-			state[hex.EncodeToString(iter.Key())] = hex.EncodeToString(iter.Value())
-		}
-		s.Require().NoError(iter.Close())
-	}
-	return state
+	return proxytest.Values(s.T(), s.kv(),
+		append(slices.Clone(types.TallyPrefix), roundID...),
+		append(slices.Clone(types.ShareCountPrefix), roundID...),
+		nullifiers)
 }
 
 // shareCount returns the share count at (roundID, proposalID, decision).

@@ -104,18 +104,6 @@ func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidRegistry() {
 	s.Require().ErrorIs(err, types.ErrRoundNotFound, "nothing is written")
 }
 
-// ballotKV returns every raw key and value under 0x1B.
-func (s *ProxyRegistryTestSuite) ballotKV() map[string][]byte {
-	iter, err := s.kv().Iterator([]byte{0x1B}, []byte{0x1C})
-	s.Require().NoError(err)
-	defer iter.Close()
-	values := map[string][]byte{}
-	for ; iter.Valid(); iter.Next() {
-		values[string(iter.Key())] = bytes.Clone(iter.Value())
-	}
-	return values
-}
-
 // proxyGenesis returns the rounds and the proxy delegation fields of gs.
 func proxyGenesis(gs *types.GenesisState) *types.GenesisState {
 	return &types.GenesisState{
@@ -155,7 +143,7 @@ func (s *ProxyRegistryTestSuite) TestProxyBallotGenesisRoundTrip() {
 	}
 	s.Require().Equal([]string{"b1/1", "b1/2", "b2/1"}, keys, "in key order")
 	s.Require().NoError(types.ValidateProxyRoundGenesis(exported))
-	original := s.ballotKV()
+	original := proxytest.Values(s.T(), s.kv(), []byte{0x1B})
 	s.Require().Len(original, 3)
 
 	bz, err := json.Marshal(proxyGenesis(exported))
@@ -165,7 +153,7 @@ func (s *ProxyRegistryTestSuite) TestProxyBallotGenesisRoundTrip() {
 
 	s.SetupTest()
 	s.Require().NoError(s.keeper.InitGenesis(s.kv(), &imported))
-	s.Require().Equal(original, s.ballotKV(), "the import rebuilds the same raw ballots")
+	s.Require().Equal(original, proxytest.Values(s.T(), s.kv(), []byte{0x1B}), "the import rebuilds the same raw ballots")
 	for _, round := range exported.Rounds {
 		got, err := s.keeper.GetVoteRound(s.kv(), round.VoteRoundId)
 		s.Require().NoError(err)
