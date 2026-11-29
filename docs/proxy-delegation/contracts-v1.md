@@ -49,11 +49,6 @@ The new tag is encoded and decoded as 0x06 and 0x07 are: deterministic marshal, 
 
 The delegate ballot (§2.2) has no tag. It is a standard Cosmos SDK message, sent in a normal transaction signed in `SIGN_MODE_DIRECT` with zero fees, like `MsgEndorseRound`. The standard ante's message whitelist admits it.
 
-**Registration traps.**
-- **Signers.** At startup the SDK validates that every input of every `cosmos.msg.v1.service` RPC has a signer, whatever the dormancy const says. `MsgProxyDelegationBatch` gets a no-op `CustomGetSigner` provider, and the delegate ballot names `creator` as its `cosmos.msg.v1.signer`.
-- **Gating.** `RegisterMsgServer` registers the whole generated service, so the new RPCs cannot be gated per RPC; their handlers return `ErrProxyDelegationDisabled` while dormant.
-- **gogoproto bridges.** The one nested type in the new Msgs, `ProxyDelegationAction`, is bridged with `gogoproto.RegisterType`.
-
 ## 2. Messages (`proto/svote/v1/tx.proto`)
 
 The schema declares every message below, with each field's size and meaning in its comments. This section gives what the schema cannot.
@@ -350,7 +345,7 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 **Upgrade.** v1.7.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1, params as unpaused with `max_delegates = 0`, so registration stays closed until coordinators set params.
 
 **Dormancy.** One const, `ProxyDelegationEnabled = false`, gates every new path until the activation commit sets it. The test-only `proxyenabled` build tag opens it, and CI runs the Go suites both ways. Gated:
-- tag 0x09's decode, and the new Msg handlers and the delegate ballot's ante checks (§1 Registration traps);
+- tag 0x09's decode, and the new Msg handlers and the delegate ballot's ante checks;
 - the p=0 branch, including ValidateBasic;
 - routing;
 - the new payloads and the round flag;
@@ -614,21 +609,11 @@ The vector set is two files. Each has one home repo and is copied wherever anoth
 
 ### 15.1 Client API
 
-zcash_voting's `wire` module defines the client types, and Vizor's bridge exposes them to Dart as they are. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. In round order:
-
-- **Registry cache.** The host fetches `proxy::registry::registry_path()`, which asks for `limit=2000` (`REGISTRY_LIMIT`), and reads the answer with `RegistryCache::from_response(chain_id, status, body)`, which refuses an answer that reports a next page (§11.10).
-- **Wallet list.** `registry::resolve_wallet_list(pin, document, stored)` checks a fetched document against the wallet's `WalletListPin` and its stored list, and answers a `WalletListResolution` whose `update` is a `WalletListUpdate`: `Adopted`, `Unchanged`, `Older`, `ConflictingPayload` or `Rejected` (§12.3).
-- **Finding a delegate.** A `RegistryView` over the cache and the verified list browses (`ProxyDelegateBrowse`), searches handles (`ProxyDelegateListing`) and answers a paste or scan with a `DelegateLookup`, whose `DelegateLookupKind` is `Found` with its listing, `NotFound` or `Unrecognized` (§11.10).
-- **Availability.** `proxy::availability` answers a `ProxyAvailability`: its `ProxyAvailabilityKind` is one of the results of §11.4, and `used_elsewhere` qualifies `AlreadyVoted`.
-- **Confirm.** `registry::confirm_proof_requests(request)` names the entries to prove, and `registry::check_delegates(context, request, proven)` answers one `ConfirmedDelegate` per choice: its `DelegateCheck` verdict and, once proven, the listing from the proven entry (§11.11). The `ConfirmContext` holds only the verified wallet list.
-- **Preview and commit.** `proxy::preview` plans a request. `proxy::commit` takes the confirmed preview, the verdicts and the round hotkey's secret, from which every slot nullifier derives, and writes each slot's whole plan in the allocation's transaction.
-- **Status.** The host fetches `proxy::delegate_ballots_path(round_id)`, the round's whole ballot list with `limit=2000`, and reads it with `DelegateBallotList::from_response`, which also refuses a next page. `proxy::progress` and `proxy::status` read the chosen delegates' ballots from that list, so the server never learns whom the delegator follows. Each delegation's ballot is a `DelegateBallotView`: a `DelegateBallotKind` and, once submitted, its options.
+zcash_voting's `wire` module defines the client types, and Vizor's bridge exposes them to Dart as they are. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. The calls are documented in zcash_voting's `proxy` and `proxy::registry` modules. For status, the host fetches the round's whole ballot list with `limit=2000`, refusing an answer that reports a next page, and the library reads the chosen delegates' ballots from it, so the server never learns whom the delegator follows.
 
 The types mean the same across repos:
 
-- **Availability** is one of the results of §11.4.
 - **A choice** is `{delegate_index, percent_bps, handle, address}`, filled from what the user picked: the delegate's index, its share in basis points, and the handle and address the wallet showed for it. A wallet picks 1 to 8 delegates. The choices' shares total at most 10,000, and the rest is kept for the user's own vote.
-- **The pre-proving verdicts** are `Ok`, `Suspended`, `Retired`, `NotFound` and `Mismatch`, plus `CannotVerify` when no proof could be obtained (§11.11). Only `Ok` lets a commit through.
 - **Delegation is final and once per round.** A second allocation in a round is refused.
 - **Stages.** A delegation is `Preparing`, `Submitting`, `Included`, `HandedOff` or `NotCounted`.
   - A DC is `HandedOff` once every share is definitely accepted by its helpers (§11.8), even while an immediate share 0 awaits its reveal.
