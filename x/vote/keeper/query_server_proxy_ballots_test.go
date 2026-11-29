@@ -13,7 +13,7 @@ import (
 
 // TestDelegateBallotsPaging checks DelegateBallots paging (contracts-v1 §8):
 // a round's ballots above start_after in ascending delegate index, limit 0
-// meaning 100 and above 1000 InvalidArgument, next_start_after 0 once
+// meaning 100 and above 2000 InvalidArgument, next_start_after 0 once
 // nothing remains, and never a ballot of another round.
 func (s *ProxyRegistryTestSuite) TestDelegateBallotsPaging() {
 	before, after := bytes.Repeat([]byte{0xB0}, 32), bytes.Repeat([]byte{0xB3}, 32)
@@ -71,7 +71,7 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallotsPaging() {
 	s.Require().True(proto.Equal(&types.DelegateBallotRecord{VoteRoundId: ballotRoundA, DelegateIndex: 10, Options: []uint32{1}, Height: 10}, resp.Ballots[0]))
 
 	for name, req := range map[string]*types.QueryDelegateBallotsRequest{
-		"a limit above 1000": {VoteRoundId: ballotRoundA, Limit: 1001},
+		"a limit above 2000": {VoteRoundId: ballotRoundA, Limit: 2001},
 		"a short round id":   {VoteRoundId: ballotRoundA[:31]},
 	} {
 		_, err := s.queries.DelegateBallots(s.ctx, req)
