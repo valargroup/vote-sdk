@@ -97,7 +97,8 @@ managers in the coordinator policy.
 **Registering a delegate.** Before proposing or approving
 `MsgRegisterDelegate`, read the delegate's X post: it must be the marker for
 the delegate's address (contracts-v1 section 11.5) and belong to the handle
-being registered. The chain checks neither.
+being registered. The chain checks neither. Refuse a handle that impersonates
+another person or project, since nothing else checks for that.
 
 **Retiring a delegate.** Only coordinators retire an entry, with
 `MsgSetDelegateStatus` action 3, which names each index. A delegate who wants

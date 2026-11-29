@@ -78,7 +78,7 @@ Each is a payload-only message (no Msg RPC), registered like the existing ones (
 - `MsgSetProxyDelegationPause` sets `paused`;
 - `MsgSetDelegateStatus` applies `action` 1 suspend, 2 lift or 3 retire to its `delegate_indexes`, with `reason` 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review or 99 other.
 
-Two coordinators register each delegate: one proposes `MsgRegisterDelegate` after reading the delegate's marker post on X (§11.5), and a second approves it (§5.5).
+Two coordinators register each delegate: one proposes `MsgRegisterDelegate` after reading the delegate's marker post on X (§11.5), and a second approves it (§5.5). They refuse a handle that impersonates another person or project, since nothing else checks for that.
 
 ### 2.5 ValidateBasic
 
@@ -455,21 +455,6 @@ The reader proves a key in the `vote` store with an IAVL existence or non-existe
 - **Decoding.** zcash_voting decodes an entry as `ProxyDelegateEntry`. It accepts only the deterministic encoding and refuses unknown fields, field 3 included, so adding a field to the chain record is a contract change.
 - **Batching.** One evidence answer may prove up to 8 entries.
 
-### 11.7 Lookalikes
-
-`fold(h)`:
-1. lowercase ASCII letters only, because Go and Rust lowercase other characters differently;
-2. strip one leading `@`;
-3. delete `_` and `-`;
-4. map `0 → o`, `1 → l` and `i → l`;
-5. replace `rn → m`, `vv → w` and `cl → d` in a single left-to-right pass without overlap.
-
-Two handles are lookalikes when their folds are within optimal-string-alignment (restricted Damerau-Levenshtein) distance 1. Vectors pin the order of the steps.
-
-**Lookalike set.** A wallet warns with the verified wallet list's handles (§12.3) plus its `reserved_names`, and nothing else.
-- A search result, a pasted or scanned delegate, or a chosen delegate whose handle is a lookalike of a set member shows "Looks like @member".
-- A wallet list row is not warned about its own handle: no warning when the delegate is that row, with the same index and handle.
-
 ### 11.8 Helper API for pool shares
 
 DC shares use the existing share-submission endpoint and `VoteShareWire` with `proposal_id = 0` and `vote_decision = d`. The helper answers:
@@ -492,7 +477,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 **Browse.** Browse shows the rows of the wallet's verified list (§12.3), in list order, each with its reviewed status (§11.11) and the row's name. Without a verified list, browse is empty.
 
-**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon. If the wallet list has a row for the same index, the result also shows that row's name and reviewed status; otherwise it shows "Not reviewed" with no name. Lookalike warnings apply (§11.7).
+**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon. If the wallet list has a row for the same index, the result also shows that row's name and reviewed status; otherwise it shows "Not reviewed" with no name.
 
 **Paste or scan.** After trimming whitespace, the wallet accepts:
 1. a marker post's text (§11.5), whose address is looked up;
@@ -519,7 +504,7 @@ A choice carries what the user picked: `{delegate_index, percent_bps, handle, ad
 
 Commit refuses unless every verdict is `Ok`.
 
-**Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry. Reviewed status and lookalike warnings (§11.7) are recomputed from the proven values.
+**Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry. Reviewed status is recomputed from the proven values.
 
 **Reviewed.** A delegate shows as reviewed only while the wallet's verified list has a row for its index and the entry at that index is ACTIVE with the row's `handle` and `address`. Otherwise it shows as not reviewed. Browse and search compute this from the registry cache; confirm computes it from the proven entry. Reviewed status is a label. On its own it never blocks or allows a commit.
 
@@ -560,7 +545,6 @@ A wallet list is one long-lived signed file per wallet, per chain, holding that 
   "chain_id": "zvote-1",
   "version": 3,
   "issued_at": 1790000000,
-  "reserved_names": ["zcash", "electriccoin", "zodl"],
   "delegates": [
     {
       "index": 17,
@@ -582,7 +566,6 @@ A wallet list is one long-lived signed file per wallet, per chain, holding that 
 | `chain_id` | 1 to 64 printable ASCII characters other than space: the chain whose indexes the rows name | `InvalidChainId` |
 | `version` | A `u64` of at least 1, strictly increasing across a wallet's lists on one chain | `InvalidVersion` |
 | `issued_at` | Unix seconds when the list was signed, at least 1. Display only; there is no expiry | `InvalidIssuedAt` |
-| `reserved_names` | 0 to 1,000 names, each 1 to 64 lowercase ASCII letters, digits, `_` or `-`, none repeated. They feed lookalike warnings (§11.7) | `TooManyReservedNames`, `InvalidReservedName`, `RepeatedReservedName` |
 | `delegates` | 0 to 1,000 rows | `TooManyDelegates` |
 | `index` | A `u32` of at least 1. Rows are strictly ascending by index | `InvalidIndex`, `IndexNotAscending` |
 | `handle` | The entry's handle, a canonical X handle (§2.5) | `InvalidHandle` |
@@ -596,7 +579,6 @@ A wallet list is one long-lived signed file per wallet, per chain, holding that 
 WalletListPayloadV1 = "zcash-shielded-vote:wallet-list:v1"      // 34 ASCII bytes
                       || lp8(wallet_id) || lp8(chain_id)
                       || u64le(version) || u64le(issued_at)
-                      || u16le(r) || r × lp8(reserved_name)
                       || u16le(n) || n × row
 row                 = u32le(index) || lp8(handle)
                       || address(20)                              // the address's 20 bytes
@@ -604,7 +586,7 @@ row                 = u32le(index) || lp8(handle)
 ```
 
 - `lp8(s)` is one length byte, then the bytes. The field rules keep every length in range: a name is at most 200 bytes.
-- Lists and rows are encoded in the JSON's order, so the order of `reserved_names` is signed as written.
+- Rows are encoded in the JSON's order.
 - **Why this encoding.** Raw fields and little-endian integers follow the round-auth v2 payload. The JSON stays readable in a pull request diff, any JSON formatting verifies, and no JSON canonicalization is needed. The admin UI signs the payload bytes with the Keplr-derived Ed25519 flow it uses for round entries, then writes `{ key_id, alg: "ed25519", sig }`.
 - **Domain separation.** The domain is prefix-free with the config family's other signing domain, `zcash-shielded-vote:round-auth:v2`. Round-auth v1 signs exactly the 32-byte `ea_pk`, and every list payload is longer than 34 bytes. So a list signature can never pass as a round attestation, and the reverse.
 
@@ -615,7 +597,7 @@ Vizor pins one key per chain and accepts no other:
 - stage (`svote-1`): `valar-test-keplr-derived`.
 
 **Verification.** A wallet reports the first problem, in this order:
-1. longer than 1 MiB: `TooLarge`. Written with a 2-space indent and only the escapes JSON requires, the largest list the field rules allow is 430,742 bytes, so re-indenting a valid list keeps it well under the limit;
+1. longer than 1 MiB: `TooLarge`. Written with a 2-space indent and only the escapes JSON requires, the largest list the field rules allow is 358,716 bytes, so re-indenting a valid list keeps it well under the limit;
 2. not JSON, a top level that is not an object, a repeated top-level key, or a `format` that is absent or not a string: `Malformed`;
 3. a `format` other than `zcash-vote-wallet-list/v1`: `UnsupportedFormat`;
 4. at any level: an unknown member, a repeated key, a required member absent, `null` anywhere, a wrong type, a signature that is not canonical base64, or a `signatures` member that breaks its rule: `Malformed`. Unknown members are refused because everything but `signatures` is signed, and a reader must never take unsigned content for part of the list;
@@ -654,7 +636,6 @@ The vector set is three files. Each has one home repo and is copied wherever ano
 - `delegate_address`: the `sv1…` string, the fingerprint and the display form of addresses, and canonical and refused strings (§11.2).
 - `dc_secrets`: `hrk` and `dc_seed` for both layouts (§11.1).
 - `marker`: valid and refused marker texts (§11.5).
-- `lookalike`: folds and pairs with their verdicts (§11.7).
 - `config_domains`: the config family's signing domains (§12.3).
 - `wallet_list_payload`: list fields and a signer seed, giving the payload, the signature and the published document, or the first rule a list breaks (§12.3).
 - `wallet_list_document`: a fetched document with the pinned wallet, chain and keys, giving the verified payload and signer or the error, including a signature that only ZIP-215 accepts (§12.3).
@@ -666,11 +647,11 @@ The vector set is three files. Each has one home repo and is copied wherever ano
 
 **Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address in the client file is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a marker whose address is not canonical); each implementation still checks the specific cause in its own tests.
 
-**vote-sdk's copies** live in `testutil/testdata/`. Of the client and circuit files vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets`, `marker` and `lookalike`, and the circuit file's `zkp4_instance`. `x/vote/types/proxy_vectors_test.go` pins each copy's own SHA-256.
+**vote-sdk's copies** live in `testutil/testdata/`. Of the client and circuit files vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets` and `marker`, and the circuit file's `zkp4_instance`. `x/vote/types/proxy_vectors_test.go` pins each copy's own SHA-256.
 
 ## 14. Shared crate
 
-`zcash_vote_delegate` is a backend-neutral member of the zcash_voting workspace, published on crates.io for Vizor. It holds the client formats of this contract in one place: D1, the marker parser, the delegate address encoding and the fingerprint (§11.2), the lookalike fold, the wallet list payload and its verification (§12.3), the `ProxyDelegateEntry` decoder (§11.6) and the client vector file (§13).
+`zcash_vote_delegate` is a backend-neutral member of the zcash_voting workspace, published on crates.io for Vizor. It holds the client formats of this contract in one place: D1, the delegate address encoding and the fingerprint (§11.2), the wallet list payload and its verification (§12.3), the `ProxyDelegateEntry` decoder (§11.6) and the client vector file (§13).
 
 ## 15. Client API and vocabulary
 
