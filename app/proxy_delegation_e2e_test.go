@@ -83,8 +83,8 @@ type proxyE2E struct {
 // TestProxyDelegationEndToEnd runs the whole proxy delegation flow
 // (docs/proxy-delegation/contracts-v1.md §5) on one in-process app with the
 // gate open: real ZKP2, ZKP3 and ZKP4 proofs, RedPallas signatures, delegate
-// ballots and a retirement signed by the delegates' accounts, and a 2-of-3
-// threshold tally; only ZKP1 is mocked. Every proof
+// ballots signed by the delegates' accounts, a coordinator retirement, and a
+// 2-of-3 threshold tally; only ZKP1 is mocked. Every proof
 // is made from the Merkle paths the app's own tree gives (testutil/
 // proxyprover), and every transaction that lands goes through CheckTx,
 // PrepareProposal, ProcessProposal and FinalizeBlock. With one validator in
@@ -281,10 +281,15 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	requireCheckCode(t, e.ta, second, types.ErrDelegateBallotExists)
 	requireDeliverCode(t, e.ta, second, types.ErrDelegateBallotExists)
 
-	// Delegate 3 retires before close. Without a ballot its pool stays out
-	// of the result either way.
-	resp = e.block(e.ta.MustBuildSignedTx(delegates[2], &types.MsgRetireDelegate{Creator: delegateAddress(delegates[2])}))
-	require.Equal(t, "3", attrOf(t, oneEvent(t, resp.TxResults[0].Events, types.EventTypeDelegateRetired), types.AttributeKeyDelegateIndex))
+	// Coordinators retire delegate 3 before close. Without a ballot its pool
+	// stays out of the result either way.
+	retired := e.coordinate(&types.MsgSetDelegateStatus{
+		Creator:         e.managerA,
+		DelegateIndexes: []uint32{3},
+		Action:          types.DelegateStatusActionRetire,
+		Reason:          types.DelegateStatusReasonOther,
+	})
+	require.Equal(t, "3", attrOf(t, oneEvent(t, retired.Events, types.EventTypeDelegateStatus), types.AttributeKeyDelegateIndex))
 
 	// The plaintext model, from the shares' plaintexts: the direct votes,
 	// plus each balloted pool on its options. Pool 3 has no ballot.

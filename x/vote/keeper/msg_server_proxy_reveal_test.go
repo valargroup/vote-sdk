@@ -137,8 +137,7 @@ func (s *ProxyRegistryTestSuite) TestPoolShareRevealIgnoresDelegateStatus() {
 	s.setRound(proxyRound(poolRound, proxyTestTime))
 
 	s.setStatus(a, types.DelegateStatusSuspended, types.DelegateStatusReasonImpersonation)
-	_, err := s.retire(retireMsg("bob"))
-	s.Require().NoError(err)
+	s.setStatus(b, types.DelegateStatusRetired, types.DelegateStatusReasonOther)
 	params, err := s.keeper.GetProxyDelegationParams(s.kv())
 	s.Require().NoError(err)
 	params.ProxyDcPaused = true
