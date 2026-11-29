@@ -89,14 +89,14 @@ func Proposals(optionCounts ...int) []*types.Proposal {
 	return proposals
 }
 
-// Round returns an ACTIVE proxy round roundID, created with next_index 1,
-// with Proposals(optionCounts...). Callers set its key and times.
+// Round returns an ACTIVE proxy round roundID with
+// Proposals(optionCounts...). Callers set its key and times.
 func Round(roundID []byte, optionCounts ...int) *types.VoteRound {
 	return &types.VoteRound{
 		VoteRoundId:     roundID,
 		Status:          types.SessionStatus_SESSION_STATUS_ACTIVE,
 		Proposals:       Proposals(optionCounts...),
-		ProxyDelegation: &types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 1},
+		ProxyDelegation: &types.ProxyDelegationRoundState{Enabled: true},
 	}
 }
 

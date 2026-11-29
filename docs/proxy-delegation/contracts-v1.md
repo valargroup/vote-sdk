@@ -107,7 +107,7 @@ Two coordinators register each delegate: one proposes `MsgRegisterDelegate` afte
 
 ### 3.1 Types (`proto/svote/v1/types.proto`)
 
-- `ProxyDelegationRoundState` is `VoteRound` field 31, written only for rounds created with the proxy flag. It is outside the round-id preimage.
+- `ProxyDelegationRoundState` is `VoteRound` field 31, written only for rounds created with the proxy flag. It is outside the round-id preimage. Field 2 is reserved.
 - `ProxyDelegateEntry` is a registry entry. Its `address` is the entry's 20-byte account address, for life. `status` is 0 ACTIVE, 1 SUSPENDED or 2 RETIRED, and `status_reason` is the coordinator's reason code, 0 while ACTIVE. Field 3 is reserved.
 - `DelegateBallotRecord` is a stored ballot, with one option per proposal, in proposal order.
 - `ProxyDelegationParams` holds `max_delegates` and `proxy_dc_paused`.
@@ -224,7 +224,7 @@ The standard ante runs the ballot's checks in every mode, before the signature c
     - **lift**: SUSPENDED becomes ACTIVE with reason 0. ACTIVE is a no-op. RETIRED is `ErrDelegateRetired`.
     - **retire**: ACTIVE or SUSPENDED becomes RETIRED with the payload's reason, and both live records are deleted. RETIRED is a no-op.
     - An unknown index is `ErrDelegateNotFound`.
-  - `MsgCreateVotingSession` with the flag writes `VoteRound.proxy_delegation = {enabled: true, next_delegate_index_at_creation: next_index, pools_routed: false}`.
+  - `MsgCreateVotingSession` with the flag writes `VoteRound.proxy_delegation = {enabled: true, pools_routed: false}`.
 
 ### 5.6 Routing at the tally transition
 
@@ -520,8 +520,6 @@ A choice carries what the user picked: `{delegate_index, percent_bps, handle, ad
 Commit refuses unless every verdict is `Ok`.
 
 **Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry. Reviewed status and lookalike warnings (§11.7) are recomputed from the proven values.
-
-**New this round.** An entry with `index ≥ next_delegate_index_at_creation` registered after the round was created. That is a display label only.
 
 **Reviewed.** A delegate shows as reviewed only while the wallet's verified list has a row for its index and the entry at that index is ACTIVE with the row's `handle` and `address`. Otherwise it shows as not reviewed. Browse and search compute this from the registry cache; confirm computes it from the proven entry. Reviewed status is a label. On its own it never blocks or allows a commit.
 

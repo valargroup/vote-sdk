@@ -2294,12 +2294,11 @@ func (x *AckEntry) GetAckHeight() uint64 {
 
 // ProxyDelegationRoundState is VoteRound field 31.
 type ProxyDelegationRoundState struct {
-	state                       protoimpl.MessageState `protogen:"open.v1"`
-	Enabled                     bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	NextDelegateIndexAtCreation uint32                 `protobuf:"varint,2,opt,name=next_delegate_index_at_creation,json=nextDelegateIndexAtCreation,proto3" json:"next_delegate_index_at_creation,omitempty"`
-	PoolsRouted                 bool                   `protobuf:"varint,3,opt,name=pools_routed,json=poolsRouted,proto3" json:"pools_routed,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	PoolsRouted   bool                   `protobuf:"varint,3,opt,name=pools_routed,json=poolsRouted,proto3" json:"pools_routed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProxyDelegationRoundState) Reset() {
@@ -2337,13 +2336,6 @@ func (x *ProxyDelegationRoundState) GetEnabled() bool {
 		return x.Enabled
 	}
 	return false
-}
-
-func (x *ProxyDelegationRoundState) GetNextDelegateIndexAtCreation() uint32 {
-	if x != nil {
-		return x.NextDelegateIndexAtCreation
-	}
-	return 0
 }
 
 func (x *ProxyDelegationRoundState) GetPoolsRouted() bool {
@@ -2771,11 +2763,10 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\x11validator_address\x18\x01 \x01(\tR\x10validatorAddress\x12#\n" +
 	"\rack_signature\x18\x02 \x01(\fR\fackSignature\x12\x1d\n" +
 	"\n" +
-	"ack_height\x18\x03 \x01(\x04R\tackHeight\"\x9e\x01\n" +
+	"ack_height\x18\x03 \x01(\x04R\tackHeight\"^\n" +
 	"\x19ProxyDelegationRoundState\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12D\n" +
-	"\x1fnext_delegate_index_at_creation\x18\x02 \x01(\rR\x1bnextDelegateIndexAtCreation\x12!\n" +
-	"\fpools_routed\x18\x03 \x01(\bR\vpoolsRouted\"\xe7\x01\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12!\n" +
+	"\fpools_routed\x18\x03 \x01(\bR\vpoolsRoutedJ\x04\b\x02\x10\x03\"\xe7\x01\n" +
 	"\x12ProxyDelegateEntry\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\fR\aaddress\x12\x16\n" +

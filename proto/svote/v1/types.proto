@@ -315,7 +315,7 @@ message AckEntry {
 // ProxyDelegationRoundState is VoteRound field 31.
 message ProxyDelegationRoundState {
   bool enabled = 1;
-  uint32 next_delegate_index_at_creation = 2;
+  reserved 2;
   bool pools_routed = 3;
 }
 

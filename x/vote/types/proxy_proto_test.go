@@ -27,6 +27,7 @@ func TestProxyDelegationProtoWireRules(t *testing.T) {
 	}
 	for name, numbers := range map[protoreflect.FullName][]protoreflect.FieldNumber{
 		"svote.v1.ProxyDelegateEntry":          {3},
+		"svote.v1.ProxyDelegationRoundState":   {2},
 		"svote.v1.ProxyDelegationParams":       {1, 2},
 		"svote.v1.MsgSetProxyDelegationParams": {2, 3},
 	} {
