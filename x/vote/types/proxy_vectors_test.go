@@ -189,17 +189,14 @@ func TestProxyVectorsCanonicalForms(t *testing.T) {
 // TestProxyVectorsDelegateAddress checks the delegate address's sv1 form
 // (contracts-v1 §2.5, §11.2): every encoding case's bytes format to its
 // address, and every decode case parses exactly when it expects no error.
-// The fingerprint and display are client display forms the chain has no
-// counterpart of.
+// The fingerprint is a client display form the chain has no counterpart of.
 func TestProxyVectorsDelegateAddress(t *testing.T) {
 	var section struct {
 		Encoding []vectorCase[struct {
-			Bytes         hexBytes `json:"bytes"`
-			DelegateIndex uint32   `json:"delegate_index"`
+			Bytes hexBytes `json:"bytes"`
 		}, struct {
 			Address     string `json:"address"`
 			Fingerprint string `json:"fingerprint"`
-			Display     string `json:"display"`
 		}] `json:"encoding"`
 		Decode []vectorCase[struct {
 			Text string `json:"text"`
@@ -331,8 +328,6 @@ func requireVectorVerdict(t *testing.T, want *string, got error) {
 // TestProxyVectorsEntry checks that every entry the client decoder accepts
 // is the chain's own encoding: the entry's deterministic protobuf is the
 // case's value, and the value decodes back to it (contracts-v1 §3.1, §11.6).
-// The refused values exercise the client's strict decoder, which the chain
-// has no counterpart of.
 func TestProxyVectorsEntry(t *testing.T) {
 	type entry struct {
 		Index            uint32 `json:"index"`
@@ -346,17 +341,11 @@ func TestProxyVectorsEntry(t *testing.T) {
 	var cases []vectorCase[struct {
 		Value hexBytes `json:"value"`
 	}, struct {
-		Entry *entry  `json:"entry"`
-		Error *string `json:"error"`
+		Entry entry `json:"entry"`
 	}]
 	decodeVectorSection(t, "entry", &cases)
-	accepted := 0
+	require.NotEmpty(t, cases)
 	for _, c := range cases {
-		if c.Expected.Entry == nil {
-			require.NotNil(t, c.Expected.Error, c.Name)
-			continue
-		}
-		accepted++
 		t.Run(c.Name, func(t *testing.T) {
 			want := c.Expected.Entry
 			address, err := types.ParseDelegateAddress(want.Address)
@@ -373,7 +362,6 @@ func TestProxyVectorsEntry(t *testing.T) {
 			require.True(t, proto.Equal(msg, &decoded))
 		})
 	}
-	require.Positive(t, accepted)
 }
 
 // TestProxyVectorsErrors checks each error's registered code in codespace

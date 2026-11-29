@@ -591,7 +591,7 @@ The vector set is two files. Each has one home repo and is copied wherever anoth
 
 **Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a wallet list row whose address is not canonical); each implementation still checks the specific cause in its own tests.
 
-**vote-sdk's copies** live in `testutil/testdata/`. vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets`, and the circuit file's `zkp4_instance`. The store keys, error codes and routing cases only the chain uses are tables in vote-sdk's Go tests.
+**vote-sdk's copies** live in `testutil/testdata/`. vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets` and `entry_refusals`, and the circuit file's `zkp4_instance`. The store keys, error codes and routing cases only the chain uses are tables in vote-sdk's Go tests.
 
 ## 14. Shared crate
 
