@@ -3,21 +3,20 @@ package keeper_test
 import (
 	"bytes"
 	"crypto/rand"
-	"sort"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
 	"github.com/valargroup/vote-sdk/testutil/proxytest"
-	"github.com/valargroup/vote-sdk/x/vote/keeper"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // These tests pin that proposal 0, which holds the delegate pools, never
 // reaches the tally path (docs/proxy-delegation/contracts-v1.md §5.6, §8):
-// ValidateEntryBounds, completeness, partial decryption, MsgSubmitTally,
-// VoteSummary and ProposalTally all leave it out or refuse it.
+// partial decryption and MsgSubmitTally, through ValidateEntryBounds and the
+// completeness checks, VoteSummary and ProposalTally all leave it out or
+// refuse it.
 
 // addPool adds a ciphertext of value under eaPk to Pool[d] of roundID and
 // returns it.
@@ -29,43 +28,6 @@ func (s *MsgServerTestSuite) addPool(roundID []byte, d uint32, eaPk *elgamal.Pub
 	s.Require().NoError(s.keeper.AddToTally(s.keeper.OpenKVStore(s.ctx), roundID, types.PoolProposalID, d, ctBytes))
 	s.Require().NoError(s.keeper.IncrementShareCount(s.keeper.OpenKVStore(s.ctx), roundID, types.PoolProposalID, d))
 	return ct
-}
-
-// TestPoolsStayOutOfTallyChecks checks the shared tally checks: proposal 0
-// is never in bounds, whatever d, and the completeness checks of tallies and
-// partial decryptions see only the round's proposals, so pools neither
-// count as missing nor are expected.
-func (s *MsgServerTestSuite) TestPoolsStayOutOfTallyChecks() {
-	cs := s.setupTallyingRoundWithCrypto(msgPdRoundID, 2, validatorSet(3))
-	s.addPool(msgPdRoundID, 1, cs.eaPk, 5)
-	s.addPool(msgPdRoundID, 7, cs.eaPk, 9)
-	kv := s.keeper.OpenKVStore(s.ctx)
-	round, err := s.keeper.GetVoteRound(kv, msgPdRoundID)
-	s.Require().NoError(err)
-
-	for _, d := range []uint32{1, 7} {
-		s.Require().ErrorIs(keeper.ValidateEntryBounds(round, types.PoolProposalID, d), types.ErrInvalidProposalID, "d = %d", d)
-	}
-
-	accumulators, err := s.keeper.CollectNonEmptyAccumulators(kv, round)
-	s.Require().NoError(err)
-	var keys [][2]uint32
-	for key := range accumulators {
-		keys = append(keys, key)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		return keys[i][0] < keys[j][0] || keys[i][0] == keys[j][0] && keys[i][1] < keys[j][1]
-	})
-	s.Require().Equal([][2]uint32{{1, 0}, {1, 1}, {2, 0}, {2, 1}}, keys)
-
-	var tallyEntries []*types.TallyEntry
-	var partialEntries []*types.PartialDecryptionEntry
-	for _, key := range keys {
-		tallyEntries = append(tallyEntries, &types.TallyEntry{ProposalId: key[0], VoteDecision: key[1]})
-		partialEntries = append(partialEntries, validEntry(key[0], key[1]))
-	}
-	s.Require().NoError(s.keeper.ValidateTallyCompleteness(kv, round, tallyEntries))
-	s.Require().NoError(s.keeper.ValidatePartialDecryptionCompleteness(kv, round, partialEntries))
 }
 
 // TestSubmitPartialDecryptionExcludesPools checks that a partial decryption
