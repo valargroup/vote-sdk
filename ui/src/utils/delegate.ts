@@ -57,6 +57,8 @@ export function parseXPostUrl(text: string): { url: string; handle: string; proo
 
 /** The fields a delegate's registration request signs. */
 export interface DelegateRequestFields {
+  /** The chain the request is for. The admin server refuses any other. */
+  chain_id: string;
   address: string;
   handle: string;
   proof_url: string;
@@ -68,6 +70,6 @@ export interface DelegateRequestFields {
  * JSON with keys in this order, as the admin server rebuilds it.
  */
 export function delegateRequestText(fields: DelegateRequestFields): string {
-  const { address, handle, proof_url, timestamp } = fields;
-  return JSON.stringify({ address, handle, proof_url, timestamp });
+  const { chain_id, address, handle, proof_url, timestamp } = fields;
+  return JSON.stringify({ chain_id, address, handle, proof_url, timestamp });
 }

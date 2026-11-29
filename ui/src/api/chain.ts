@@ -1267,6 +1267,7 @@ export type RegisterDelegateResponse =
 
 /** Sends a delegate's signed registration request to the pending queue. */
 export async function registerDelegate(request: {
+  chain_id: string;
   address: string;
   handle: string;
   proof_url: string;

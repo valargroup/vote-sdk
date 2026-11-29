@@ -17,22 +17,27 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// signedDelegateRequest returns a POST /api/register-delegate body signed by
-// a fresh key, as the admin page builds it, and the key's sv1 address.
-func signedDelegateRequest(t *testing.T, handle, proofURL string) (map[string]any, string) {
+// delegateTestChainID is the chain of the test router's node.
+const delegateTestChainID = "svote-1"
+
+// signedDelegateRequest returns a POST /api/register-delegate body for
+// chainID signed by a fresh key, as the admin page builds it, and the key's
+// sv1 address.
+func signedDelegateRequest(t *testing.T, chainID, handle, proofURL string) (map[string]any, string) {
 	t.Helper()
 	ts := time.Now().Unix()
 	address, sig, pub := signRegisterWire(t, func(address string) any {
-		return registerDelegatePayloadWire{Address: address, Handle: handle, ProofURL: proofURL, Timestamp: ts}
+		return registerDelegatePayloadWire{ChainID: chainID, Address: address, Handle: handle, ProofURL: proofURL, Timestamp: ts}
 	})
 	return map[string]any{
-		"address": address, "handle": handle, "proof_url": proofURL, "timestamp": ts,
+		"chain_id": chainID, "address": address, "handle": handle, "proof_url": proofURL, "timestamp": ts,
 		"signature": sig, "pub_key": pub,
 	}, address
 }
 
-// delegateTestRouter serves the admin routes and a stand-in for the node's
-// by-address route, where live maps each registered address to its index.
+// delegateTestRouter serves the delegate queue routes for a node on
+// delegateTestChainID and a stand-in for the node's by-address route, where
+// live maps each registered address to its index.
 func delegateTestRouter(t *testing.T, live map[string]uint32) (*mux.Router, *Store) {
 	t.Helper()
 	st, err := NewStore(filepath.Join(t.TempDir(), "d.db"))
@@ -50,7 +55,7 @@ func delegateTestRouter(t *testing.T, live map[string]uint32) (*mux.Router, *Sto
 		}
 		fmt.Fprintf(w, `{"delegate":{"index":%d,"address":%q,"handle":"alice"}}`, index, mux.Vars(req)["address"])
 	})
-	RegisterRoutes(r, func() *Admin { return a }, log.NewNopLogger())
+	RegisterDelegateRoutes(r, func() *Admin { return a }, delegateTestChainID, log.NewNopLogger())
 	return r, st
 }
 
@@ -73,20 +78,21 @@ func postDelegate(t *testing.T, r http.Handler, body map[string]any) (int, map[s
 func TestRegisterDelegatePayloadWire(t *testing.T) {
 	t.Parallel()
 	got, err := marshalRegisterPayloadWire(registerDelegatePayloadWire{
-		Address: "sv1abc", Handle: "Alice", ProofURL: "https://x.com/Alice/status/1790000000000000000", Timestamp: 1790000000,
+		ChainID: "svote-1", Address: "sv1abc", Handle: "Alice", ProofURL: "https://x.com/Alice/status/1790000000000000000", Timestamp: 1790000000,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"address":"sv1abc","handle":"Alice","proof_url":"https://x.com/Alice/status/1790000000000000000","timestamp":1790000000}`
+	const want = `{"chain_id":"svote-1","address":"sv1abc","handle":"Alice","proof_url":"https://x.com/Alice/status/1790000000000000000","timestamp":1790000000}`
 	if string(got) != want {
 		t.Fatalf("payload:\n got %s\nwant %s", got, want)
 	}
 }
 
-// TestHandleRegisterDelegate checks the request rules and both answers: a
-// pending row replaced by a later request, and "registered" once the
-// address has a live entry.
+// TestHandleRegisterDelegate checks the request rules, including that a
+// request signed for another chain is refused, and both answers: a pending
+// row replaced by a later request, and "registered" once the address has a
+// live entry.
 func TestHandleRegisterDelegate(t *testing.T) {
 	t.Parallel()
 	proxytest.SkipUnlessEnabled(t)
@@ -94,14 +100,16 @@ func TestHandleRegisterDelegate(t *testing.T) {
 	t.Run("refused", func(t *testing.T) {
 		t.Parallel()
 		r, st := delegateTestRouter(t, nil)
-		otherHandle, _ := signedDelegateRequest(t, "alice", "https://x.com/mallory/status/1790000000000000000")
-		leadingZero, _ := signedDelegateRequest(t, "alice", "https://x.com/alice/status/01790000000000000000")
-		badSig, _ := signedDelegateRequest(t, "alice", "https://x.com/alice/status/1790000000000000000")
+		otherChain, _ := signedDelegateRequest(t, "zvote-1", "alice", "https://x.com/alice/status/1790000000000000000")
+		otherHandle, _ := signedDelegateRequest(t, delegateTestChainID, "alice", "https://x.com/mallory/status/1790000000000000000")
+		leadingZero, _ := signedDelegateRequest(t, delegateTestChainID, "alice", "https://x.com/alice/status/01790000000000000000")
+		badSig, _ := signedDelegateRequest(t, delegateTestChainID, "alice", "https://x.com/alice/status/1790000000000000000")
 		badSig["timestamp"] = badSig["timestamp"].(int64) + 1
 		for name, c := range map[string]struct {
 			body   map[string]any
 			status int
 		}{
+			"another chain":          {otherChain, 400},
 			"post by another handle": {otherHandle, 400},
 			"post id with a zero":    {leadingZero, 400},
 			"signature":              {badSig, 401},
@@ -118,7 +126,7 @@ func TestHandleRegisterDelegate(t *testing.T) {
 	t.Run("pending then replaced", func(t *testing.T) {
 		t.Parallel()
 		r, st := delegateTestRouter(t, nil)
-		body, address := signedDelegateRequest(t, "Alice", "https://twitter.com/ALICE/status/1790000000000000000")
+		body, address := signedDelegateRequest(t, delegateTestChainID, "Alice", "https://twitter.com/ALICE/status/1790000000000000000")
 		if status, resp := postDelegate(t, r, body); status != 200 || resp["status"] != "pending" {
 			t.Fatalf("want pending, got %d %v", status, resp)
 		}
@@ -140,7 +148,7 @@ func TestHandleRegisterDelegate(t *testing.T) {
 
 	t.Run("registered", func(t *testing.T) {
 		t.Parallel()
-		body, address := signedDelegateRequest(t, "alice", "https://x.com/alice/status/1790000000000000000")
+		body, address := signedDelegateRequest(t, delegateTestChainID, "alice", "https://x.com/alice/status/1790000000000000000")
 		r, st := delegateTestRouter(t, map[string]uint32{address: 17})
 		now := time.Now().Unix()
 		if err := st.UpsertPendingDelegate(PendingDelegate{Address: address, Handle: "alice", ProofURL: "u", ProofID: "1", RequestedAt: now, ExpiresAt: now + 60}); err != nil {
@@ -162,7 +170,7 @@ func TestHandleRegisterDelegate(t *testing.T) {
 func TestDelegateQueueGate(t *testing.T) {
 	t.Parallel()
 	r, st := delegateTestRouter(t, nil)
-	body, _ := signedDelegateRequest(t, "alice", "https://x.com/alice/status/1790000000000000000")
+	body, _ := signedDelegateRequest(t, delegateTestChainID, "alice", "https://x.com/alice/status/1790000000000000000")
 	want := http.StatusNotFound
 	if types.ProxyDelegationEnabled {
 		want = http.StatusOK

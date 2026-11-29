@@ -16,7 +16,7 @@ func RegisterRoutes(
 	getAdmin func() *Admin,
 	logger log.Logger,
 ) {
-	h := &apiHandler{getAdmin: getAdmin, logger: logger, router: router}
+	h := &apiHandler{getAdmin: getAdmin, logger: logger}
 	router.HandleFunc("/api/voting-config", h.handleGetVotingConfig).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/pir-update-proposal", h.handlePIRUpdateProposal).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/pir-update-prs", h.handlePIRUpdatePR).Methods("POST", "OPTIONS")
@@ -24,6 +24,14 @@ func RegisterRoutes(
 	router.HandleFunc("/api/config-prs", h.handleCreateConfigPR).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/register-validator", h.handleRegisterValidator).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/pending-validators", h.handleGetPendingValidators).Methods("GET", "OPTIONS")
+}
+
+// RegisterDelegateRoutes registers the pending delegate queue's routes on
+// router, which also serves the node's own REST routes that the queue reads
+// in process. chainID is the node's chain ID, which every registration
+// request must name.
+func RegisterDelegateRoutes(router *mux.Router, getAdmin func() *Admin, chainID string, logger log.Logger) {
+	h := &apiHandler{getAdmin: getAdmin, logger: logger, router: router, chainID: chainID}
 	router.HandleFunc("/api/register-delegate", requireProxyEnabled(h.handleRegisterDelegate)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/pending-delegates", requireProxyEnabled(h.handleGetPendingDelegates)).Methods("GET", "OPTIONS")
 }
@@ -48,6 +56,8 @@ type apiHandler struct {
 	// router serves the node's own REST routes, which the delegate queue
 	// reads in process (see liveDelegateIndex).
 	router http.Handler
+	// chainID is the node's chain ID, which a delegate request must name.
+	chainID string
 }
 
 func corsHeaders(w http.ResponseWriter) {

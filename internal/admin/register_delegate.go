@@ -16,6 +16,7 @@ import (
 // registerDelegatePayloadWire is the text a delegate request's address signs
 // with ADR-036 signArbitrary; its field order is the signed key order.
 type registerDelegatePayloadWire struct {
+	ChainID   string `json:"chain_id"`
 	Address   string `json:"address"`
 	Handle    string `json:"handle"`
 	ProofURL  string `json:"proof_url"`
@@ -38,8 +39,9 @@ var xPostURL = regexp.MustCompile(`^https://(?:x|twitter)\.com/([A-Za-z0-9_]{1,1
 
 // handleRegisterDelegate queues a delegate's signed registration request for
 // coordinators, who read the post and propose MsgRegisterDelegate. It checks
-// only the request's shape, that the post URL names the requested handle,
-// and the signature; nothing about the post itself. An address that already
+// only the request's shape, that it names this node's chain, that the post
+// URL names the requested handle, and the signature; nothing about the post
+// itself. An address that already
 // has a live registry entry is answered "registered" with its index.
 func (h *apiHandler) handleRegisterDelegate(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "OPTIONS" {
@@ -60,6 +62,12 @@ func (h *apiHandler) handleRegisterDelegate(w http.ResponseWriter, r *http.Reque
 	}
 	if body.Address == "" || body.Handle == "" || body.ProofURL == "" || body.Timestamp == 0 || body.Signature == "" || body.PubKey == "" {
 		jsonError(w, "missing required fields", 400)
+		return
+	}
+	// The chain ID is signed, so a request signed for another chain can't be
+	// replayed here.
+	if body.ChainID != h.chainID {
+		jsonError(w, fmt.Sprintf("the request is for chain %q, but this node is on chain %q", body.ChainID, h.chainID), 400)
 		return
 	}
 	now := time.Now().Unix()

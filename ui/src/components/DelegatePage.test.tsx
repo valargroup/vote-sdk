@@ -14,6 +14,7 @@ vi.mock("../api/chain", async (importOriginal) => {
   return {
     ...actual,
     getApiBase: () => "https://vote.example",
+    fetchChainId: vi.fn(async () => "svote-1"),
     getProtocolCapabilities: vi.fn(async () => ({ proxy_delegation_version: 1 })),
     getDelegateByAddress: vi.fn(),
     getPendingDelegates: vi.fn(async () => []),
@@ -72,7 +73,7 @@ it("shows the marker and sends a signed request for the post's canonical link", 
     await settle();
   });
   const signed = JSON.parse(signPayload.mock.calls[0][0]);
-  expect(signed).toMatchObject({ address: ADDRESS, handle: "alice", proof_url: "https://x.com/alice/status/1790000000000000000" });
+  expect(signed).toMatchObject({ chain_id: "svote-1", address: ADDRESS, handle: "alice", proof_url: "https://x.com/alice/status/1790000000000000000" });
   expect(chainApi.registerDelegate).toHaveBeenCalledWith({ ...signed, signature: "c2ln", pub_key: "cHVi" });
 });
 

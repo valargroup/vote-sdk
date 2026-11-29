@@ -233,7 +233,9 @@ function RegisterSection({
     setError("");
     setMessage("");
     try {
-      const fields = { address, handle, proof_url: post.url, timestamp: Math.floor(Date.now() / 1000) };
+      // The signed chain ID keeps the request from being replayed to another chain's admin server.
+      const chainId = await chainApi.fetchChainId();
+      const fields = { chain_id: chainId, address, handle, proof_url: post.url, timestamp: Math.floor(Date.now() / 1000) };
       const signed = await wallet.signPayload(delegateRequestText(fields));
       const resp = await chainApi.registerDelegate({ ...fields, signature: signed.signature, pub_key: signed.pubKey });
       setMessage(

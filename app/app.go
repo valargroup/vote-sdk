@@ -465,6 +465,7 @@ func (app *SvoteApp) RegisterAPIRoutes(apiSvr *api.Server, apiConfig config.APIC
 	admin.RegisterRoutes(apiSvr.Router, func() *admin.Admin {
 		return app.GetAdmin()
 	}, app.Logger().With("module", "admin"))
+	admin.RegisterDelegateRoutes(apiSvr.Router, app.GetAdmin, app.ChainID(), app.Logger().With("module", "admin"))
 
 	// Register UI runtime config (resolves SVOTE_UI_MODE; default "prod" hides
 	// developer-only widgets so an unset env var can never leak them in prod).
