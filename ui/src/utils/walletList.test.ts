@@ -38,7 +38,6 @@ function vectorList(inputs: PayloadCase["inputs"]): WalletList {
     chain_id: inputs.chain_id,
     version: BigInt(inputs.version),
     issued_at: BigInt(inputs.issued_at),
-    reserved_names: inputs.reserved_names,
     delegates: inputs.delegates,
   };
 }

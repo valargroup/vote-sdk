@@ -247,14 +247,11 @@ export function SignWalletListPage() {
               <div className="mt-2 space-y-2">
                 <p className="text-[10px] text-text-muted font-mono break-all">
                   {loaded?.fileName}: wallet {list.wallet_id}, chain {list.chain_id}, version {list.version},{" "}
-                  {list.delegates.length} delegates, {list.reserved_names.length} reserved names
+                  {list.delegates.length} delegates
                 </p>
                 {/* Everything below is signed, so the signer sees all of it first. */}
                 <p className="text-[10px] text-text-muted">
                   issued_at is set to the signing time, replacing the file&apos;s {list.issued_at}.
-                </p>
-                <p className="text-[10px] text-text-secondary font-mono break-all">
-                  Reserved names: {list.reserved_names.length > 0 ? list.reserved_names.join(" ") : "none"}
                 </p>
                 <table className="w-full text-[10px] text-text-secondary">
                   <thead>

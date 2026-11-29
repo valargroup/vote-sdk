@@ -2,8 +2,7 @@
 // contracts-v1 §12.3). Every signature covers WalletListPayloadV1:
 //
 //   "zcash-shielded-vote:wallet-list:v1" || lp8(wallet_id) || lp8(chain_id)
-//   || u64le(version) || u64le(issued_at) || u16le(r) || r × lp8(reserved_name)
-//   || u16le(n) || n × row
+//   || u64le(version) || u64le(issued_at) || u16le(n) || n × row
 //   row = u32le(index) || lp8(handle) || address(20) || lp8(utf8(name))
 //
 // Config CI verifies the result with the Go code in
@@ -30,7 +29,6 @@ export interface WalletList {
   chain_id: string;
   version: bigint;
   issued_at: bigint;
-  reserved_names: string[];
   delegates: WalletListRow[];
 }
 
@@ -48,11 +46,6 @@ export class WalletListError extends Error {
     super(`${code}: ${detail}`);
     this.code = code;
   }
-}
-
-/** Whether name is a reserved name: 1 to 64 lowercase ASCII letters, digits, _ or -. */
-function isReservedName(name: string): boolean {
-  return /^[a-z0-9_-]{1,64}$/.test(name);
 }
 
 /** Whether id is a wallet_id: a lowercase letter, then up to 31 of a-z, 0-9 or -. */
@@ -89,13 +82,6 @@ function checkFields(list: WalletList): void {
   if (!/^[\x21-\x7e]{1,64}$/.test(list.chain_id)) fail("InvalidChainId", `chain_id ${JSON.stringify(list.chain_id)}`);
   if (list.version < 1n) fail("InvalidVersion", "version must be at least 1");
   if (list.issued_at < 1n) fail("InvalidIssuedAt", "issued_at must be at least 1");
-  if (list.reserved_names.length > 1000) fail("TooManyReservedNames", `${list.reserved_names.length} reserved names`);
-  const names = new Set<string>();
-  list.reserved_names.forEach((name, i) => {
-    if (!isReservedName(name)) fail("InvalidReservedName", `reserved_names[${i}]`);
-    if (names.has(name)) fail("RepeatedReservedName", `reserved_names[${i}]`);
-    names.add(name);
-  });
   if (list.delegates.length > 1000) fail("TooManyDelegates", `${list.delegates.length} rows`);
   let previous = 0;
   list.delegates.forEach((row, i) => {
@@ -129,8 +115,6 @@ export function walletListPayload(list: WalletList): Uint8Array {
   lp8(utf8(list.chain_id));
   uint(list.version, 8);
   uint(list.issued_at, 8);
-  uint(list.reserved_names.length, 2);
-  list.reserved_names.forEach((name) => lp8(utf8(name)));
   uint(list.delegates.length, 2);
   for (const row of list.delegates) {
     uint(row.index, 4);
@@ -254,10 +238,8 @@ export function parseWalletListDraft(text: string): { list: WalletList; signatur
     const n = int(v, where);
     return n <= 0xffffffff ? n : malformed(`${where} does not fit 32 bits`);
   };
-  const strings = (v: unknown, where: string) =>
-    Array.isArray(v) ? v.map((item, i) => str(item, `${where}[${i}]`)) : malformed(`${where} is not an array`);
 
-  members(doc, "the list", ["format", "wallet_id", "chain_id", "version", "issued_at", "reserved_names", "delegates"], ["signatures"]);
+  members(doc, "the list", ["format", "wallet_id", "chain_id", "version", "issued_at", "delegates"], ["signatures"]);
   if (!Array.isArray(doc.delegates)) return malformed("delegates is not an array");
   const delegates = doc.delegates.map((raw, i): WalletListRow => {
     const where = `delegates[${i}]`;
@@ -288,7 +270,6 @@ export function parseWalletListDraft(text: string): { list: WalletList; signatur
     chain_id: str(doc.chain_id, "chain_id"),
     version: u64("version"),
     issued_at: u64("issued_at"),
-    reserved_names: strings(doc.reserved_names, "reserved_names"),
     delegates,
   };
   checkFields(list);
@@ -307,7 +288,6 @@ export function walletListDocument(list: WalletList, signatures: WalletListSigna
     // Placeholders for the u64s, which JSON.stringify can't write exactly.
     version: 0,
     issued_at: 0,
-    reserved_names: list.reserved_names,
     delegates: list.delegates.map((row) => ({
       index: row.index,
       handle: row.handle,

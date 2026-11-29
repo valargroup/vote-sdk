@@ -91,7 +91,6 @@ it("signs Vizor's list with the pinned key id", async () => {
 it("shows every signed field before signing", async () => {
   await renderWithList(DOCUMENT);
   const text = container.textContent!;
-  for (const name of LIST.reserved_names) expect(text).toContain(name);
   const [alice, bob] = LIST.delegates;
   expect(text).toContain(alice.address);
   expect(text).toContain(bob.address);

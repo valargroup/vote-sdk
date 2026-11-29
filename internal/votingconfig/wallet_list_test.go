@@ -108,7 +108,6 @@ func TestWalletListPayloadVectors(t *testing.T) {
 			ChainID          string      `json:"chain_id"`
 			Version          uint64      `json:"version"`
 			IssuedAt         uint64      `json:"issued_at"`
-			ReservedNames    []string    `json:"reserved_names"`
 			Delegates        []rowInputs `json:"delegates"`
 			SignerKeyID      string      `json:"signer_key_id"`
 			SignerSecretSeed string      `json:"signer_secret_seed"`
@@ -133,10 +132,7 @@ func TestWalletListPayloadVectors(t *testing.T) {
 			if got := hex.EncodeToString(pub); got != want.SignerKey {
 				t.Fatalf("signer key = %s, want %s", got, want.SignerKey)
 			}
-			list := WalletList{
-				WalletID: in.WalletID, ChainID: in.ChainID, Version: in.Version,
-				IssuedAt: in.IssuedAt, ReservedNames: in.ReservedNames,
-			}
+			list := WalletList{WalletID: in.WalletID, ChainID: in.ChainID, Version: in.Version, IssuedAt: in.IssuedAt}
 			for _, row := range in.Delegates {
 				list.Delegates = append(list.Delegates, WalletListRow(row))
 			}

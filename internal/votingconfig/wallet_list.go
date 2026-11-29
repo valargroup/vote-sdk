@@ -25,20 +25,18 @@ const (
 	// MaxWalletListBytes is the largest document a wallet reads.
 	MaxWalletListBytes = 1 << 20
 
-	maxWalletListRows          = 1000
-	maxWalletListReservedNames = 1000
-	maxWalletListSignatures    = 8
-	maxWalletListNameChars     = 50
+	maxWalletListRows       = 1000
+	maxWalletListSignatures = 8
+	maxWalletListNameChars  = 50
 )
 
 // WalletList is a wallet list's signed content.
 type WalletList struct {
-	WalletID      string
-	ChainID       string
-	Version       uint64
-	IssuedAt      uint64
-	ReservedNames []string
-	Delegates     []WalletListRow
+	WalletID  string
+	ChainID   string
+	Version   uint64
+	IssuedAt  uint64
+	Delegates []WalletListRow
 }
 
 // WalletListRow is one curated delegate. Address is the reviewed entry's
@@ -73,14 +71,13 @@ func listError(name, format string, args ...any) error {
 // walletListWire is the published document. Signatures is omitted only for
 // an unsigned draft.
 type walletListWire struct {
-	Format        string              `json:"format"`
-	WalletID      string              `json:"wallet_id"`
-	ChainID       string              `json:"chain_id"`
-	Version       uint64              `json:"version"`
-	IssuedAt      uint64              `json:"issued_at"`
-	ReservedNames []string            `json:"reserved_names"`
-	Delegates     []walletListRowWire `json:"delegates"`
-	Signatures    []Signature         `json:"signatures,omitempty"`
+	Format     string              `json:"format"`
+	WalletID   string              `json:"wallet_id"`
+	ChainID    string              `json:"chain_id"`
+	Version    uint64              `json:"version"`
+	IssuedAt   uint64              `json:"issued_at"`
+	Delegates  []walletListRowWire `json:"delegates"`
+	Signatures []Signature         `json:"signatures,omitempty"`
 }
 
 // walletListRowWire is one published row.
@@ -104,10 +101,6 @@ func (l WalletList) Payload() ([]byte, error) {
 	lp8([]byte(l.ChainID))
 	out = binary.LittleEndian.AppendUint64(out, l.Version)
 	out = binary.LittleEndian.AppendUint64(out, l.IssuedAt)
-	out = binary.LittleEndian.AppendUint16(out, uint16(len(l.ReservedNames)))
-	for _, name := range l.ReservedNames {
-		lp8([]byte(name))
-	}
 	out = binary.LittleEndian.AppendUint16(out, uint16(len(l.Delegates)))
 	for _, row := range l.Delegates {
 		out = binary.LittleEndian.AppendUint32(out, row.Index)
@@ -133,19 +126,6 @@ func (l WalletList) checkFields() error {
 	if l.IssuedAt == 0 {
 		return listError("InvalidIssuedAt", "issued_at must be at least 1")
 	}
-	if len(l.ReservedNames) > maxWalletListReservedNames {
-		return listError("TooManyReservedNames", "%d reserved names", len(l.ReservedNames))
-	}
-	seenNames := make(map[string]bool, len(l.ReservedNames))
-	for i, name := range l.ReservedNames {
-		if !isReservedName(name) {
-			return listError("InvalidReservedName", "reserved_names[%d] %q", i, name)
-		}
-		if seenNames[name] {
-			return listError("RepeatedReservedName", "reserved_names[%d] %q", i, name)
-		}
-		seenNames[name] = true
-	}
 	if len(l.Delegates) > maxWalletListRows {
 		return listError("TooManyDelegates", "%d rows", len(l.Delegates))
 	}
@@ -169,21 +149,6 @@ func (l WalletList) checkFields() error {
 		previous = row.Index
 	}
 	return nil
-}
-
-// isReservedName reports whether name is a reserved name: 1 to 64 lowercase
-// ASCII letters, digits, _ or -.
-func isReservedName(name string) bool {
-	if len(name) < 1 || len(name) > 64 {
-		return false
-	}
-	for i := 0; i < len(name); i++ {
-		c := name[i]
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
-			return false
-		}
-	}
-	return true
 }
 
 // IsWalletID reports whether id is a valid wallet_id: a lowercase letter
@@ -263,9 +228,9 @@ func decodeWalletList(document []byte, signed bool) (WalletList, []Signature, []
 	}
 
 	var (
-		list                 WalletList
-		names, rows, rawSigs []json.RawMessage
-		required             = []string{"wallet_id", "chain_id", "version", "issued_at", "reserved_names", "delegates"}
+		list          WalletList
+		rows, rawSigs []json.RawMessage
+		required      = []string{"wallet_id", "chain_id", "version", "issued_at", "delegates"}
 	)
 	if signed {
 		required = append(required, "signatures")
@@ -273,7 +238,7 @@ func decodeWalletList(document []byte, signed bool) (WalletList, []Signature, []
 	if err := decodeStrictObject(document, map[string]any{
 		"format": new(string), "wallet_id": &list.WalletID, "chain_id": &list.ChainID,
 		"version": &list.Version, "issued_at": &list.IssuedAt,
-		"reserved_names": &names, "delegates": &rows, "signatures": &rawSigs,
+		"delegates": &rows, "signatures": &rawSigs,
 	}, required...); err != nil {
 		return none, nil, nil, listError("Malformed", "%v", err)
 	}
@@ -296,12 +261,6 @@ func decodeWalletList(document []byte, signed bool) (WalletList, []Signature, []
 		sigs = append(sigs, s)
 	}
 
-	list.ReservedNames = make([]string, len(names))
-	for i, raw := range names {
-		if isJSONNull(raw) || json.Unmarshal(raw, &list.ReservedNames[i]) != nil {
-			return none, nil, nil, listError("Malformed", "reserved_names[%d] is not a string", i)
-		}
-	}
 	for i, raw := range rows {
 		var row WalletListRow
 		if err := decodeStrictObject(raw, map[string]any{
@@ -375,9 +334,8 @@ func (l WalletList) MarshalDocument(sigs []Signature) ([]byte, error) {
 	wire := walletListWire{
 		Format: WalletListFormatV1, WalletID: l.WalletID, ChainID: l.ChainID,
 		Version: l.Version, IssuedAt: l.IssuedAt,
-		ReservedNames: append([]string{}, l.ReservedNames...),
-		Delegates:     make([]walletListRowWire, 0, len(l.Delegates)),
-		Signatures:    sigs,
+		Delegates:  make([]walletListRowWire, 0, len(l.Delegates)),
+		Signatures: sigs,
 	}
 	for _, row := range l.Delegates {
 		wire.Delegates = append(wire.Delegates, walletListRowWire{
