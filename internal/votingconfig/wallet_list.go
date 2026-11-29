@@ -13,6 +13,8 @@ import (
 
 	voied25519 "github.com/oasisprotocol/curve25519-voi/primitives/ed25519"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/valargroup/vote-sdk/internal/delegateid"
 )
 
 // A wallet list is one wallet's long-lived signed list of curated delegates
@@ -105,8 +107,8 @@ func (l WalletList) Payload() ([]byte, error) {
 	for _, row := range l.Delegates {
 		out = binary.LittleEndian.AppendUint32(out, row.Index)
 		lp8([]byte(row.Handle))
-		addr, _ := DecodeDelegateAddress(row.Address) // checkFields decoded it
-		out = append(out, addr[:]...)
+		addr, _ := delegateid.ParseAddress(row.Address) // checkFields decoded it
+		out = append(out, addr...)
 		lp8([]byte(row.Name))
 	}
 	return out, nil
@@ -137,10 +139,10 @@ func (l WalletList) checkFields() error {
 			return listError("InvalidIndex", "%s", at("index"))
 		case row.Index <= previous:
 			return listError("IndexNotAscending", "%s", at("index"))
-		case !IsDelegateHandle(row.Handle):
+		case delegateid.CheckHandle(row.Handle) != nil:
 			return listError("InvalidHandle", "%s", at("handle"))
 		}
-		if _, ok := DecodeDelegateAddress(row.Address); !ok {
+		if _, err := delegateid.ParseAddress(row.Address); err != nil {
 			return listError("InvalidAddress", "%s %q", at("address"), row.Address)
 		}
 		if !isDisplayText(row.Name, maxWalletListNameChars) {

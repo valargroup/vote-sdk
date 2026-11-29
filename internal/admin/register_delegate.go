@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/valargroup/vote-sdk/internal/votingconfig"
+	"github.com/valargroup/vote-sdk/internal/delegateid"
 )
 
 // registerDelegatePayloadWire is the text a delegate request's address signs
@@ -76,7 +76,7 @@ func (h *apiHandler) handleRegisterDelegate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	handle := strings.ToLower(body.Handle)
-	if !votingconfig.IsDelegateHandle(handle) {
+	if delegateid.CheckHandle(handle) != nil {
 		jsonError(w, "handle must be 1 to 15 letters, digits or _", 400)
 		return
 	}
