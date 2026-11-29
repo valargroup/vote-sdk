@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/valargroup/vote-sdk/internal/votingconfig/walletlisttest"
 )
 
 // These tests check this package's wallet list code (wallet_list.go), which
@@ -218,44 +220,12 @@ func TestWalletListDocumentVectors(t *testing.T) {
 	}
 }
 
-// vizorVectorList returns the vizor_list vector's published document and its
-// signer, the deterministic test key the vector signs with.
-func vizorVectorList(t *testing.T) ([]byte, ed25519.PrivateKey) {
-	t.Helper()
-	var cases []struct {
-		Name   string `json:"name"`
-		Inputs struct {
-			SignerSecretSeed string `json:"signer_secret_seed"`
-		} `json:"inputs"`
-		Expected struct {
-			Document *string `json:"document"`
-		} `json:"expected"`
-	}
-	raw, err := os.ReadFile(proxyVectorsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sections map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &sections); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(sections["wallet_list_payload"], &cases); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range cases {
-		if c.Name == "vizor_list" {
-			return []byte(*c.Expected.Document), ed25519.NewKeyFromSeed(mustDecodeHex(t, c.Inputs.SignerSecretSeed, ed25519.SeedSize))
-		}
-	}
-	t.Fatal("no vizor_list vector")
-	return nil, nil
-}
-
-// TestParseWalletListDraft checks that tooling reads an unsigned draft and
-// re-signs it to the same payload, while a wallet refuses it as Malformed.
+// TestParseWalletListDraft checks that tooling reads an unsigned draft,
+// while a wallet refuses it as Malformed. The voting-config CLI's tests sign
+// a draft back into the published document.
 func TestParseWalletListDraft(t *testing.T) {
-	document, signer := vizorVectorList(t)
-	signed, sigs, _, err := ParseWalletList(document)
+	v := walletlisttest.Load(t)
+	signed, sigs, _, err := ParseWalletList([]byte(v.Document))
 	if err != nil || len(sigs) != 1 {
 		t.Fatalf("ParseWalletList: %v, %d signatures", err, len(sigs))
 	}
@@ -266,24 +236,12 @@ func TestParseWalletListDraft(t *testing.T) {
 	if bytes.Contains(draft, []byte(`"signatures"`)) {
 		t.Fatalf("a draft must carry no signatures member:\n%s", draft)
 	}
-	list, sigs, _, err := ParseWalletList(draft)
-	if err != nil || len(sigs) != 0 {
+	if _, sigs, _, err := ParseWalletList(draft); err != nil || len(sigs) != 0 {
 		t.Fatalf("ParseWalletList(draft): %v, %d signatures", err, len(sigs))
 	}
-	payload, err := list.Payload()
-	if err != nil {
-		t.Fatal(err)
-	}
-	pinned := []TrustedKey{{KeyID: "valargroup", Alg: AlgEd25519, Pubkey: base64.StdEncoding.EncodeToString(signer.Public().(ed25519.PublicKey))}}
+	pinned := []TrustedKey{{KeyID: "valargroup", Alg: AlgEd25519, Pubkey: base64.StdEncoding.EncodeToString(v.Signer.Public().(ed25519.PublicKey))}}
 	if _, err := VerifyWalletList(draft, "vizor", "zvote-1", pinned); errorName(t, err) != "Malformed" {
 		t.Fatalf("an unsigned list verified: %v", err)
-	}
-	resigned, err := list.MarshalDocument([]Signature{{KeyID: "valargroup", Alg: AlgEd25519, Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(signer, payload))}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(resigned, document) {
-		t.Fatalf("re-signing the draft changed the document:\n%s", resigned)
 	}
 	if _, _, _, err := ParseWalletList([]byte(strings.Replace(string(draft), `"version": 1`, `"version": 0`, 1))); errorName(t, err) != "InvalidVersion" {
 		t.Fatalf("a draft with version 0: %v", err)
@@ -293,7 +251,7 @@ func TestParseWalletListDraft(t *testing.T) {
 // TestWalletListRefusesWhatReadersDisagreeOn checks inputs Go's decoder
 // would read differently from a wallet's parser.
 func TestWalletListRefusesWhatReadersDisagreeOn(t *testing.T) {
-	document, _ := vizorVectorList(t)
+	document := []byte(walletlisttest.Load(t).Document)
 	for name, edit := range map[string]func(string) string{
 		"invalid UTF-8":       func(d string) string { return strings.Replace(d, "Alice Example", "Alice \xffxample", 1) },
 		"lone high surrogate": func(d string) string { return strings.Replace(d, "Alice Example", `Alice \ud83dxample`, 1) },
@@ -318,7 +276,7 @@ func TestWalletListRefusesWhatReadersDisagreeOn(t *testing.T) {
 // TestCheckWalletListReplaces checks that a changed list needs a higher
 // version than the document it replaces and an unchanged one does not.
 func TestCheckWalletListReplaces(t *testing.T) {
-	document, _ := vizorVectorList(t)
+	document := []byte(walletlisttest.Load(t).Document)
 	previous, _, _, err := ParseWalletList(document)
 	if err != nil {
 		t.Fatal(err)

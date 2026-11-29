@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/ed25519"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,57 +13,15 @@ import (
 	"testing"
 
 	"github.com/valargroup/vote-sdk/internal/votingconfig"
+	"github.com/valargroup/vote-sdk/internal/votingconfig/walletlisttest"
 )
 
-// vizorVector is the vizor_list case of the shared wallet_list_payload
-// vectors, a two-row list: its published document, its signed payload and
-// the key that signs it as "valargroup".
-type vizorVector struct {
-	Document string
-	Payload  []byte
-	Signer   ed25519.PrivateKey
-}
+// vizorVector is the shared vizor_list wallet list vector.
+type vizorVector struct{ walletlisttest.VizorList }
 
-// loadVizorVector reads the vizor_list case from vote-sdk's copy of the
-// client vector file. It is read by path, since testutil links the circuits
-// library that the release job's voting-config tests run without.
+// loadVizorVector reads the vizor_list vector.
 func loadVizorVector(t *testing.T) vizorVector {
-	t.Helper()
-	raw, err := os.ReadFile("../../testutil/testdata/proxy_delegation_v1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var file struct {
-		Cases []struct {
-			Name   string `json:"name"`
-			Inputs struct {
-				Seed string `json:"signer_secret_seed"`
-			} `json:"inputs"`
-			Expected struct {
-				Payload  string `json:"payload"`
-				Document string `json:"document"`
-			} `json:"expected"`
-		} `json:"wallet_list_payload"`
-	}
-	if err := json.Unmarshal(raw, &file); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range file.Cases {
-		if c.Name != "vizor_list" {
-			continue
-		}
-		seed, err := hex.DecodeString(c.Inputs.Seed)
-		if err != nil || len(seed) != ed25519.SeedSize {
-			t.Fatalf("vizor_list signer seed: %v", err)
-		}
-		payload, err := hex.DecodeString(c.Expected.Payload)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return vizorVector{Document: c.Expected.Document, Payload: payload, Signer: ed25519.NewKeyFromSeed(seed)}
-	}
-	t.Fatal("no vizor_list vector")
-	return vizorVector{}
+	return vizorVector{walletlisttest.Load(t)}
 }
 
 // allowedKey is v's signer as an --allowed-key value.
