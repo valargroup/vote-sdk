@@ -1073,7 +1073,7 @@ func TestRegisterInterfaces_IncludesCeremonyMsgs(t *testing.T) {
 // docs/proxy-delegation/contracts-v1.md §1 and §5.5: the proxy delegation
 // Msgs and the four coordinator payloads resolve, the 0x09 batch's Cosmos
 // signer is a no-op, and its nested DC type is bridged into the gogoproto
-// registry. The delegate Msgs are signed by creator, which app startup
+// registry. The delegate ballot is signed by creator, which app startup
 // validates.
 func TestProxyDelegationRegistration(t *testing.T) {
 	reg := codectypes.NewInterfaceRegistry()
@@ -1081,7 +1081,6 @@ func TestProxyDelegationRegistration(t *testing.T) {
 	for _, msg := range []sdk.Msg{
 		&types.MsgProxyDelegationBatch{},
 		&types.MsgSubmitDelegateBallot{},
-		&types.MsgRetireDelegate{},
 		&types.MsgRegisterDelegate{},
 		&types.MsgSetProxyDelegationParams{},
 		&types.MsgSetProxyDelegationPause{},
@@ -1096,7 +1095,7 @@ func TestProxyDelegationRegistration(t *testing.T) {
 	require.NotNil(t, gogoproto.MessageType("svote.v1.ProxyDelegationAction"), "ProxyDelegationAction is not bridged into gogoproto")
 
 	msgService := types.File_svote_v1_tx_proto.Services().ByName("Msg")
-	for _, method := range []protoreflect.Name{"ProxyDelegationBatch", "SubmitDelegateBallot", "RetireDelegate"} {
+	for _, method := range []protoreflect.Name{"ProxyDelegationBatch", "SubmitDelegateBallot"} {
 		require.NotNil(t, msgService.Methods().ByName(method), "Msg RPC %s is missing", method)
 	}
 	for _, payload := range []protoreflect.Name{"RegisterDelegate", "SetProxyDelegationParams", "SetProxyDelegationPause", "SetDelegateStatus"} {

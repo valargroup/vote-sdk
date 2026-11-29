@@ -31,7 +31,6 @@ service Msg {
   rpc ApproveCoordinatorAction(MsgApproveCoordinatorAction) returns (MsgApproveCoordinatorActionResponse);
   rpc ProxyDelegationBatch(MsgProxyDelegationBatch) returns (MsgProxyDelegationBatchResponse);
   rpc SubmitDelegateBallot(MsgSubmitDelegateBallot) returns (MsgSubmitDelegateBallotResponse);
-  rpc RetireDelegate(MsgRetireDelegate) returns (MsgRetireDelegateResponse);
 }
 
 // MsgCreateVotingSession creates a new voting session.
@@ -387,17 +386,6 @@ message MsgSubmitDelegateBallot {
 }
 
 message MsgSubmitDelegateBallotResponse {
-  uint32 delegate_index = 1;
-}
-
-// MsgRetireDelegate retires the signer's live entry (§2.2).
-message MsgRetireDelegate {
-  option (cosmos.msg.v1.signer) = "creator";
-
-  string creator = 1;
-}
-
-message MsgRetireDelegateResponse {
   uint32 delegate_index = 1;
 }
 

@@ -30,8 +30,6 @@ var proxyProtoFields = map[protoreflect.FullName][]string{
 		"string creator = 1", "bytes vote_round_id = 2", "repeated uint32 options = 3",
 	},
 	"svote.v1.MsgSubmitDelegateBallotResponse": {"uint32 delegate_index = 1"},
-	"svote.v1.MsgRetireDelegate":               {"string creator = 1"},
-	"svote.v1.MsgRetireDelegateResponse":       {"uint32 delegate_index = 1"},
 	"svote.v1.MsgRegisterDelegate": {
 		"string creator = 1", "string address = 2", "string handle = 3", "string proof_id = 4",
 	},
@@ -132,7 +130,6 @@ func TestProxyDelegationProtosMatchContract(t *testing.T) {
 		types.File_svote_v1_tx_proto.Services().ByName("Msg"): {
 			"ProxyDelegationBatch(MsgProxyDelegationBatch) returns (MsgProxyDelegationBatchResponse)",
 			"SubmitDelegateBallot(MsgSubmitDelegateBallot) returns (MsgSubmitDelegateBallotResponse)",
-			"RetireDelegate(MsgRetireDelegate) returns (MsgRetireDelegateResponse)",
 		},
 		types.File_svote_v1_query_proto.Services().ByName("Query"): {
 			"ProxyDelegates(QueryProxyDelegatesRequest) returns (QueryProxyDelegatesResponse)",

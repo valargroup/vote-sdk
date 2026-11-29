@@ -116,9 +116,9 @@ func TestMsgProxyDelegationBatchValidateBasic(t *testing.T) {
 	require.NoError(t, msg.ValidateBasic())
 }
 
-// TestDelegateMsgsValidateBasic checks the §2.5 rules of the messages a
-// delegate signs, every failure code 9.
-func TestDelegateMsgsValidateBasic(t *testing.T) {
+// TestDelegateBallotValidateBasic checks the §2.5 rules of the delegate
+// ballot, every failure code 9.
+func TestDelegateBallotValidateBasic(t *testing.T) {
 	creator := proxytest.Bech32(proxytest.Address("alice"))
 	ballot := func() *types.MsgSubmitDelegateBallot {
 		return &types.MsgSubmitDelegateBallot{Creator: creator, VoteRoundId: append([]byte(nil), proxyTestRoundID...), Options: []uint32{0, 1}}
@@ -127,7 +127,6 @@ func TestDelegateMsgsValidateBasic(t *testing.T) {
 	full := ballot()
 	full.Options = make([]uint32, types.MaxProposals)
 	require.NoError(t, full.ValidateBasic())
-	require.NoError(t, (&types.MsgRetireDelegate{Creator: creator}).ValidateBasic())
 
 	for _, c := range []struct {
 		name   string
@@ -145,7 +144,6 @@ func TestDelegateMsgsValidateBasic(t *testing.T) {
 			requireInvalidField(t, msg.ValidateBasic(), c.want)
 		})
 	}
-	requireInvalidField(t, (&types.MsgRetireDelegate{}).ValidateBasic(), "creator")
 }
 
 // TestProxyDelegationBatchAsVoteMessage pins the VoteMessage answers that

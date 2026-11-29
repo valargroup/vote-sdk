@@ -106,26 +106,6 @@ func (s *ProxyRegistryTestSuite) registerNew(account, handle string) uint32 {
 	return s.addressOwner(account)
 }
 
-// retireMsg is the retirement signed by account.
-func retireMsg(account string) *types.MsgRetireDelegate {
-	return &types.MsgRetireDelegate{Creator: proxytest.Bech32(proxytest.Address(account))}
-}
-
-// retire runs msg through the ante's checks and the enabled handler as
-// FinalizeBlock does: in a cache whose writes and events reach s.ctx only on
-// success.
-func (s *ProxyRegistryTestSuite) retire(msg *types.MsgRetireDelegate) (*types.MsgRetireDelegateResponse, error) {
-	cacheCtx, write := s.ctx.CacheContext()
-	if err := s.keeper.ValidateRetireDelegate(cacheCtx, msg); err != nil {
-		return nil, err
-	}
-	resp, err := s.msgServer.RetireDelegate(cacheCtx, msg)
-	if err == nil {
-		write()
-	}
-	return resp, err
-}
-
 // setStatus stores entry index with the given status and reason, as a
 // coordinator payload would leave it, keeping its address and handle records
 // in step.

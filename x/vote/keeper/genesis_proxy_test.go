@@ -34,11 +34,10 @@ func registryGenesis(gs *types.GenesisState) *types.GenesisState {
 // records and next_index rebuilt, and keeps working.
 func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisRoundTrip() {
 	s.setParams(50)
-	s.registerNew("alice", "alice")
+	alice := s.registerNew("alice", "alice")
 	bob := s.registerNew("bob", "bob")
 	s.registerNew("carol", "carol")
-	_, err := s.retire(retireMsg("alice"))
-	s.Require().NoError(err)
+	s.setStatus(alice, types.DelegateStatusRetired, types.DelegateStatusReasonOther)
 	s.Require().Equal(uint32(4), s.registerNew("alice", "alice"))
 	s.setStatus(bob, types.DelegateStatusSuspended, 1)
 	params, err := s.keeper.GetProxyDelegationParams(s.kv())

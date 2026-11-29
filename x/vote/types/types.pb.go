@@ -2361,7 +2361,7 @@ type ProxyDelegateEntry struct {
 	Handle           string                 `protobuf:"bytes,4,opt,name=handle,proto3" json:"handle,omitempty"`
 	ProofId          string                 `protobuf:"bytes,5,opt,name=proof_id,json=proofId,proto3" json:"proof_id,omitempty"`
 	Status           uint32                 `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`                                 // 0 ACTIVE, 1 SUSPENDED, 2 RETIRED
-	StatusReason     uint32                 `protobuf:"varint,7,opt,name=status_reason,json=statusReason,proto3" json:"status_reason,omitempty"` // coordinator reason code; 0 when retired by its own address or never set
+	StatusReason     uint32                 `protobuf:"varint,7,opt,name=status_reason,json=statusReason,proto3" json:"status_reason,omitempty"` // coordinator reason code; 0 while ACTIVE
 	RegisteredHeight uint64                 `protobuf:"varint,8,opt,name=registered_height,json=registeredHeight,proto3" json:"registered_height,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache

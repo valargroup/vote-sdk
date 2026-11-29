@@ -140,8 +140,8 @@ func (s *QueryServerTestSuite) TestProxyDelegationQueriesDormant() {
 }
 
 // TestProxyHandlersDormant checks that with the gate closed the delegate
-// message handlers and their ante checks answer a bare
-// ErrProxyDelegationDisabled before any other check, and write nothing.
+// ballot handler and its ante check answer a bare ErrProxyDelegationDisabled
+// before any other check, and write nothing.
 func TestProxyHandlersDormant(t *testing.T) {
 	s := new(ProxyRegistryTestSuite)
 	s.SetT(t)
@@ -153,10 +153,6 @@ func TestProxyHandlersDormant(t *testing.T) {
 	ballot := &types.MsgSubmitDelegateBallot{Creator: creator, VoteRoundId: make([]byte, 32), Options: []uint32{0}}
 	requireProxyDelegationDisabled(t, s.keeper.ValidateSubmitDelegateBallot(s.ctx, ballot))
 	_, err := s.msgServer.SubmitDelegateBallot(s.ctx, ballot)
-	requireProxyDelegationDisabled(t, err)
-	retire := &types.MsgRetireDelegate{Creator: creator}
-	requireProxyDelegationDisabled(t, s.keeper.ValidateRetireDelegate(s.ctx, retire))
-	_, err = s.msgServer.RetireDelegate(s.ctx, retire)
 	requireProxyDelegationDisabled(t, err)
 	require.Equal(t, before, proxytest.Values(t, s.kv(), []byte{0x1A}, []byte{0x1B}))
 }

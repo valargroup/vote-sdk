@@ -13,9 +13,9 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   (`-tags proxyenabled` opens it for tests). The contract is
   [docs/proxy-delegation/contracts-v1.md](docs/proxy-delegation/contracts-v1.md).
   A delegate is a vote chain account: two coordinators register it with its X
-  handle through the new `MsgRegisterDelegate` action, and it retires with
-  `MsgRetireDelegate`, a standard transaction its account signs
-  (`svoted tx vote propose-register-delegate` and `retire-delegate`). The
+  handle through the new `MsgRegisterDelegate` action
+  (`svoted tx vote propose-register-delegate`), and only coordinators retire
+  it, with `MsgSetDelegateStatus` (`set-delegate-status retire`). The
   registry is served by index, `sv1` address and handle. With the gate closed
   every new tag, message, payload, query and REST route answers as if it did
   not exist, and existing failures keep their codes. Clients may now

@@ -21,7 +21,7 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - Wallet list signatures (§12.3) are Ed25519, verified with ZIP-215 rules: CometBFT `crypto/ed25519` in Go, `ed25519-zebra` or `ed25519-consensus` in Rust. The chain verifies no Ed25519 signature.
 
 **Errors surface their registered code.** `cosmossdk.io/errors` derives the ABCI code by following `Cause()`, not Go's `Unwrap()`, so an error wrapped with `fmt.Errorf("%w", ...)` reports code 1 in codespace `undefined`. So:
-- every error reachable from 0x09, the delegate messages and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare;
+- every error reachable from 0x09, the delegate ballot and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare;
 - from activation the vote ante reports the registered code of every vote-transaction failure, including 0x02 to 0x07 and `MsgSubmitTally`. For example a spent nullifier is code 2, and 0x04's missing-root error is code 5. A failed tx's code feeds CometBFT's `LastResultsHash`, so this is gated by `ProxyDelegationEnabled` and changes only at the v1.7.0 halt. While dormant those failures keep code 1;
 - tests assert the numeric code and codespace of every error in §6, on each path that raises it.
 
@@ -47,10 +47,10 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 
 The new tag is encoded and decoded as 0x06 and 0x07 are: deterministic marshal, recursive rejection of unknown fields, and byte equality with the deterministic re-marshal.
 
-The delegate messages (§2.2) have no tag. They are standard Cosmos SDK messages, sent in normal transactions signed in `SIGN_MODE_DIRECT` with zero fees, like `MsgEndorseRound`. The standard ante's message whitelist admits them.
+The delegate ballot (§2.2) has no tag. It is a standard Cosmos SDK message, sent in a normal transaction signed in `SIGN_MODE_DIRECT` with zero fees, like `MsgEndorseRound`. The standard ante's message whitelist admits it.
 
 **Registration traps.**
-- **Signers.** At startup the SDK validates that every input of every `cosmos.msg.v1.service` RPC has a signer, whatever the dormancy const says. `MsgProxyDelegationBatch` gets a no-op `CustomGetSigner` provider, and the delegate messages name `creator` as their `cosmos.msg.v1.signer`.
+- **Signers.** At startup the SDK validates that every input of every `cosmos.msg.v1.service` RPC has a signer, whatever the dormancy const says. `MsgProxyDelegationBatch` gets a no-op `CustomGetSigner` provider, and the delegate ballot names `creator` as its `cosmos.msg.v1.signer`.
 - **Gating.** `RegisterMsgServer` registers the whole generated service, so the new RPCs cannot be gated per RPC; their handlers return `ErrProxyDelegationDisabled` while dormant.
 - **gogoproto bridges.** The one nested type in the new Msgs, `ProxyDelegationAction`, is bridged with `gogoproto.RegisterType`.
 
@@ -82,9 +82,9 @@ message MsgProxyDelegationBatchResponse {
 }
 ```
 
-### 2.2 Delegate messages
+### 2.2 Delegate ballot
 
-A delegate is an account on the vote chain. Its entry's address (§3.1) signs these messages, which name no index: the chain finds the signer's live entry through its address record (§3.2).
+A delegate is an account on the vote chain. Its entry's address (§3.1) signs the ballot, which names no index: the chain finds the signer's live entry through its address record (§3.2).
 
 ```proto
 // MsgSubmitDelegateBallot is a delegate's one public, complete vote for a
@@ -96,13 +96,6 @@ message MsgSubmitDelegateBallot {
   repeated uint32 options = 3; // options[i] is the choice on proposal i + 1
 }
 message MsgSubmitDelegateBallotResponse { uint32 delegate_index = 1; }
-
-// MsgRetireDelegate retires the signer's live entry.
-message MsgRetireDelegate {
-  option (cosmos.msg.v1.signer) = "creator";
-  string creator = 1;
-}
-message MsgRetireDelegateResponse { uint32 delegate_index = 1; }
 ```
 
 ### 2.3 Round creation
@@ -158,7 +151,6 @@ Two coordinators register each delegate: one proposes `MsgRegisterDelegate` afte
 |---|---|
 | `MsgProxyDelegationBatch` | `vote_round_id` 32 bytes; `1 ≤ len(dcs) ≤ 8`; every `r_vpk` non-zero, as `MsgCastVote` requires; `registration` set if and only if `vote_comm_tree_anchor_height == 0`, and then `registration.ValidateBasic()` with the same round; `expiry_height > 0`; every 32-byte field exactly 32; `proof` 1..`MaxProofSize`; `vote_auth_sig` 64; within the message, `van_nullifier` values unique, `dc_slot_nullifier` values unique, and the set {every DC, the final `vote_authority_note_new`} unique |
 | `MsgSubmitDelegateBallot` | A bech32 `creator`; `vote_round_id` 32; `1 ≤ len(options) ≤ MaxProposals` |
-| `MsgRetireDelegate` | A bech32 `creator` |
 | `MsgRegisterDelegate` | A bech32 `creator`; `address`, `handle` and `proof_id` canonical |
 | `MsgSetProxyDelegationParams` | A bech32 `creator`; `max_delegates ≤ 2000` |
 | `MsgSetProxyDelegationPause` | A bech32 `creator` |
@@ -186,7 +178,7 @@ message ProxyDelegateEntry {
   string handle = 4;
   string proof_id = 5;
   uint32 status = 6;           // 0 ACTIVE, 1 SUSPENDED, 2 RETIRED
-  uint32 status_reason = 7;    // coordinator reason code; 0 when retired by its own address or never set
+  uint32 status_reason = 7;    // coordinator reason code; 0 while ACTIVE
   uint64 registered_height = 8;
 }
 
@@ -209,7 +201,7 @@ message ProxyDelegationParams {
 | Key | Value |
 |---|---|
 | `0x1A 0x01 u32be(d)` | `ProxyDelegateEntry`, deterministic protobuf |
-| `0x1A 0x02 address(20)` | `u32be(d)` of the live entry for that address. Written at register, deleted at retire, by its address or by coordinators |
+| `0x1A 0x02 address(20)` | `u32be(d)` of the live entry for that address. Written at register, deleted at retire |
 | `0x1A 0x03 handle` | `u32be(d)` of the live entry for that handle. Written at register, deleted at retire |
 | `0x1A 0x04` | `next_index` as `u32be`; absent reads as 1 (§9); index 0 is never assigned |
 | `0x1A 0x06` | `ProxyDelegationParams`; absent reads as the zero value (unpaused, `max_delegates = 0`) |
@@ -225,8 +217,8 @@ Under 0x1A, sub-prefix 0x05 and those from 0x07 are unused, as are 0x1C to 0x1F.
 - An entry keeps its address and its index for life. Entries are never deleted.
 - A **live** entry is ACTIVE or SUSPENDED. RETIRED is final.
 - A handle has at most one live entry, and so does an address. While one has a live entry, it cannot be registered again, so a hijacked X account cannot add an entry.
-- Coordinators cannot move an entry to another address. To rename on X or change accounts, the delegate retires the entry with its address and registers again. The new entry has a new index.
-- A delegate who lost the account's key asks the coordinators to retire the entry (`MsgSetDelegateStatus`, action 3, reason 2), then registers again with a new account.
+- Only coordinators retire an entry (`MsgSetDelegateStatus`, action 3), naming its index. Coordinators cannot move an entry to another address. To stop, rename on X or change accounts, a delegate asks the coordinators to retire the entry, then registers again if it wants to. The new entry has a new index.
+- A delegate who lost the account's key asks for the same, with reason 2, and registers again with a new account.
 - Only an ACTIVE entry can ballot. A ballot already accepted stands whatever happens to the entry later. So pools delegated to an entry that retires during a round count only if its ballot was already accepted.
 
 ## 4. Digests
@@ -279,9 +271,9 @@ Re-run every state check in §5.1's order, with all three nullifier sets checked
 - append the final `vote_authority_note_new`, then each DC in message order, never intermediate VANs or `van_cmx`;
 - emit `proxy_delegation_batch` (§7).
 
-### 5.3 Delegate messages
+### 5.3 Delegate ballot
 
-The standard ante runs each delegate message's checks in every mode, before the signature checks, so an invalid ballot or retirement never reaches a mempool and fails with its registered code. The handler re-runs every check. `proxy_dc_paused` affects neither message.
+The standard ante runs the ballot's checks in every mode, before the signature checks, so an invalid ballot never reaches a mempool and fails with its registered code. The handler re-runs every check. `proxy_dc_paused` does not affect it.
 
 **`MsgSubmitDelegateBallot`.**
 1. Dormant gate (`ErrProxyDelegationDisabled`).
@@ -292,12 +284,6 @@ The standard ante runs each delegate message's checks in every mode, before the 
 6. Entry `d` is ACTIVE (`ErrDelegateSuspended`). The round's creation time plays no part.
 7. `len(options) = len(round.Proposals)` and every `options[i] < num_options(i + 1)` (`ErrInvalidBallot`).
 8. Write `0x1B round d` and emit `delegate_ballot`.
-
-**`MsgRetireDelegate`.**
-1. Dormant gate (`ErrProxyDelegationDisabled`).
-2. The signer has a live entry (`ErrDelegateNotFound`).
-3. A SUSPENDED entry answers `ErrDelegateSuspended`: a suspended entry cannot retire itself, so a suspension is not escaped by registering again.
-4. Set RETIRED with reason 0, delete both live records (`0x1A 0x02` and `0x1A 0x03`), and emit `delegate_retired`.
 
 ### 5.4 0x04 reveal with `proposal_id = 0`
 
@@ -362,8 +348,8 @@ New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClien
 | 11 | `ErrCommitmentTreeFull` (existing) | 0x09 | Resend (§11.3) |
 | 51 | `ErrProxyDelegationPaused` | 0x09 | Resend until the pause lifts, re-signing once the expiry has passed |
 | 52 | `ErrProxyBatchExpired` | 0x09 | Proof that the batch never landed. Re-sign D1 and resend (§11.3) |
-| 53 | `ErrDelegateNotFound` | Ballot or retire from an address with no live entry, p=0 reveal, status payload | Permanent. A retirement that landed answers this on a retry |
-| 54 | `ErrDelegateSuspended` | Ballot, retire | Ballot: retry after coordinators lift the suspension (§5.5), until vote end. Retire: not possible while suspended |
+| 53 | `ErrDelegateNotFound` | Ballot from an address with no live entry, p=0 reveal, status payload | Permanent |
+| 54 | `ErrDelegateSuspended` | Ballot | Retry after coordinators lift the suspension (§5.5), until vote end |
 | 55 | `ErrDelegateRetired` | Status payload | Permanent |
 | 57 | `ErrDelegateBallotExists` | Ballot | Success if the stored ballot equals the one submitted |
 | 58 | `ErrInvalidBallot` | Ballot | Permanent (wrong option count or an option out of range) |
@@ -371,7 +357,7 @@ New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClien
 | 61 | `ErrDelegateAddressInUse` | Register payload: the address has a live entry | Permanent until the address's live entry is retired |
 | 62 | `ErrHandleTaken` | Register payload | Permanent until the handle's live entry is retired |
 | 68 | `ErrInvalidProxyParams` | Params payload | Permanent |
-| 69 | `ErrProxyDelegationDisabled` | 0x09, p=0 reveal, ballot; every delegate message and payload while dormant | 0x09: resend (§11.3). Otherwise stop; the round is not a proxy round |
+| 69 | `ErrProxyDelegationDisabled` | 0x09, p=0 reveal, ballot; every payload while dormant | 0x09: resend (§11.3). Otherwise stop; the round is not a proxy round |
 
 No 0x09 answer stops the wallet: every rejection, in any codespace, leaves the batch pending, and the wallet resends it until it lands or voting ends (§11.3).
 
@@ -385,7 +371,6 @@ Attribute values follow the existing conventions: lowercase hex for bytes, decim
 |---|---|
 | `proxy_delegation_batch` | `vote_round_id`, `batch_digest`, `has_registration` (`true`/`false`), `nullifier_count` (the gov-nullifier count, as 0x07 emits it), `final_van_leaf_index`, `dc_leaf_indices`, `van_nullifiers`, `dc_count` |
 | `delegate_registered` | `delegate_index`, `address` (bech32), `handle`, `proof_id` |
-| `delegate_retired` | `delegate_index`, `address` (bech32). Emitted by `MsgRetireDelegate` only |
 | `delegate_ballot` | `vote_round_id`, `delegate_index`, `options` |
 | `reveal_pool_share` | `vote_round_id`, `delegate_index`, `share_nullifier` |
 | `proxy_pools_routed` | `vote_round_id`, `ballots` (count), `routed_pools` (count) |
@@ -393,7 +378,7 @@ Attribute values follow the existing conventions: lowercase hex for bytes, decim
 | `proxy_delegation_params` | `max_delegates` |
 | `proxy_delegation_pause` | `paused` |
 
-The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinator_action`) wrap `delegate_registered` and the last three, as for every payload. A watcher that tracks retirement reads both `delegate_retired` and `delegate_status` with action 3.
+The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinator_action`) wrap `delegate_registered` and the last three, as for every payload. A watcher that tracks retirement reads `delegate_status` with action 3.
 
 ## 8. Queries and REST
 
@@ -418,7 +403,7 @@ message QueryProxyDelegationParamsResponse { ProxyDelegationParams params = 1; u
 - **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02` and `ProxyDelegateByHandle` reads `0x1A 0x03`, so each names only a live entry: an address or handle without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
 - **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
 - `QueryProtocolCapabilitiesResponse` appends:
-  - `uint32 proxy_delegation_version = 4;` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and the delegate messages);
+  - `uint32 proxy_delegation_version = 4;` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots);
   - `repeated CircuitFingerprint circuit_fingerprints = 5;`, where `message CircuitFingerprint { string name = 1; bytes vk_blake2b = 2; }` names `zkp1` to `zkp4`.
 
 **REST (`/shielded-vote/v1/...`).**
@@ -436,7 +421,7 @@ message QueryProxyDelegationParamsResponse { ProxyDelegationParams params = 1; u
 | `GET /height` | `{"height": "<decimal>"}`, the node's latest committed height |
 | `GET /commitment-tree/{round_id}/latest` | gains `block_height`, the committed height its snapshot was read at |
 
-- **Delegate messages.** `MsgSubmitDelegateBallot` and `MsgRetireDelegate` are standard transactions, broadcast through the Cosmos SDK's own route (`POST /cosmos/tx/v1beta1/txs`), not through these.
+- **Delegate ballots.** `MsgSubmitDelegateBallot` is a standard transaction, broadcast through the Cosmos SDK's own route (`POST /cosmos/tx/v1beta1/txs`), not through these.
 - **Entries.** Every route that carries a `ProxyDelegateEntry` renders its `address` as the bech32 `sv1…` string, not base64. The other fields follow §0, so an entry reads `{"index":17,"address":"sv1…","handle":"alice","proof_id":"1790000000000000000","registered_height":123456}`. A 404 for an unknown index reads `delegate N not found`.
 - **Heights.** `/height` is ABCI Info's `last_block_height`, the version a query for the latest state reads. `block_height` on `/latest` is a top-level field beside `tree`; it is at or above `tree.height`, and a snapshot holds every leaf appended at or below it. Both are decimal strings, as the Cosmos SDK's `block_height` and `/tx/{hash}`'s `height` are; message fields keep §0's JSON numbers.
 - **Dormancy.** The proxy routes answer 404 while dormant, `/height` included, and `/latest` answers today's exact bytes, without `block_height`.
@@ -467,7 +452,7 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 **Upgrade.** v1.7.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1, params as unpaused with `max_delegates = 0`, so registration stays closed until coordinators set params.
 
 **Dormancy.** One const, `ProxyDelegationEnabled = false`, gates every new path until the activation commit sets it. The test-only `proxyenabled` build tag opens it, and CI runs the Go suites both ways. Gated:
-- tag 0x09's decode, and the new Msg handlers and the delegate messages' ante checks (§1 Registration traps);
+- tag 0x09's decode, and the new Msg handlers and the delegate ballot's ante checks (§1 Registration traps);
 - the p=0 branch, including ValidateBasic;
 - routing;
 - the new payloads and the round flag;
@@ -475,7 +460,7 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 - the new REST routes and fields (§8);
 - any change to existing validation, including the registered result codes of §0 and the tree bound of §5.1.
 
-Standard-transaction decoding is not gated: registering the new Msgs and adding `MsgCreateVotingSession` field 12 lets a dormant binary decode transactions that an older binary rejects, so their result codes and gas differ. The whitelist admits the delegate messages, whose ante checks and handlers answer 69 while dormant. That is safe only because dormant code never runs beside an older binary on a live chain: v1.7.0 activates at a halt between rounds. While dormant, the new handlers reject and the keeper refuses the round flag.
+Standard-transaction decoding is not gated: registering the new Msgs and adding `MsgCreateVotingSession` field 12 lets a dormant binary decode transactions that an older binary rejects, so their result codes and gas differ. The whitelist admits the delegate ballot, whose ante checks and handler answer 69 while dormant. That is safe only because dormant code never runs beside an older binary on a live chain: v1.7.0 activates at a halt between rounds. While dormant, the new handlers reject and the keeper refuses the round flag.
 
 ## 10. ZKP4 interface
 
@@ -646,7 +631,7 @@ Commit refuses unless every verdict is `Ok`.
 
 Vizor has no delegate mode. A delegate uses the admin page with its Keplr account:
 - **Register.** The page shows the marker line for the account's address (§11.5) to post on X, then sends `POST /api/register-delegate` with the handle, the post URL and a timestamp, signed with ADR-036 `signArbitrary` by the address, as the validator join request is. The admin server checks the signature, the request's shape and that the URL's handle is the requested one, then queues the request for coordinators, who read the post and propose `MsgRegisterDelegate` (§2.4).
-- **Ballot and retire.** The page sends `MsgSubmitDelegateBallot` and `MsgRetireDelegate` (§2.2) signed in Keplr.
+- **Ballot.** The page sends `MsgSubmitDelegateBallot` (§2.2) signed in Keplr. A delegate who wants to stop asks the coordinators to retire its entry (§3.3).
 - **Status.** The page reads the account's entry with `GET /delegates/by-address/{sv1…}` (§8). A CheckTx code of 0 means only that the transaction was accepted. Code 57 counts as success only when the round's ballot list shows the stored ballot.
 
 ## 12. Off-chain formats

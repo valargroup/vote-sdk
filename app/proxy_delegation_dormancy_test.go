@@ -12,7 +12,6 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
 	voteapi "github.com/valargroup/vote-sdk/api"
@@ -24,7 +23,7 @@ import (
 // TestProxyDelegationDormant checks end to end that everything proxy
 // delegation adds stays off while the gate is closed (contracts-v1 §9): 0x09
 // bodies, and 0x0B ones, go to the standard decoder, which refuses them as
-// before; signed delegate messages decode but answer code 69; the four proxy
+// before; a signed delegate ballot decodes but answers code 69; the four proxy
 // coordinator payloads decode in a signed proposal but are unsupported
 // actions; a proxy-flagged round is refused with code 69; the capability
 // fields and registry queries are absent; and nothing is stored.
@@ -62,18 +61,13 @@ func TestProxyDelegationDormant(t *testing.T) {
 	}
 
 	manager := ta.ValidatorAccAddr()
-	for _, msg := range []sdk.Msg{
-		&types.MsgSubmitDelegateBallot{Creator: manager, VoteRoundId: bytes.Repeat([]byte{0x01}, 32), Options: []uint32{0}},
-		&types.MsgRetireDelegate{Creator: manager},
-	} {
-		txBytes := ta.MustBuildSignedCeremonyTx(msg)
-		check := ta.CheckTxSync(txBytes)
-		require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), check.Code, check.Log)
-		require.Equal(t, types.ModuleName, check.Codespace)
-		result := ta.DeliverVoteTx(txBytes)
-		require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), result.Code, result.Log)
-		require.Equal(t, types.ModuleName, result.Codespace)
-	}
+	ballot := ta.MustBuildSignedCeremonyTx(&types.MsgSubmitDelegateBallot{Creator: manager, VoteRoundId: bytes.Repeat([]byte{0x01}, 32), Options: []uint32{0}})
+	check := ta.CheckTxSync(ballot)
+	require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), check.Code, check.Log)
+	require.Equal(t, types.ModuleName, check.Codespace)
+	result := ta.DeliverVoteTx(ballot)
+	require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), result.Code, result.Log)
+	require.Equal(t, types.ModuleName, result.Codespace)
 
 	ta.SeedVoteManagers(manager)
 	for _, payload := range []proto.Message{
@@ -95,7 +89,7 @@ func TestProxyDelegationDormant(t *testing.T) {
 	}
 	flagged := testutil.ValidCreateVotingSessionAt(ta.Time)
 	flagged.Creator, flagged.ProxyDelegation = manager, true
-	result := ta.DeliverVoteTx(ta.MustBuildSignedCoordinatorActionTx(manager, flagged))
+	result = ta.DeliverVoteTx(ta.MustBuildSignedCoordinatorActionTx(manager, flagged))
 	require.Equal(t, types.ErrProxyDelegationDisabled.ABCICode(), result.Code, result.Log)
 	require.Equal(t, types.ModuleName, result.Codespace)
 

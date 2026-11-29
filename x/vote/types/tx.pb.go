@@ -2899,95 +2899,6 @@ func (x *MsgSubmitDelegateBallotResponse) GetDelegateIndex() uint32 {
 	return 0
 }
 
-// MsgRetireDelegate retires the signer's live entry (§2.2).
-type MsgRetireDelegate struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MsgRetireDelegate) Reset() {
-	*x = MsgRetireDelegate{}
-	mi := &file_svote_v1_tx_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MsgRetireDelegate) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MsgRetireDelegate) ProtoMessage() {}
-
-func (x *MsgRetireDelegate) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MsgRetireDelegate.ProtoReflect.Descriptor instead.
-func (*MsgRetireDelegate) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *MsgRetireDelegate) GetCreator() string {
-	if x != nil {
-		return x.Creator
-	}
-	return ""
-}
-
-type MsgRetireDelegateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DelegateIndex uint32                 `protobuf:"varint,1,opt,name=delegate_index,json=delegateIndex,proto3" json:"delegate_index,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MsgRetireDelegateResponse) Reset() {
-	*x = MsgRetireDelegateResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MsgRetireDelegateResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MsgRetireDelegateResponse) ProtoMessage() {}
-
-func (x *MsgRetireDelegateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MsgRetireDelegateResponse.ProtoReflect.Descriptor instead.
-func (*MsgRetireDelegateResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *MsgRetireDelegateResponse) GetDelegateIndex() uint32 {
-	if x != nil {
-		return x.DelegateIndex
-	}
-	return 0
-}
-
 // MsgRegisterDelegate is a coordinator payload (§2.4) that registers a
 // delegate entry for an account.
 type MsgRegisterDelegate struct {
@@ -3002,7 +2913,7 @@ type MsgRegisterDelegate struct {
 
 func (x *MsgRegisterDelegate) Reset() {
 	*x = MsgRegisterDelegate{}
-	mi := &file_svote_v1_tx_proto_msgTypes[53]
+	mi := &file_svote_v1_tx_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3014,7 +2925,7 @@ func (x *MsgRegisterDelegate) String() string {
 func (*MsgRegisterDelegate) ProtoMessage() {}
 
 func (x *MsgRegisterDelegate) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[53]
+	mi := &file_svote_v1_tx_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3027,7 +2938,7 @@ func (x *MsgRegisterDelegate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgRegisterDelegate.ProtoReflect.Descriptor instead.
 func (*MsgRegisterDelegate) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{53}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *MsgRegisterDelegate) GetCreator() string {
@@ -3069,7 +2980,7 @@ type MsgSetProxyDelegationParams struct {
 
 func (x *MsgSetProxyDelegationParams) Reset() {
 	*x = MsgSetProxyDelegationParams{}
-	mi := &file_svote_v1_tx_proto_msgTypes[54]
+	mi := &file_svote_v1_tx_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3081,7 +2992,7 @@ func (x *MsgSetProxyDelegationParams) String() string {
 func (*MsgSetProxyDelegationParams) ProtoMessage() {}
 
 func (x *MsgSetProxyDelegationParams) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[54]
+	mi := &file_svote_v1_tx_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3094,7 +3005,7 @@ func (x *MsgSetProxyDelegationParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetProxyDelegationParams.ProtoReflect.Descriptor instead.
 func (*MsgSetProxyDelegationParams) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{54}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *MsgSetProxyDelegationParams) GetCreator() string {
@@ -3122,7 +3033,7 @@ type MsgSetProxyDelegationPause struct {
 
 func (x *MsgSetProxyDelegationPause) Reset() {
 	*x = MsgSetProxyDelegationPause{}
-	mi := &file_svote_v1_tx_proto_msgTypes[55]
+	mi := &file_svote_v1_tx_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3134,7 +3045,7 @@ func (x *MsgSetProxyDelegationPause) String() string {
 func (*MsgSetProxyDelegationPause) ProtoMessage() {}
 
 func (x *MsgSetProxyDelegationPause) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[55]
+	mi := &file_svote_v1_tx_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3147,7 +3058,7 @@ func (x *MsgSetProxyDelegationPause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetProxyDelegationPause.ProtoReflect.Descriptor instead.
 func (*MsgSetProxyDelegationPause) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{55}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *MsgSetProxyDelegationPause) GetCreator() string {
@@ -3177,7 +3088,7 @@ type MsgSetDelegateStatus struct {
 
 func (x *MsgSetDelegateStatus) Reset() {
 	*x = MsgSetDelegateStatus{}
-	mi := &file_svote_v1_tx_proto_msgTypes[56]
+	mi := &file_svote_v1_tx_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3189,7 +3100,7 @@ func (x *MsgSetDelegateStatus) String() string {
 func (*MsgSetDelegateStatus) ProtoMessage() {}
 
 func (x *MsgSetDelegateStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[56]
+	mi := &file_svote_v1_tx_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3202,7 +3113,7 @@ func (x *MsgSetDelegateStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetDelegateStatus.ProtoReflect.Descriptor instead.
 func (*MsgSetDelegateStatus) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{56}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *MsgSetDelegateStatus) GetCreator() string {
@@ -3426,10 +3337,6 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\rvote_round_id\x18\x02 \x01(\fR\vvoteRoundId\x12\x18\n" +
 	"\aoptions\x18\x03 \x03(\rR\aoptions:\f\x82\xe7\xb0*\acreator\"H\n" +
 	"\x1fMsgSubmitDelegateBallotResponse\x12%\n" +
-	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\";\n" +
-	"\x11MsgRetireDelegate\x12\x18\n" +
-	"\acreator\x18\x01 \x01(\tR\acreator:\f\x82\xe7\xb0*\acreator\"B\n" +
-	"\x19MsgRetireDelegateResponse\x12%\n" +
 	"\x0edelegate_index\x18\x01 \x01(\rR\rdelegateIndex\"|\n" +
 	"\x13MsgRegisterDelegate\x12\x18\n" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12\x18\n" +
@@ -3446,7 +3353,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12)\n" +
 	"\x10delegate_indexes\x18\x02 \x03(\rR\x0fdelegateIndexes\x12\x16\n" +
 	"\x06action\x18\x03 \x01(\rR\x06action\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\rR\x06reason2\x94\x0e\n" +
+	"\x06reason\x18\x04 \x01(\rR\x06reason2\xc0\r\n" +
 	"\x03Msg\x12L\n" +
 	"\fDelegateVote\x12\x19.svote.v1.MsgDelegateVote\x1a!.svote.v1.MsgDelegateVoteResponse\x12@\n" +
 	"\bCastVote\x12\x15.svote.v1.MsgCastVote\x1a\x1d.svote.v1.MsgCastVoteResponse\x12O\n" +
@@ -3465,8 +3372,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\x18ProposeCoordinatorAction\x12%.svote.v1.MsgProposeCoordinatorAction\x1a-.svote.v1.MsgProposeCoordinatorActionResponse\x12p\n" +
 	"\x18ApproveCoordinatorAction\x12%.svote.v1.MsgApproveCoordinatorAction\x1a-.svote.v1.MsgApproveCoordinatorActionResponse\x12d\n" +
 	"\x14ProxyDelegationBatch\x12!.svote.v1.MsgProxyDelegationBatch\x1a).svote.v1.MsgProxyDelegationBatchResponse\x12d\n" +
-	"\x14SubmitDelegateBallot\x12!.svote.v1.MsgSubmitDelegateBallot\x1a).svote.v1.MsgSubmitDelegateBallotResponse\x12R\n" +
-	"\x0eRetireDelegate\x12\x1b.svote.v1.MsgRetireDelegate\x1a#.svote.v1.MsgRetireDelegateResponse\x1a\x05\x80\xe7\xb0*\x01B-Z+github.com/valargroup/vote-sdk/x/vote/typesb\x06proto3"
+	"\x14SubmitDelegateBallot\x12!.svote.v1.MsgSubmitDelegateBallot\x1a).svote.v1.MsgSubmitDelegateBallotResponse\x1a\x05\x80\xe7\xb0*\x01B-Z+github.com/valargroup/vote-sdk/x/vote/typesb\x06proto3"
 
 var (
 	file_svote_v1_tx_proto_rawDescOnce sync.Once
@@ -3480,7 +3386,7 @@ func file_svote_v1_tx_proto_rawDescGZIP() []byte {
 	return file_svote_v1_tx_proto_rawDescData
 }
 
-var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgCreateVotingSession)(nil),                  // 0: svote.v1.MsgCreateVotingSession
 	(*MsgCreateVotingSessionResponse)(nil),          // 1: svote.v1.MsgCreateVotingSessionResponse
@@ -3533,25 +3439,23 @@ var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgProxyDelegationBatchResponse)(nil),         // 48: svote.v1.MsgProxyDelegationBatchResponse
 	(*MsgSubmitDelegateBallot)(nil),                 // 49: svote.v1.MsgSubmitDelegateBallot
 	(*MsgSubmitDelegateBallotResponse)(nil),         // 50: svote.v1.MsgSubmitDelegateBallotResponse
-	(*MsgRetireDelegate)(nil),                       // 51: svote.v1.MsgRetireDelegate
-	(*MsgRetireDelegateResponse)(nil),               // 52: svote.v1.MsgRetireDelegateResponse
-	(*MsgRegisterDelegate)(nil),                     // 53: svote.v1.MsgRegisterDelegate
-	(*MsgSetProxyDelegationParams)(nil),             // 54: svote.v1.MsgSetProxyDelegationParams
-	(*MsgSetProxyDelegationPause)(nil),              // 55: svote.v1.MsgSetProxyDelegationPause
-	(*MsgSetDelegateStatus)(nil),                    // 56: svote.v1.MsgSetDelegateStatus
-	(*Proposal)(nil),                                // 57: svote.v1.Proposal
-	(*DealerPayload)(nil),                           // 58: svote.v1.DealerPayload
-	(*anypb.Any)(nil),                               // 59: google.protobuf.Any
+	(*MsgRegisterDelegate)(nil),                     // 51: svote.v1.MsgRegisterDelegate
+	(*MsgSetProxyDelegationParams)(nil),             // 52: svote.v1.MsgSetProxyDelegationParams
+	(*MsgSetProxyDelegationPause)(nil),              // 53: svote.v1.MsgSetProxyDelegationPause
+	(*MsgSetDelegateStatus)(nil),                    // 54: svote.v1.MsgSetDelegateStatus
+	(*Proposal)(nil),                                // 55: svote.v1.Proposal
+	(*DealerPayload)(nil),                           // 56: svote.v1.DealerPayload
+	(*anypb.Any)(nil),                               // 57: google.protobuf.Any
 }
 var file_svote_v1_tx_proto_depIdxs = []int32{
-	57, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
+	55, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
 	4,  // 1: svote.v1.MsgCastVoteBatch.votes:type_name -> svote.v1.MsgCastVote
 	2,  // 2: svote.v1.MsgDelegateAndCastVoteBatch.delegation:type_name -> svote.v1.MsgDelegateVote
 	6,  // 3: svote.v1.MsgDelegateAndCastVoteBatch.batch:type_name -> svote.v1.MsgCastVoteBatch
 	13, // 4: svote.v1.MsgSubmitTally.entries:type_name -> svote.v1.TallyEntry
-	58, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
+	56, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
 	26, // 6: svote.v1.MsgSubmitPartialDecryption.entries:type_name -> svote.v1.PartialDecryptionEntry
-	59, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
+	57, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
 	2,  // 8: svote.v1.MsgProxyDelegationBatch.registration:type_name -> svote.v1.MsgDelegateVote
 	46, // 9: svote.v1.MsgProxyDelegationBatch.dcs:type_name -> svote.v1.ProxyDelegationAction
 	2,  // 10: svote.v1.Msg.DelegateVote:input_type -> svote.v1.MsgDelegateVote
@@ -3572,28 +3476,26 @@ var file_svote_v1_tx_proto_depIdxs = []int32{
 	44, // 25: svote.v1.Msg.ApproveCoordinatorAction:input_type -> svote.v1.MsgApproveCoordinatorAction
 	47, // 26: svote.v1.Msg.ProxyDelegationBatch:input_type -> svote.v1.MsgProxyDelegationBatch
 	49, // 27: svote.v1.Msg.SubmitDelegateBallot:input_type -> svote.v1.MsgSubmitDelegateBallot
-	51, // 28: svote.v1.Msg.RetireDelegate:input_type -> svote.v1.MsgRetireDelegate
-	3,  // 29: svote.v1.Msg.DelegateVote:output_type -> svote.v1.MsgDelegateVoteResponse
-	5,  // 30: svote.v1.Msg.CastVote:output_type -> svote.v1.MsgCastVoteResponse
-	7,  // 31: svote.v1.Msg.CastVoteBatch:output_type -> svote.v1.MsgCastVoteBatchResponse
-	9,  // 32: svote.v1.Msg.DelegateAndCastVoteBatch:output_type -> svote.v1.MsgDelegateAndCastVoteBatchResponse
-	11, // 33: svote.v1.Msg.RevealShare:output_type -> svote.v1.MsgRevealShareResponse
-	14, // 34: svote.v1.Msg.SubmitTally:output_type -> svote.v1.MsgSubmitTallyResponse
-	27, // 35: svote.v1.Msg.SubmitPartialDecryption:output_type -> svote.v1.MsgSubmitPartialDecryptionResponse
-	16, // 36: svote.v1.Msg.RegisterPallasKey:output_type -> svote.v1.MsgRegisterPallasKeyResponse
-	18, // 37: svote.v1.Msg.RotatePallasKey:output_type -> svote.v1.MsgRotatePallasKeyResponse
-	20, // 38: svote.v1.Msg.ContributeDKG:output_type -> svote.v1.MsgContributeDKGResponse
-	22, // 39: svote.v1.Msg.AckExecutiveAuthorityKey:output_type -> svote.v1.MsgAckExecutiveAuthorityKeyResponse
-	24, // 40: svote.v1.Msg.CreateValidatorWithPallasKey:output_type -> svote.v1.MsgCreateValidatorWithPallasKeyResponse
-	39, // 41: svote.v1.Msg.EndorseRound:output_type -> svote.v1.MsgEndorseRoundResponse
-	41, // 42: svote.v1.Msg.ClearRoundEndorsement:output_type -> svote.v1.MsgClearRoundEndorsementResponse
-	43, // 43: svote.v1.Msg.ProposeCoordinatorAction:output_type -> svote.v1.MsgProposeCoordinatorActionResponse
-	45, // 44: svote.v1.Msg.ApproveCoordinatorAction:output_type -> svote.v1.MsgApproveCoordinatorActionResponse
-	48, // 45: svote.v1.Msg.ProxyDelegationBatch:output_type -> svote.v1.MsgProxyDelegationBatchResponse
-	50, // 46: svote.v1.Msg.SubmitDelegateBallot:output_type -> svote.v1.MsgSubmitDelegateBallotResponse
-	52, // 47: svote.v1.Msg.RetireDelegate:output_type -> svote.v1.MsgRetireDelegateResponse
-	29, // [29:48] is the sub-list for method output_type
-	10, // [10:29] is the sub-list for method input_type
+	3,  // 28: svote.v1.Msg.DelegateVote:output_type -> svote.v1.MsgDelegateVoteResponse
+	5,  // 29: svote.v1.Msg.CastVote:output_type -> svote.v1.MsgCastVoteResponse
+	7,  // 30: svote.v1.Msg.CastVoteBatch:output_type -> svote.v1.MsgCastVoteBatchResponse
+	9,  // 31: svote.v1.Msg.DelegateAndCastVoteBatch:output_type -> svote.v1.MsgDelegateAndCastVoteBatchResponse
+	11, // 32: svote.v1.Msg.RevealShare:output_type -> svote.v1.MsgRevealShareResponse
+	14, // 33: svote.v1.Msg.SubmitTally:output_type -> svote.v1.MsgSubmitTallyResponse
+	27, // 34: svote.v1.Msg.SubmitPartialDecryption:output_type -> svote.v1.MsgSubmitPartialDecryptionResponse
+	16, // 35: svote.v1.Msg.RegisterPallasKey:output_type -> svote.v1.MsgRegisterPallasKeyResponse
+	18, // 36: svote.v1.Msg.RotatePallasKey:output_type -> svote.v1.MsgRotatePallasKeyResponse
+	20, // 37: svote.v1.Msg.ContributeDKG:output_type -> svote.v1.MsgContributeDKGResponse
+	22, // 38: svote.v1.Msg.AckExecutiveAuthorityKey:output_type -> svote.v1.MsgAckExecutiveAuthorityKeyResponse
+	24, // 39: svote.v1.Msg.CreateValidatorWithPallasKey:output_type -> svote.v1.MsgCreateValidatorWithPallasKeyResponse
+	39, // 40: svote.v1.Msg.EndorseRound:output_type -> svote.v1.MsgEndorseRoundResponse
+	41, // 41: svote.v1.Msg.ClearRoundEndorsement:output_type -> svote.v1.MsgClearRoundEndorsementResponse
+	43, // 42: svote.v1.Msg.ProposeCoordinatorAction:output_type -> svote.v1.MsgProposeCoordinatorActionResponse
+	45, // 43: svote.v1.Msg.ApproveCoordinatorAction:output_type -> svote.v1.MsgApproveCoordinatorActionResponse
+	48, // 44: svote.v1.Msg.ProxyDelegationBatch:output_type -> svote.v1.MsgProxyDelegationBatchResponse
+	50, // 45: svote.v1.Msg.SubmitDelegateBallot:output_type -> svote.v1.MsgSubmitDelegateBallotResponse
+	28, // [28:46] is the sub-list for method output_type
+	10, // [10:28] is the sub-list for method input_type
 	10, // [10:10] is the sub-list for extension type_name
 	10, // [10:10] is the sub-list for extension extendee
 	0,  // [0:10] is the sub-list for field type_name
@@ -3611,7 +3513,7 @@ func file_svote_v1_tx_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_tx_proto_rawDesc), len(file_svote_v1_tx_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

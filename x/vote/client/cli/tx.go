@@ -55,8 +55,6 @@ func GetTxCmd() *cobra.Command {
 		CmdSetProxyDelegationParams(),
 		CmdSetProxyDelegationPause(),
 		CmdSetDelegateStatus(),
-		// Proxy delegation messages a delegate signs (contracts-v1 §2.2).
-		CmdRetireDelegate(),
 	)
 
 	return cmd
@@ -714,31 +712,6 @@ Example:
 	cmd.Flags().Uint32("reason", 0, "Reason code: 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other")
 	_ = cmd.MarkFlagRequired("delegate")
 	_ = cmd.MarkFlagRequired("reason")
-	flags.AddTxFlagsToCmd(cmd)
-	return cmd
-}
-
-// CmdRetireDelegate broadcasts MsgRetireDelegate, which retires the live
-// delegate entry of the signing account.
-func CmdRetireDelegate() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "retire-delegate",
-		Short: "Retire the signing account's proxy delegate entry",
-		Long: `Broadcast a MsgRetireDelegate signed by --from, which must be the account of
-a live delegate entry. The entry is retired for good, which frees its address
-and handle to register again. A suspended entry cannot retire itself. Until
-proxy delegation is enabled, the chain rejects it.`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			clientCtx, err := client.GetClientTxContext(cmd)
-			if err != nil {
-				return err
-			}
-			msg := &types.MsgRetireDelegate{Creator: clientCtx.GetFromAddress().String()}
-			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
-		},
-	}
-
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

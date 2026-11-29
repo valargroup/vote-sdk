@@ -3,8 +3,6 @@ package keeper
 import (
 	"context"
 
-	sdk "github.com/cosmos/cosmos-sdk/types"
-
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -23,18 +21,4 @@ func (ms msgServer) SubmitDelegateBallot(goCtx context.Context, msg *types.MsgSu
 		return nil, err
 	}
 	return nil, errDelegateBallotsNotAccepted()
-}
-
-// RetireDelegate handles MsgRetireDelegate (contracts-v1 §5.3). A closed gate
-// is ErrProxyDelegationDisabled. Otherwise it re-runs the retire checks,
-// retires the signer's live entry and returns its index.
-func (ms msgServer) RetireDelegate(goCtx context.Context, msg *types.MsgRetireDelegate) (*types.MsgRetireDelegateResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, types.ErrProxyDelegationDisabled
-	}
-	delegateIndex, err := ms.k.retireDelegate(sdk.UnwrapSDKContext(goCtx), msg)
-	if err != nil {
-		return nil, err
-	}
-	return &types.MsgRetireDelegateResponse{DelegateIndex: delegateIndex}, nil
 }

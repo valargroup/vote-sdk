@@ -327,7 +327,7 @@ message ProxyDelegateEntry {
   string handle = 4;
   string proof_id = 5;
   uint32 status = 6;           // 0 ACTIVE, 1 SUSPENDED, 2 RETIRED
-  uint32 status_reason = 7;    // coordinator reason code; 0 when retired by its own address or never set
+  uint32 status_reason = 7;    // coordinator reason code; 0 while ACTIVE
   uint64 registered_height = 8;
 }
 

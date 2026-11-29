@@ -70,11 +70,10 @@ func ceremonyValidatorRequired(msg sdk.Msg) (string, bool) {
 	}
 }
 
-// DelegateMsgDecorator runs the state checks of the proxy delegate messages
-// a delegate signs (docs/proxy-delegation/contracts-v1.md §5.3) in every
-// mode, before the signature checks, so an invalid ballot or retirement
-// never reaches a mempool and fails with its registered code. The handlers
-// run the checks again.
+// DelegateMsgDecorator runs the state checks of the delegate ballot
+// (docs/proxy-delegation/contracts-v1.md §5.3) in every mode, before the
+// signature checks, so an invalid ballot never reaches a mempool and fails
+// with its registered code. The handler runs the checks again.
 type DelegateMsgDecorator struct {
 	voteKeeper *votekeeper.Keeper
 }
@@ -84,19 +83,14 @@ func NewDelegateMsgDecorator(k *votekeeper.Keeper) DelegateMsgDecorator {
 	return DelegateMsgDecorator{voteKeeper: k}
 }
 
-// AnteHandle runs the keeper's checks of each MsgSubmitDelegateBallot and
-// MsgRetireDelegate in tx, then next.
+// AnteHandle runs the keeper's checks of each MsgSubmitDelegateBallot in tx,
+// then next.
 func (d DelegateMsgDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (sdk.Context, error) {
 	for _, msg := range tx.GetMsgs() {
-		var err error
-		switch m := msg.(type) {
-		case *types.MsgSubmitDelegateBallot:
-			err = d.voteKeeper.ValidateSubmitDelegateBallot(ctx, m)
-		case *types.MsgRetireDelegate:
-			err = d.voteKeeper.ValidateRetireDelegate(ctx, m)
-		}
-		if err != nil {
-			return ctx, err
+		if m, ok := msg.(*types.MsgSubmitDelegateBallot); ok {
+			if err := d.voteKeeper.ValidateSubmitDelegateBallot(ctx, m); err != nil {
+				return ctx, err
+			}
 		}
 	}
 	return next(ctx, tx, simulate)

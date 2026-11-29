@@ -33,7 +33,6 @@ const (
 	// Proxy delegation events (docs/proxy-delegation/contracts-v1.md §7).
 	EventTypeProxyDelegationBatch  = "proxy_delegation_batch"
 	EventTypeDelegateRegistered    = "delegate_registered"
-	EventTypeDelegateRetired       = "delegate_retired"
 	EventTypeDelegateBallot        = "delegate_ballot"
 	EventTypeRevealPoolShare       = "reveal_pool_share"
 	EventTypeProxyPoolsRouted      = "proxy_pools_routed"

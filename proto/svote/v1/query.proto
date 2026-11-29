@@ -92,7 +92,7 @@ message QueryProtocolCapabilitiesResponse {
   bool atomic_cast_vote_batch = 1;
   bool atomic_delegate_and_cast_vote_batch = 2;
   uint32 atomic_delegate_and_cast_vote_batch_wire_tag = 3;
-  // 0 = off, 1 = tag 0x09 with 8 DC slots per registration, and the delegate messages.
+  // 0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots.
   uint32 proxy_delegation_version = 4;
   // Names zkp1 to zkp4.
   repeated CircuitFingerprint circuit_fingerprints = 5;

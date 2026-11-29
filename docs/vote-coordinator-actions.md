@@ -99,6 +99,12 @@ managers in the coordinator policy.
 the delegate's address (contracts-v1 section 11.5) and belong to the handle
 being registered. The chain checks neither.
 
+**Retiring a delegate.** Only coordinators retire an entry, with
+`MsgSetDelegateStatus` action 3, which names each index. A delegate who wants
+to stop, rename on X or change accounts asks the coordinators to retire its
+entry. That frees the entry's address and handle, so the delegate can register
+again.
+
 ## Actions Outside Coordinator Multisig
 
 These remain outside the coordinator action flow:

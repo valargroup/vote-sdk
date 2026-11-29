@@ -62,7 +62,7 @@ type QueryProtocolCapabilitiesResponse struct {
 	AtomicCastVoteBatch                   bool                   `protobuf:"varint,1,opt,name=atomic_cast_vote_batch,json=atomicCastVoteBatch,proto3" json:"atomic_cast_vote_batch,omitempty"`
 	AtomicDelegateAndCastVoteBatch        bool                   `protobuf:"varint,2,opt,name=atomic_delegate_and_cast_vote_batch,json=atomicDelegateAndCastVoteBatch,proto3" json:"atomic_delegate_and_cast_vote_batch,omitempty"`
 	AtomicDelegateAndCastVoteBatchWireTag uint32                 `protobuf:"varint,3,opt,name=atomic_delegate_and_cast_vote_batch_wire_tag,json=atomicDelegateAndCastVoteBatchWireTag,proto3" json:"atomic_delegate_and_cast_vote_batch_wire_tag,omitempty"`
-	// 0 = off, 1 = tag 0x09 with 8 DC slots per registration, and the delegate messages.
+	// 0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots.
 	ProxyDelegationVersion uint32 `protobuf:"varint,4,opt,name=proxy_delegation_version,json=proxyDelegationVersion,proto3" json:"proxy_delegation_version,omitempty"`
 	// Names zkp1 to zkp4.
 	CircuitFingerprints []*CircuitFingerprint `protobuf:"bytes,5,rep,name=circuit_fingerprints,json=circuitFingerprints,proto3" json:"circuit_fingerprints,omitempty"`

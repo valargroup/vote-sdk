@@ -1,8 +1,6 @@
 package keeper_test
 
 import (
-	"google.golang.org/protobuf/proto"
-
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/valargroup/vote-sdk/testutil/proxytest"
@@ -86,59 +84,4 @@ func (s *ProxyRegistryTestSuite) TestRegisterOneLiveEntryPerHandleAndAddress() {
 	s.Require().Equal(uint32(2), s.registerNew("alice", "alice"))
 	s.Require().Equal(uint32(2), s.handleOwner("alice"))
 	s.Require().Equal(types.DelegateStatusRetired, s.entry(d).Status)
-}
-
-// ---------------------------------------------------------------------------
-// MsgRetireDelegate (contracts-v1 §5.3)
-// ---------------------------------------------------------------------------
-
-// TestRetire checks that the signer's live entry retires with reason 0,
-// frees its address and handle, and emits delegate_retired; that the address
-// then has no live entry (ErrDelegateNotFound, 53); and that it can register
-// again under a new index (D1).
-func (s *ProxyRegistryTestSuite) TestRetire() {
-	s.openRegistry()
-	d := s.registerNew("alice", "alice")
-
-	s.ctx = s.ctx.WithEventManager(sdk.NewEventManager())
-	resp, err := s.retire(retireMsg("alice"))
-	s.Require().NoError(err)
-	s.Require().Equal(d, resp.DelegateIndex)
-	entry := s.entry(d)
-	s.Require().Equal(types.DelegateStatusRetired, entry.Status)
-	s.Require().Zero(entry.StatusReason)
-	s.Require().Zero(s.addressOwner("alice"))
-	s.Require().Zero(s.handleOwner("alice"))
-	s.Require().Equal(map[string]string{
-		types.AttributeKeyDelegateIndex: "1",
-		types.AttributeKeyAddress:       proxytest.Bech32(proxytest.Address("alice")),
-	}, eventAttributes(s.T(), s.ctx.EventManager().Events(), types.EventTypeDelegateRetired))
-
-	_, err = s.retire(retireMsg("alice"))
-	proxytest.RequireCode(s.T(), err, types.ErrDelegateNotFound, 53)
-	s.Require().Equal(uint32(2), s.registerNew("alice", "alice"))
-}
-
-// TestRetireChecks checks the retire checks: an address without a live entry
-// is ErrDelegateNotFound (53), and a SUSPENDED entry cannot retire itself
-// (ErrDelegateSuspended, 54), so a suspension is not escaped by registering
-// again. A failed retirement changes nothing.
-func (s *ProxyRegistryTestSuite) TestRetireChecks() {
-	s.openRegistry()
-	alice := s.registerNew("alice", "alice")
-
-	_, err := s.retire(retireMsg("bob"))
-	proxytest.RequireCode(s.T(), err, types.ErrDelegateNotFound, 53)
-
-	s.setStatus(alice, types.DelegateStatusSuspended, types.DelegateStatusReasonImpersonation)
-	before := s.entry(alice)
-	_, err = s.retire(retireMsg("alice"))
-	proxytest.RequireCode(s.T(), err, types.ErrDelegateSuspended, 54)
-	s.Require().True(proto.Equal(before, s.entry(alice)))
-	s.Require().Equal(alice, s.addressOwner("alice"))
-	s.Require().Equal(alice, s.handleOwner("alice"))
-
-	s.setStatus(alice, types.DelegateStatusRetired, types.DelegateStatusReasonImpersonation)
-	_, err = s.retire(retireMsg("alice"))
-	proxytest.RequireCode(s.T(), err, types.ErrDelegateNotFound, 53)
 }

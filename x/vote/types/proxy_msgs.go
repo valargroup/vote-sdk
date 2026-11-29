@@ -109,12 +109,6 @@ func (msg *MsgSubmitDelegateBallot) ValidateBasic() error {
 	return nil
 }
 
-// ValidateBasic checks the retirement's bech32 creator, its only stateless
-// rule (contracts-v1 §2.5). A failure is ErrInvalidField.
-func (msg *MsgRetireDelegate) ValidateBasic() error {
-	return requireCreator(msg.GetCreator(), ErrInvalidField)
-}
-
 // ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a
 // register payload: a bech32 creator, the delegate's canonical sv address of
 // a 20-byte account, and a canonical X handle and post id. Every failure is
