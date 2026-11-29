@@ -13,7 +13,7 @@ import (
 
 // TestProxyDelegatesPaging checks ProxyDelegates paging (contracts-v1 §8):
 // entries above start_after in ascending order, limit 0 meaning 100 and above
-// 1000 InvalidArgument, and next_start_after 0 once nothing remains.
+// 2000 InvalidArgument, and next_start_after 0 once nothing remains.
 func (s *ProxyRegistryTestSuite) TestProxyDelegatesPaging() {
 	s.seedEntries(1, 250)
 	page := func(startAfter, limit uint32) ([]uint32, uint32) {
@@ -42,6 +42,7 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegatesPaging() {
 		{"second page", 100, 0, span(101, 200), 200},
 		{"last page", 200, 0, span(201, 250), 0},
 		{"a page that ends exactly at the last entry", 0, 250, span(1, 250), 0},
+		{"the largest page", 0, 2000, span(1, 250), 0},
 		{"past the end", 250, 10, nil, 0},
 	} {
 		s.Run(c.name, func() {
@@ -51,7 +52,7 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegatesPaging() {
 		})
 	}
 
-	_, err := s.queries.ProxyDelegates(s.ctx, &types.QueryProxyDelegatesRequest{Limit: 1001})
+	_, err := s.queries.ProxyDelegates(s.ctx, &types.QueryProxyDelegatesRequest{Limit: 2001})
 	s.Require().Equal(codes.InvalidArgument, status.Code(err), "error: %v", err)
 }
 

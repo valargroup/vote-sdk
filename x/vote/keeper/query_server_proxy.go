@@ -17,8 +17,9 @@ const (
 	// (docs/proxy-delegation/contracts-v1.md §8).
 	proxyQueryDefaultLimit = 100
 	// proxyQueryMaxLimit is the largest page; a larger limit is
-	// InvalidArgument.
-	proxyQueryMaxLimit = 1000
+	// InvalidArgument. It is the registry's lifetime cap, so one page can
+	// hold the whole registry or every ballot of a round.
+	proxyQueryMaxLimit = types.MaxDelegates
 )
 
 // ProxyDelegates pages through the proxy delegate registry by index

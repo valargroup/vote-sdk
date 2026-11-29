@@ -300,7 +300,7 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 
 **gRPC (`proto/svote/v1/query.proto`).** The `Query` service gains `ProxyDelegates`, `ProxyDelegate`, `ProxyDelegateByAddress`, `DelegateBallots` and `ProxyDelegationParams`, whose answer also carries `next_delegate_index`.
 
-- **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 1000 is `InvalidArgument` (HTTP 400).
+- **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 2,000 is `InvalidArgument` (HTTP 400). The registry never holds more than 2,000 entries (§2.5), and a round at most one ballot per entry, so a client can fetch either list in one page.
 - **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02`, so it names only a live entry: an address without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
 - **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
 - `QueryProtocolCapabilitiesResponse` appends field 4, `proxy_delegation_version` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots), and field 5, `circuit_fingerprints`, which names `zkp1` to `zkp4`.
@@ -488,7 +488,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 ### 11.10 Finding a delegate
 
-**Registry cache.** The wallet downloads the whole registry from an RPC node through `GET /shielded-vote/v1/delegates`, 1,000 entries a page (§8), and caches it per chain. Downloading all of it means the server never learns which delegate the user looks at. The cache is not proven: it drives display and lookup, and the commit proves what it relies on (§11.11). The wallet chooses when to refresh it.
+**Registry cache.** The wallet downloads the whole registry from an RPC node in one `GET /shielded-vote/v1/delegates?limit=2000` page (§8), refusing an answer that reports a next page, and caches it per chain. Downloading all of it means the server never learns which delegate the user looks at. The cache is not proven: it drives display and lookup, and the commit proves what it relies on (§11.11). The wallet chooses when to refresh it.
 
 **Browse.** Browse shows the rows of the wallet's verified list (§12.3), in list order, each with its reviewed status (§11.11) and the row's name. Without a verified list, browse is empty.
 

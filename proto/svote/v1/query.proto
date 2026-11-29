@@ -247,7 +247,7 @@ message QueryRoundOverviewResponse {
 // ---------------------------------------------------------------------------
 // Proxy delegation queries (docs/proxy-delegation/contracts-v1.md §8). Pages
 // return entries or ballots with index above start_after, in ascending order;
-// next_start_after is 0 when done. limit 0 means 100; above 1000 is invalid.
+// next_start_after is 0 when done. limit 0 means 100; above 2000 is invalid.
 // ---------------------------------------------------------------------------
 
 // CircuitFingerprint is a circuit's verifying-key fingerprint: vk_blake2b is
