@@ -133,6 +133,8 @@ func TestProxyDelegationBatchRoute(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, d1, digest, "the digest zeroes expiry_height")
 
+	raw, err := json.Marshal(batch)
+	require.NoError(t, err)
 	for _, c := range []struct {
 		name   string
 		result string
@@ -146,7 +148,8 @@ func TestProxyDelegationBatchRoute(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			comet := cometExpectingTx(t, TagProxyDelegationBatch, batch, c.result)
-			rec := postJSON(t, proxyRouter(comet.URL, nil), "/shielded-vote/v1/proxy-delegation-batch", batch, false)
+			rec := httptest.NewRecorder()
+			proxyRouter(comet.URL, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/shielded-vote/v1/proxy-delegation-batch", bytes.NewReader(raw)))
 			require.Equal(t, c.status, rec.Code, rec.Body.String())
 			var body map[string]any
 			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
