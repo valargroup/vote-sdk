@@ -18,7 +18,7 @@ LDFLAGS := -X $(VERSION_PKG).Name=shielded-vote \
            -X $(VERSION_PKG).Commit=$(COMMIT) \
            -X "$(VERSION_PKG).BuildTags=$(BUILD_TAGS_LIST)"
 
-.PHONY: install install-ffi init init-multi init-benchmark start start-multi clean clean-all build build-ffi build-create-val-tx install-create-val-tx build-voting-config install-voting-config test-voting-config fmt lint test test-unit test-integration test-helper ceremony test-api test-api-restart test-api-reinit test-e2e test-ceremony-e2e fixtures-ts circuits fixtures test-halo2 test-halo2-ante test-redpallas test-redpallas-ante test-all-ffi circuits-test-provers test-proxy-e2e caddy docker-build docker-testnet docker-testnet-down ui-build start-admin
+.PHONY: install install-ffi init init-multi init-benchmark start start-multi clean clean-all build build-ffi build-create-val-tx install-create-val-tx build-voting-config install-voting-config test-voting-config fmt lint test test-unit test-integration test-helper ceremony test-api test-api-restart test-api-reinit test-e2e test-ceremony-e2e fixtures-ts circuits fixtures test-halo2 test-halo2-ante test-redpallas test-redpallas-ante test-all-ffi circuits-test-provers proxy-fixtures test-proxy-e2e caddy docker-build docker-testnet docker-testnet-down ui-build start-admin
 
 ## install: Build and install the svoted binary to $GOPATH/bin
 install:
@@ -183,6 +183,10 @@ test-redpallas-ante: circuits
 ## test-all-ffi: Run all FFI-backed tests (Halo2 + RedPallas) (requires circuits)
 test-all-ffi: circuits
 	go test -tags "halo2 redpallas" -count=1 -v ./ffi/zkp/halo2/... ./ffi/redpallas/... ./ffi/tx1/... ./x/vote/ante/...
+
+## proxy-fixtures: Regenerate the proxy delegation proof and signature fixtures with the test-only provers (build tag proxyfixtures)
+proxy-fixtures: circuits-test-provers
+	CGO_LDFLAGS="-L$(CURDIR)/circuits/target/test-provers/release" go test -tags "halo2 redpallas proxyfixtures" -count=1 -run TestWrite ./testutil/proxyprover/
 
 ## test-proxy-e2e: Run the proxy delegation flow on one app with real proofs except ZKP1 (CGO_LDFLAGS links the test-provers library)
 test-proxy-e2e: circuits-test-provers

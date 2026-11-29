@@ -4,8 +4,6 @@ package ante_test
 
 import (
 	"bytes"
-	"encoding/binary"
-	"io"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,55 +12,26 @@ import (
 	"github.com/valargroup/vote-sdk/ffi/zkp"
 	"github.com/valargroup/vote-sdk/ffi/zkp/halo2"
 	svtest "github.com/valargroup/vote-sdk/testutil"
+	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/ante"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// proxyFixture is a real ZKP #4 proof with its public inputs and the VAN it
-// spends, from ffi/zkp/testdata/proxy_delegation_*.bin.
-type proxyFixture struct {
-	proof    []byte
-	inputs   zkp.ProxyDelegationInputs
-	spentVan []byte
-}
-
-// mustReadProxyFixture parses a ZKP #4 fixture in the layout that
-// build_proxy_delegation_fixtures (circuits/tests/generate_fixtures.rs)
-// documents.
-func mustReadProxyFixture(t *testing.T, name string) proxyFixture {
+// mustReadProxyFixture parses the ZKP #4 fixture ffi/zkp/testdata/<name>.
+func mustReadProxyFixture(t *testing.T, name string) proxytest.ZKP4Fixture {
 	t.Helper()
-	reader := bytes.NewReader(mustReadFixture(t, name))
-	read := func(n int) []byte {
-		value := make([]byte, n)
-		_, err := io.ReadFull(reader, value)
-		require.NoError(t, err, name)
-		return value
-	}
-	require.Equal(t, []byte("SVZKP4D1"), read(8))
-	f := proxyFixture{proof: read(int(binary.LittleEndian.Uint32(read(4))))}
-	f.inputs.VanNullifier = read(32)
-	f.inputs.RVpk = read(32)
-	f.inputs.VoteAuthorityNoteNew = read(32)
-	f.inputs.ProxyDelegationCommitment = read(32)
-	f.inputs.VoteCommTreeRoot = read(32)
-	f.inputs.AnchorHeight = binary.LittleEndian.Uint64(read(8))
-	f.inputs.VoteRoundId = read(32)
-	f.inputs.EaPk = read(32)
-	f.inputs.DcSlotNullifier = read(32)
-	f.spentVan = read(32)
-	require.Zero(t, reader.Len(), "unexpected trailing fixture bytes")
-	return f
+	return proxytest.DecodeZKP4Fixture(t, mustReadFixture(t, name))
 }
 
-// dc returns f as a 0x09 DC with a placeholder signature.
-func (f proxyFixture) dc() *types.ProxyDelegationAction {
+// fixtureDC returns f as a 0x09 DC with a placeholder signature.
+func fixtureDC(f proxytest.ZKP4Fixture) *types.ProxyDelegationAction {
 	return &types.ProxyDelegationAction{
-		VanNullifier:              f.inputs.VanNullifier,
-		RVpk:                      f.inputs.RVpk,
-		VoteAuthorityNoteNew:      f.inputs.VoteAuthorityNoteNew,
-		ProxyDelegationCommitment: f.inputs.ProxyDelegationCommitment,
-		DcSlotNullifier:           f.inputs.DcSlotNullifier,
-		Proof:                     f.proof,
+		VanNullifier:              f.Inputs.VanNullifier,
+		RVpk:                      f.Inputs.RVpk,
+		VoteAuthorityNoteNew:      f.Inputs.VoteAuthorityNoteNew,
+		ProxyDelegationCommitment: f.Inputs.ProxyDelegationCommitment,
+		DcSlotNullifier:           f.Inputs.DcSlotNullifier,
+		Proof:                     f.Proof,
 		VoteAuthSig:               bytes.Repeat([]byte{0x5A}, 64),
 	}
 }
@@ -86,7 +55,7 @@ func TestHalo2ProxyBatchFixturesThroughAnte(t *testing.T) {
 	anchored := mustReadProxyFixture(t, "proxy_delegation_anchored.bin")
 	singleShare := mustReadProxyFixture(t, "proxy_delegation_single_share.bin")
 	registration := mustReadProxyFixture(t, "proxy_delegation_registration.bin")
-	roundID := anchored.inputs.VoteRoundId
+	roundID := anchored.Inputs.VoteRoundId
 
 	// setup returns a suite holding the fixtures' proxy round, with root
 	// stored at height anchor.
@@ -97,7 +66,7 @@ func TestHalo2ProxyBatchFixturesThroughAnte(t *testing.T) {
 		kv := s.keeper.OpenKVStore(s.ctx)
 		round := svtest.ActiveRoundFixture(roundID)
 		round.VoteEndTime = proxyAnteTime + 86_400
-		round.EaPk = anchored.inputs.EaPk
+		round.EaPk = anchored.Inputs.EaPk
 		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true}
 		require.NoError(t, s.keeper.SetVoteRound(kv, round))
 		require.NoError(t, s.keeper.SetCommitmentRootAtHeight(kv, roundID, anchor, root))
@@ -110,43 +79,43 @@ func TestHalo2ProxyBatchFixturesThroughAnte(t *testing.T) {
 	anchoredBatch := func() *types.MsgProxyDelegationBatch {
 		return &types.MsgProxyDelegationBatch{
 			VoteRoundId:              roundID,
-			VoteCommTreeAnchorHeight: anchored.inputs.AnchorHeight,
-			Dcs:                      []*types.ProxyDelegationAction{anchored.dc(), singleShare.dc()},
+			VoteCommTreeAnchorHeight: anchored.Inputs.AnchorHeight,
+			Dcs:                      []*types.ProxyDelegationAction{fixtureDC(anchored), fixtureDC(singleShare)},
 			ExpiryHeight:             proxyBatchAnteHeight + 10,
 		}
 	}
 
 	t.Run("anchored", func(t *testing.T) {
-		s := setup(anchored.inputs.AnchorHeight, anchored.inputs.VoteCommTreeRoot)
+		s := setup(anchored.Inputs.AnchorHeight, anchored.Inputs.VoteCommTreeRoot)
 		require.NoError(t, validate(s, anchoredBatch()))
 
 		reordered := anchoredBatch()
 		reordered.Dcs[0], reordered.Dcs[1] = reordered.Dcs[1], reordered.Dcs[0]
 		s.requireVoteCode(validate(s, reordered), types.ErrInvalidProof)
 
-		wrongRoot := setup(anchored.inputs.AnchorHeight, singleShare.inputs.VoteCommTreeRoot)
+		wrongRoot := setup(anchored.Inputs.AnchorHeight, singleShare.Inputs.VoteCommTreeRoot)
 		s.requireVoteCode(validate(wrongRoot, anchoredBatch()), types.ErrInvalidProof)
 
 		// The anchor height is a public input, even with its root stored.
-		otherAnchor := setup(anchored.inputs.AnchorHeight+1, anchored.inputs.VoteCommTreeRoot)
+		otherAnchor := setup(anchored.Inputs.AnchorHeight+1, anchored.Inputs.VoteCommTreeRoot)
 		msg := anchoredBatch()
 		msg.VoteCommTreeAnchorHeight++
 		s.requireVoteCode(validate(otherAnchor, msg), types.ErrInvalidProof)
 	})
 
 	t.Run("registration", func(t *testing.T) {
-		require.Equal(t, roundID, registration.inputs.VoteRoundId)
-		s := setup(1, anchored.inputs.VoteCommTreeRoot)
+		require.Equal(t, roundID, registration.Inputs.VoteRoundId)
+		s := setup(1, anchored.Inputs.VoteCommTreeRoot)
 		msg := &types.MsgProxyDelegationBatch{
 			VoteRoundId:  roundID,
 			Registration: svtest.ValidDelegation(roundID, 0x61),
-			Dcs:          []*types.ProxyDelegationAction{registration.dc()},
+			Dcs:          []*types.ProxyDelegationAction{fixtureDC(registration)},
 			ExpiryHeight: proxyBatchAnteHeight + 10,
 		}
-		msg.Registration.VanCmx = registration.spentVan
+		msg.Registration.VanCmx = registration.SpentVan
 		require.NoError(t, validate(s, msg))
 
-		msg.Registration.VanCmx = anchored.spentVan
+		msg.Registration.VanCmx = anchored.SpentVan
 		s.requireVoteCode(validate(s, msg), types.ErrInvalidProof)
 	})
 }

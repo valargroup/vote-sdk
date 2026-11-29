@@ -1,6 +1,6 @@
 // Package proxytest holds the fixtures the proxy delegation tests share:
-// deterministic addresses and scalars, proxy rounds, 0x09 batches, delegate
-// registrations and store dumps. It imports neither the keeper nor the app, so the keeper's internal
+// deterministic addresses and scalars, proxy rounds, 0x09 batches, the ZKP4
+// proof fixtures' format, delegate registrations and store dumps. It imports neither the keeper nor the app, so the keeper's internal
 // tests can use it too.
 package proxytest
 
@@ -9,6 +9,8 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"io"
+	"slices"
 	"testing"
 
 	"github.com/mikelodder7/curvey"
@@ -18,6 +20,7 @@ import (
 	errorsmod "cosmossdk.io/errors"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
+	"github.com/valargroup/vote-sdk/ffi/zkp"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -121,6 +124,58 @@ func Batch(roundID []byte, anchor, expiry uint64, n int, registration *types.Msg
 		msg.Dcs = append(msg.Dcs, DC(uint64(0x10+i)))
 	}
 	return msg
+}
+
+// ZKP4Fixture is a real ZKP4 proof as ffi/zkp/testdata/proxy_delegation_*.bin
+// hold it: the proof, its public inputs and the VAN it spends, which is not
+// a public input. `make proxy-fixtures` writes the files.
+type ZKP4Fixture struct {
+	Proof    []byte
+	Inputs   zkp.ProxyDelegationInputs
+	SpentVan []byte
+}
+
+// zkp4FixtureMagic opens every ZKP4 fixture file.
+const zkp4FixtureMagic = "SVZKP4D1"
+
+// Encode returns f as a fixture file: the magic, the proof's length as a u32
+// LE and the proof, the public inputs in the FFI's order with the anchor
+// height as a u64 LE, then the spent VAN.
+func (f ZKP4Fixture) Encode() []byte {
+	in := f.Inputs
+	out := binary.LittleEndian.AppendUint32([]byte(zkp4FixtureMagic), uint32(len(f.Proof)))
+	out = slices.Concat(out, f.Proof, in.VanNullifier, in.RVpk, in.VoteAuthorityNoteNew, in.ProxyDelegationCommitment, in.VoteCommTreeRoot)
+	out = binary.LittleEndian.AppendUint64(out, in.AnchorHeight)
+	return slices.Concat(out, in.VoteRoundId, in.EaPk, in.DcSlotNullifier, f.SpentVan)
+}
+
+// DecodeZKP4Fixture parses a fixture file in Encode's layout, failing t on
+// any other.
+func DecodeZKP4Fixture(t testing.TB, raw []byte) ZKP4Fixture {
+	t.Helper()
+	reader := bytes.NewReader(raw)
+	read := func(n int) []byte {
+		value := make([]byte, n)
+		_, err := io.ReadFull(reader, value)
+		require.NoError(t, err)
+		return value
+	}
+	require.Equal(t, []byte(zkp4FixtureMagic), read(len(zkp4FixtureMagic)))
+	proofLen := binary.LittleEndian.Uint32(read(4))
+	require.LessOrEqual(t, int(proofLen), types.MaxProofSize)
+	f := ZKP4Fixture{Proof: read(int(proofLen))}
+	f.Inputs.VanNullifier = read(32)
+	f.Inputs.RVpk = read(32)
+	f.Inputs.VoteAuthorityNoteNew = read(32)
+	f.Inputs.ProxyDelegationCommitment = read(32)
+	f.Inputs.VoteCommTreeRoot = read(32)
+	f.Inputs.AnchorHeight = binary.LittleEndian.Uint64(read(8))
+	f.Inputs.VoteRoundId = read(32)
+	f.Inputs.EaPk = read(32)
+	f.Inputs.DcSlotNullifier = read(32)
+	f.SpentVan = read(32)
+	require.Zero(t, reader.Len(), "unexpected trailing fixture bytes")
+	return f
 }
 
 // Values returns every key and value in kv under the given prefixes, by raw
