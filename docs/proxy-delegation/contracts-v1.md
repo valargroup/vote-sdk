@@ -601,7 +601,7 @@ The vector set is two files. Each has one home repo and is copied wherever anoth
 
 ### 15.1 Client API
 
-zcash_voting's `wire` module defines the client types, and Vizor's bridge exposes them to Dart as they are. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. The calls are documented in zcash_voting's `proxy` and `proxy::registry` modules. For status, the host fetches the round's whole ballot list with `limit=2000`, refusing an answer that reports a next page, and the library reads the chosen delegates' ballots from it, so the server never learns whom the delegator follows.
+zcash_voting's `wire` module defines the client types. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. The calls are documented in zcash_voting's `proxy` and `proxy::registry` modules. For status, the host fetches the round's whole ballot list with `limit=2000`, refusing an answer that reports a next page, and the library reads the chosen delegates' ballots from it, so the server never learns whom the delegator follows.
 
 The types mean the same across repos:
 
