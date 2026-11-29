@@ -64,7 +64,7 @@ func (s *ProxyBatchTestSuite) SetupTest() {
 	s.msgServer = keeper.NewMsgServerImpl(s.keeper)
 
 	round := svtest.ActiveRoundFixture(proxyBatchRound)
-	round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 1}
+	round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true}
 	s.Require().NoError(s.keeper.SetVoteRound(s.kv(), round))
 	s.Require().NoError(s.keeper.SetCommitmentRootAtHeight(s.kv(), proxyBatchRound, proxyBatchAnchor, svtest.FpLE(0xA0C)))
 }

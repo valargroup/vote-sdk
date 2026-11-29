@@ -527,7 +527,7 @@ func (e *proxyE2E) createRound(proposals []*types.Proposal) (*elgamal.SecretKey,
 	e.roundID = roundID
 	round := e.ta.MustGetVoteRound(roundID)
 	require.Equal(e.t, types.SessionStatus_SESSION_STATUS_PENDING, round.Status)
-	require.True(e.t, proto.Equal(&types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 4}, round.ProxyDelegation), "field 31: %v", round.ProxyDelegation)
+	require.True(e.t, proto.Equal(&types.ProxyDelegationRoundState{Enabled: true}, round.ProxyDelegation), "field 31: %v", round.ProxyDelegation)
 	require.Len(e.t, round.CeremonyValidators, 1)
 	require.Equal(e.t, e.ta.ValidatorOperAddr(), round.CeremonyValidators[0].ValidatorAddress)
 	require.Equal(e.t, uint32(1), round.CeremonyValidators[0].ShamirIndex)

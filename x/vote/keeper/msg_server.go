@@ -125,11 +125,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 	// Field 31 is outside the round-id preimage, so the flag leaves the id
 	// as it is (contracts-v1 §3.1, §5.5).
 	if msg.ProxyDelegation {
-		next, err := ms.k.GetProxyNextDelegateIndex(kvStore)
-		if err != nil {
-			return nil, err
-		}
-		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: next}
+		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true}
 	}
 
 	AppendCeremonyLog(round, uint64(ctx.BlockHeight()),

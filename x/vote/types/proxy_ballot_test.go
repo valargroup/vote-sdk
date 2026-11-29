@@ -47,7 +47,7 @@ func validProxyRoundGenesis() *types.GenesisState {
 		round := proxytest.Round(bytes.Repeat([]byte{seed}, 32), 2, 3, 4)
 		round.VoteEndTime = 2_000_000
 		round.Status = status
-		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 2, PoolsRouted: routed}
+		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true, PoolsRouted: routed}
 		return round
 	}
 	plain := round(0xA6, types.SessionStatus_SESSION_STATUS_ACTIVE, false)

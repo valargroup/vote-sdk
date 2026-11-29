@@ -107,7 +107,7 @@ func TestKeeperTreeReaderPoolShares(t *testing.T) {
 	kv := app.VoteKeeper().OpenKVStore(app.NewUncachedContext(false, cmtproto.Header{}))
 	round, err := app.VoteKeeper().GetVoteRound(kv, roundID)
 	require.NoError(t, err)
-	round.ProxyDelegation = &votetypes.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 1}
+	round.ProxyDelegation = &votetypes.ProxyDelegationRoundState{Enabled: true}
 	require.NoError(t, app.VoteKeeper().SetVoteRound(kv, round))
 	for _, d := range []uint32{1, 9, 1 << 30} {
 		err := reader.ValidateShareChoice(roundIDHex, votetypes.PoolProposalID, d)

@@ -98,7 +98,7 @@ func TestHalo2ProxyBatchFixturesThroughAnte(t *testing.T) {
 		round := svtest.ActiveRoundFixture(roundID)
 		round.VoteEndTime = proxyAnteTime + 86_400
 		round.EaPk = anchored.inputs.EaPk
-		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 1}
+		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true}
 		require.NoError(t, s.keeper.SetVoteRound(kv, round))
 		require.NoError(t, s.keeper.SetCommitmentRootAtHeight(kv, roundID, anchor, root))
 		return s

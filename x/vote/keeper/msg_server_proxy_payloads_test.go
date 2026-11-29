@@ -324,8 +324,7 @@ func (s *ProxyRegistryTestSuite) TestProxyPayloadProposalErrors() {
 // TestProxyRoundFlagWritesRoundState checks the round the flag creates with
 // the gate open (§3.1, §5.5): the approval floor holds the flagged payload at
 // one approval under threshold 1 and a second manager's approval executes
-// it; field 31 records enabled, next_index at creation and pools_routed
-// false; and the round id is the one the same payload gets without the
+// it; field 31 records enabled and pools_routed false; and the round id is the one the same payload gets without the
 // flag, because field 31 is outside the round-id preimage. A round without
 // the flag executes at once and has no field 31.
 func (s *MsgServerTestSuite) TestProxyRoundFlagWritesRoundState() {
@@ -336,7 +335,6 @@ func (s *MsgServerTestSuite) TestProxyRoundFlagWritesRoundState() {
 		manager, managerB := svtest.DefaultVoteManagerAddress, svtest.TestAccAddr(0xB2)
 		s.seedVoteManagers(manager, managerB)
 		kv := s.keeper.OpenKVStore(s.ctx)
-		s.Require().NoError(s.keeper.SetProxyNextDelegateIndex(kv, 4))
 		msg := validSetupMsg()
 		msg.ProxyDelegation = flag
 
@@ -358,7 +356,7 @@ func (s *MsgServerTestSuite) TestProxyRoundFlagWritesRoundState() {
 	}
 
 	flagged := create(true)
-	s.Require().True(proto.Equal(&types.ProxyDelegationRoundState{Enabled: true, NextDelegateIndexAtCreation: 4}, flagged.ProxyDelegation))
+	s.Require().True(proto.Equal(&types.ProxyDelegationRoundState{Enabled: true}, flagged.ProxyDelegation))
 	unflagged := create(false)
 	s.Require().Nil(unflagged.ProxyDelegation)
 	s.Require().Equal(unflagged.VoteRoundId, flagged.VoteRoundId)

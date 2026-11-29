@@ -329,7 +329,7 @@ func TestRouteProxyPoolsRunsOnce(t *testing.T) {
 func TestRouteProxyPoolsSkipsRoundsWithoutTheFlag(t *testing.T) {
 	for name, state := range map[string]*types.ProxyDelegationRoundState{
 		"without field 31": nil,
-		"not enabled":      {NextDelegateIndexAtCreation: 1},
+		"not enabled":      {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newDefaultRoutingFixture(t)

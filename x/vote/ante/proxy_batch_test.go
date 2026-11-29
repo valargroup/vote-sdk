@@ -50,7 +50,6 @@ func (s *ValidateTestSuite) setupProxyRound(mutate func(*types.VoteRound)) {
 	round := proxytest.Round(proxyAnteRound, 2, 2)
 	round.CreatedAtTime = proxyAnteTime - 3600
 	round.VoteEndTime = proxyAnteTime + 86_400
-	round.ProxyDelegation.NextDelegateIndexAtCreation = 3
 	mutate(round)
 	s.Require().NoError(s.keeper.SetVoteRound(s.keeper.OpenKVStore(s.ctx), round))
 }
