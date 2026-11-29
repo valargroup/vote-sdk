@@ -434,13 +434,7 @@ dc_seed = BLAKE2b-256(key = hrk, personal = "ZVoteProxySeed01", van_nf(32) || d_
 zcash-vote-delegate v1 <sv1…>
 ```
 
-- **Matching.** The post's whole text, with leading and trailing whitespace trimmed and each run of whitespace collapsed to one space, must equal this string exactly, with the delegate's address in place of the placeholder. The comparison is case-sensitive. "Whitespace" is Unicode White_Space, which Rust's `char::is_whitespace` and Go's `unicode.IsSpace` share; a zero-width space is not whitespace.
-- **Parse errors**, checked in this order:
-  1. the normalized text does not start with the word `zcash-vote-delegate` (`NotAMarker`);
-  2. the second word is not `v1` (`UnsupportedVersion`);
-  3. what remains is not exactly one word (`Malformed`);
-  4. that word is not a canonical `sv1` address (`InvalidAddress`).
-- **Who reads it.** The marker is for people: the delegate posts it on X, and coordinators read the post before proposing the registration (§2.4). No service parses posts, but a wallet still accepts a pasted marker (§11.10).
+The delegate posts this line on X with its address in place of the placeholder, and the admin page shows it for the account's address (§11.12). It is for people: before proposing the registration, coordinators check that the post's whole text is this line for the delegate's address (§2.4), and nothing parses it. A wallet finds the address in a pasted post like any other text (§11.10).
 
 ### 11.6 Proven keys in Vizor's participation reader
 
@@ -480,13 +474,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 **Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon. If the wallet list has a row for the same index, the result also shows that row's name and reviewed status; otherwise it shows "Not reviewed" with no name.
 
-**Paste or scan.** After trimming whitespace, the wallet accepts:
-1. a marker post's text (§11.5), whose address is looked up;
-2. an `sv1…` address, typed, pasted or scanned from a QR code whose content is exactly that string;
-3. an index, `17` or `#17`, in canonical decimal of at least 1;
-4. a fingerprint: 16 bech32 characters in either case, grouped by `-` or not.
-
-An address or fingerprint matches that address's live entry, or its newest retired entry when it has none, and an index matches its entry. The wallet never fetches a post.
+**Paste or scan.** Typed, pasted or scanned text names the delegate of the first whitespace-separated word in it that is a canonical `sv1…` address (§11.2). So the text can be the address alone, a QR code holding it, or a whole copied post. "Whitespace" is Unicode White_Space, which Rust's `char::is_whitespace` and Go's `unicode.IsSpace` share. Text without such a word names no delegate. The address matches its live entry, or its newest retired entry when it has none. The wallet never fetches a post.
 
 There is no handle index and no server-side search: the handle a wallet shows at confirm comes from the proven entry.
 
@@ -621,7 +609,6 @@ The vector set is three files. Each has one home repo and is copied wherever ano
 - `entry`: `ProxyDelegateEntry` values with the entry the strict client decoder reads, or its refusal (§11.6).
 - `delegate_address`: the `sv1…` string, the fingerprint and the display form of addresses, and canonical and refused strings (§11.2).
 - `dc_secrets`: `hrk` and `dc_seed` for both layouts (§11.1).
-- `marker`: valid and refused marker texts (§11.5).
 - `config_domains`: the config family's signing domains (§12.3).
 - `wallet_list_payload`: list fields and a signer seed, giving the payload, the signature and the published document, or the first rule a list breaks (§12.3).
 - `wallet_list_document`: a fetched document with the pinned wallet, chain and keys, giving the verified payload and signer or the error, including a signature that only ZIP-215 accepts (§12.3).
@@ -631,9 +618,9 @@ The vector set is three files. Each has one home repo and is copied wherever ano
 
 **The circuit file** holds `zkp4_instance`, the public-input packing with and without a registration (anchor 0), and `share_secrets`: for given `dc_seed`, `w` and layout, the PRF outputs, the 16 shares, their El Gamal randomness and blinds (§10).
 
-**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address in the client file is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a marker whose address is not canonical); each implementation still checks the specific cause in its own tests.
+**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address in the client file is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a wallet list row whose address is not canonical); each implementation still checks the specific cause in its own tests.
 
-**vote-sdk's copies** live in `testutil/testdata/`. Of the client and circuit files vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets` and `marker`, and the circuit file's `zkp4_instance`. `x/vote/types/proxy_vectors_test.go` pins each copy's own SHA-256.
+**vote-sdk's copies** live in `testutil/testdata/`. Of the client and circuit files vote-sdk vendors only the sections Go and the admin UI implement, each byte for byte as the canonical file holds it: every client section but `dc_secrets`, and the circuit file's `zkp4_instance`. `x/vote/types/proxy_vectors_test.go` pins each copy's own SHA-256.
 
 ## 14. Shared crate
 
