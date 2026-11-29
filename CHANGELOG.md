@@ -11,8 +11,7 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 - Add proxy delegation's config tooling and delegate registration.
   `voting-config wallet-list` creates, signs and verifies a wallet's signed
   list of vetted delegates, each row naming the delegate's index, X handle and
-  account address, and the config tools keep every dynamic config extension
-  byte for byte. On the admin UI's Delegate page any Keplr account asks to be registered for its X
+  account address. On the admin UI's Delegate page any Keplr account asks to be registered for its X
   handle through the admin server's new pending delegate queue
   (`POST /api/register-delegate`), then ballots on proxy rounds.
   Coordinators check each post on the Delegate queue page and propose the

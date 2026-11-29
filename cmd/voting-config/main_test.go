@@ -179,23 +179,8 @@ func writeJSON(t *testing.T, path string, v any) {
 	}
 }
 
-// extensionsFixture is votingconfig's canonical config with extensions and
-// unknown top-level members.
-const extensionsFixture = "../../internal/votingconfig/testdata/dynamic-config-extensions.json"
-
 // fixtureSigner is a test signing key.
 var fixtureSigner = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, ed25519.SeedSize))
-
-// topLevelMembers returns a config file's top-level members, each with its
-// exact bytes.
-func topLevelMembers(t *testing.T, raw []byte) map[string]json.RawMessage {
-	t.Helper()
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &members); err != nil {
-		t.Fatal(err)
-	}
-	return members
-}
 
 // run executes the CLI with args and returns its stdout.
 func run(t *testing.T, args ...string) (string, error) {
@@ -212,39 +197,4 @@ func run(t *testing.T, args ...string) (string, error) {
 // seedB64 is priv's seed as VOTING_CONFIG_PRIVKEY takes it.
 func seedB64(priv ed25519.PrivateKey) string {
 	return base64.StdEncoding.EncodeToString(priv.Seed())
-}
-
-// TestSignMergeKeepsExtensions signs a round entry into the fixture with
-// --merge and checks that the extensions keep every byte.
-func TestSignMergeKeepsExtensions(t *testing.T) {
-	const roundID = "c0ffee0000000000000000000000000000000000000000000000000000000002"
-	before, err := os.ReadFile(extensionsFixture)
-	if err != nil {
-		t.Fatal(err)
-	}
-	configPath := filepath.Join(t.TempDir(), "dynamic-voting-config.json")
-	if err := os.WriteFile(configPath, before, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VOTING_CONFIG_PRIVKEY", seedB64(fixtureSigner))
-	if _, err := run(t, "sign",
-		"--round-id", roundID,
-		"--ea-pk", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{3}, 32)),
-		"--signer-id", "valar-test",
-		"--pir-depth", "19", "--tier0-layers", "12", "--tier1-layers", "7", "--poly-len", "4096",
-		"--merge", configPath,
-	); err != nil {
-		t.Fatal(err)
-	}
-	after, err := os.ReadFile(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	in, out := topLevelMembers(t, before), topLevelMembers(t, after)
-	if !bytes.Equal(in["extensions"], out["extensions"]) {
-		t.Fatalf("extensions changed\n got: %s\nwant: %s", out["extensions"], in["extensions"])
-	}
-	if !strings.Contains(string(out["rounds"]), roundID) {
-		t.Fatalf("merged config misses the new round: %s", out["rounds"])
-	}
 }

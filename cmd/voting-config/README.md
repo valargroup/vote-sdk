@@ -59,8 +59,6 @@ voting-config verify \
 
 Use `--json` for CI output.
 
-`sign --merge` and the admin server's config pull requests keep every member of `extensions` byte for byte.
-
 ## Wallet lists
 
 `wallet-list` handles a wallet's signed list of curated delegates (proxy delegation contracts-v1 §12.3), which the config repo hosts at `<env>/wallets/<wallet_id>/list.json`. Every signature covers `WalletListPayloadV1`, a binary encoding of every field but `signatures` under the domain `zcash-shielded-vote:wallet-list:v1`, so any JSON formatting of the same list verifies.

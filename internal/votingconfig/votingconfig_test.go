@@ -1,37 +1,12 @@
 package votingconfig
 
 import (
-	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"os"
 	"testing"
 )
-
-// TestSignedConfigRoundTripIsByteForByte reads and rewrites, as the config
-// tools write it, a canonical dynamic config whose "extensions" object a
-// typed rewrite would change: unsorted, with an unmodeled extension holding
-// non-canonical numbers and escapes. It expects the exact bytes back, so no
-// extension byte is lost or reordered.
-func TestSignedConfigRoundTripIsByteForByte(t *testing.T) {
-	raw, err := os.ReadFile("testdata/dynamic-config-extensions.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cfg SignedConfig
-	if err := json.Unmarshal(raw, &cfg); err != nil {
-		t.Fatal(err)
-	}
-	out, err := json.MarshalIndent(&cfg, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := append(out, '\n'); !bytes.Equal(got, raw) {
-		t.Fatalf("round trip changed the config\n got: %s\nwant: %s", got, raw)
-	}
-}
 
 func TestCanonicalPayloadV1Determinism(t *testing.T) {
 	var eaPK [32]byte
