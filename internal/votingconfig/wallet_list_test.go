@@ -95,22 +95,16 @@ func TestConfigDomainsVectors(t *testing.T) {
 // that the signature verifies and reproduces, and that the published
 // document verifies to the same payload.
 func TestWalletListPayloadVectors(t *testing.T) {
-	type rowInputs struct {
-		Index   uint32 `json:"index"`
-		Handle  string `json:"handle"`
-		Address string `json:"address"`
-		Name    string `json:"name"`
-	}
 	var cases []struct {
 		Name   string `json:"name"`
 		Inputs struct {
-			WalletID         string      `json:"wallet_id"`
-			ChainID          string      `json:"chain_id"`
-			Version          uint64      `json:"version"`
-			IssuedAt         uint64      `json:"issued_at"`
-			Delegates        []rowInputs `json:"delegates"`
-			SignerKeyID      string      `json:"signer_key_id"`
-			SignerSecretSeed string      `json:"signer_secret_seed"`
+			WalletID         string          `json:"wallet_id"`
+			ChainID          string          `json:"chain_id"`
+			Version          uint64          `json:"version"`
+			IssuedAt         uint64          `json:"issued_at"`
+			Delegates        []WalletListRow `json:"delegates"`
+			SignerKeyID      string          `json:"signer_key_id"`
+			SignerSecretSeed string          `json:"signer_secret_seed"`
 		} `json:"inputs"`
 		Expected struct {
 			Payload   *string `json:"payload"`
@@ -132,10 +126,7 @@ func TestWalletListPayloadVectors(t *testing.T) {
 			if got := hex.EncodeToString(pub); got != want.SignerKey {
 				t.Fatalf("signer key = %s, want %s", got, want.SignerKey)
 			}
-			list := WalletList{WalletID: in.WalletID, ChainID: in.ChainID, Version: in.Version, IssuedAt: in.IssuedAt}
-			for _, row := range in.Delegates {
-				list.Delegates = append(list.Delegates, WalletListRow(row))
-			}
+			list := WalletList{WalletID: in.WalletID, ChainID: in.ChainID, Version: in.Version, IssuedAt: in.IssuedAt, Delegates: in.Delegates}
 			payload, err := list.Payload()
 			ruleErr := errorName(t, err)
 			if want.Error != nil {

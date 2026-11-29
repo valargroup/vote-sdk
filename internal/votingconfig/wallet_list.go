@@ -41,13 +41,13 @@ type WalletList struct {
 	Delegates []WalletListRow
 }
 
-// WalletListRow is one curated delegate. Address is the reviewed entry's
-// account address in its sv1 form.
+// WalletListRow is one curated delegate, with its published JSON members.
+// Address is the reviewed entry's account address in its sv1 form.
 type WalletListRow struct {
-	Index   uint32
-	Handle  string
-	Address string
-	Name    string
+	Index   uint32 `json:"index"`
+	Handle  string `json:"handle"`
+	Address string `json:"address"`
+	Name    string `json:"name"`
 }
 
 // WalletListError is a list's first problem. Name is the contract's bare
@@ -73,21 +73,13 @@ func listError(name, format string, args ...any) error {
 // walletListWire is the published document. Signatures is omitted only for
 // an unsigned draft.
 type walletListWire struct {
-	Format     string              `json:"format"`
-	WalletID   string              `json:"wallet_id"`
-	ChainID    string              `json:"chain_id"`
-	Version    uint64              `json:"version"`
-	IssuedAt   uint64              `json:"issued_at"`
-	Delegates  []walletListRowWire `json:"delegates"`
-	Signatures []Signature         `json:"signatures,omitempty"`
-}
-
-// walletListRowWire is one published row.
-type walletListRowWire struct {
-	Index   uint32 `json:"index"`
-	Handle  string `json:"handle"`
-	Address string `json:"address"`
-	Name    string `json:"name"`
+	Format     string          `json:"format"`
+	WalletID   string          `json:"wallet_id"`
+	ChainID    string          `json:"chain_id"`
+	Version    uint64          `json:"version"`
+	IssuedAt   uint64          `json:"issued_at"`
+	Delegates  []WalletListRow `json:"delegates"`
+	Signatures []Signature     `json:"signatures,omitempty"`
 }
 
 // Payload checks the list's field rules, in the contract's order, and returns
@@ -336,13 +328,8 @@ func (l WalletList) MarshalDocument(sigs []Signature) ([]byte, error) {
 	wire := walletListWire{
 		Format: WalletListFormatV1, WalletID: l.WalletID, ChainID: l.ChainID,
 		Version: l.Version, IssuedAt: l.IssuedAt,
-		Delegates:  make([]walletListRowWire, 0, len(l.Delegates)),
+		Delegates:  append([]WalletListRow{}, l.Delegates...), // [] when empty, never null
 		Signatures: sigs,
-	}
-	for _, row := range l.Delegates {
-		wire.Delegates = append(wire.Delegates, walletListRowWire{
-			Index: row.Index, Handle: row.Handle, Address: row.Address, Name: row.Name,
-		})
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
