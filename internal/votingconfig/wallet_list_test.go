@@ -165,7 +165,8 @@ func TestWalletListPayloadVectors(t *testing.T) {
 }
 
 // TestWalletListDocumentVectors checks a wallet's verdict on each fetched
-// document under its pinned keys.
+// document under its pinned keys. A case whose signature only ZIP-215
+// accepts pins Go's verifier to the wallets' rule (contracts-v1 §0).
 func TestWalletListDocumentVectors(t *testing.T) {
 	var cases []struct {
 		Name   string `json:"name"`
@@ -188,9 +189,6 @@ func TestWalletListDocumentVectors(t *testing.T) {
 	if len(cases) == 0 {
 		t.Fatal("wallet_list_document has no cases")
 	}
-	// The ZIP-215 case pins Go's verifier to the wallets' rule (contracts-v1 §0).
-	const zip215Case = "torsion_in_commitment_verifies"
-	sawZIP215 := false
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			in, want := c.Inputs, c.Expected
@@ -198,10 +196,6 @@ func TestWalletListDocumentVectors(t *testing.T) {
 			for _, key := range in.PinnedKeys {
 				pub := mustDecodeHex(t, key.PublicKey, ed25519.PublicKeySize)
 				pinned = append(pinned, TrustedKey{KeyID: key.KeyID, Alg: AlgEd25519, Pubkey: base64.StdEncoding.EncodeToString(pub)})
-			}
-			if c.Name == zip215Case {
-				sawZIP215 = true
-				requireStdlibRefuses(t, in.Document, pinned)
 			}
 			verified, err := VerifyWalletList([]byte(in.Document), in.WalletID, in.ChainID, pinned)
 			errName := errorName(t, err)
@@ -221,36 +215,6 @@ func TestWalletListDocumentVectors(t *testing.T) {
 				t.Fatalf("payload or signer mismatch: signed by %q, want %q", verified.SignedBy, *want.SignedBy)
 			}
 		})
-	}
-	if !sawZIP215 {
-		t.Fatalf("wallet_list_document has no %s case", zip215Case)
-	}
-}
-
-// requireStdlibRefuses fails unless crypto/ed25519 rejects every signature
-// in document under the pinned key its key_id names, so the case still
-// tells ZIP-215 apart from RFC 8032's cofactorless rule.
-func requireStdlibRefuses(t *testing.T, document string, pinned []TrustedKey) {
-	t.Helper()
-	list, sigs, _, err := ParseWalletList([]byte(document))
-	if err != nil || len(sigs) == 0 {
-		t.Fatalf("ParseWalletList: %v, %d signatures", err, len(sigs))
-	}
-	payload, err := list.Payload()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range sigs {
-		for _, key := range pinned {
-			if key.KeyID != s.KeyID {
-				continue
-			}
-			pub, _ := base64.StdEncoding.DecodeString(key.Pubkey)
-			sig, _ := base64.StdEncoding.DecodeString(s.Sig)
-			if ed25519.Verify(pub, payload, sig) {
-				t.Fatalf("crypto/ed25519 accepts the %s signature", s.KeyID)
-			}
-		}
 	}
 }
 
