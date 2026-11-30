@@ -18,8 +18,9 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   id now commits to the ballot wallets display. Rounds created before
   activation keep their stored hashes. `svoted tx vote create-voting-session`
   computes the hash (a supplied value must match) and now reads
-  `discussion_url`; the admin UI computes the same digest. Requires a
-  coordinated upgrade.
+  `discussion_url`; the admin UI computes the same digest. Remove
+  `proposals_hash` from existing create-voting-session JSON files: the CLI now
+  rejects a value that does not match the ballot. Requires a coordinated upgrade.
 
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket

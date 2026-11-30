@@ -667,7 +667,7 @@ Example:
 					return err
 				}
 				if !bytes.Equal(supplied, digest[:]) {
-					return fmt.Errorf("field %q: %s is not the ballot digest %x; omit it to have it computed", types.SessionKeyProposalsHash, input.ProposalsHash, digest)
+					return fmt.Errorf("omit %q: it is computed from the ballot. The supplied value does not match this file's ballot, so if you expected it to, check that the ballot has not changed (supplied %s, computed %x)", types.SessionKeyProposalsHash, input.ProposalsHash, digest)
 				}
 			}
 			msg.ProposalsHash = digest[:]
