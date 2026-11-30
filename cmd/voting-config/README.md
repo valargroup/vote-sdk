@@ -77,9 +77,27 @@ The command refuses a round file whose `vote_round_id` or `ea_pk` differs from t
 
 The signature covers `"zcash-shielded-vote:round-auth:v3" || round_id || ea_pk || pir_layout (4 x u32 LE) || ballot_digest`. The digest is SHA-256 of the canonical ballot encoding defined in `zcash_voting`'s `docs/ballot_authentication.md`; `internal/votingconfig/testdata/ballot_digest_v1.json` holds the shared vectors. Read the printed ballot before publishing: the signature attests that this is the content wallets should display.
 
-The field is additive. Wallets that predate it ignore it, and merges keep it: re-signing the v2 entry without `--round-file` leaves the existing attestation in place, and merging an attestation over a different digest is refused. `verify` fails on any attestation that does not verify, because wallets skip such rounds.
+The field is additive. Wallets that predate it ignore it, and merges keep it: re-signing the v2 entry without `--round-file` leaves the existing attestation in place, and merging an attestation over a different digest is refused. `verify` fails on any attestation that does not verify. Wallets treat such an attestation as absent (or skip the round, under the requirement below), so the round loses its ballot binding.
 
-The dynamic-config host can strip an attestation without breaking the v2 signatures. To make attestations mandatory, set `"require_ballot_attestation": true` in the hash-pinned static config. Wallets then skip any round without a valid attestation, and `verify` and the admin config-PR merge reject an entry that lacks one. The admin UI signs only the v2 payload, so with the flag set, attest rounds with `--round-file`.
+### Keeping attestations valid
+
+An attestation binds `pir_layout` and counts only while its signing key is in `trusted_keys`. Changing the dynamic config's layout, or removing a key that signed attestations, makes them stale. Before either change, re-attest each affected round with `--round-file` under the new layout or key. Re-attesting replaces your own key's signature and keeps the other signers'; the attestation verifies once any one signature does.
+
+`sign --merge` cannot see the trust anchor, so it does not check an attestation it carries over and prints a warning when it does so. Pass `--static-config static-voting-config.json` to have it check the merged entry as `verify` would and refuse to write a stale one. The admin config-PR merge always checks, and rejects a v2 re-sign whose carried attestation is stale; re-attest with the CLI first.
+
+### Correcting an attestation
+
+Merges refuse to replace an attestation with one over a different digest, so a wrong attestation is never overwritten by accident. To correct one deliberately, delete the round's `ballot_attestation` object from the dynamic config by hand, re-sign with `--round-file` from a corrected round file, have every other signer re-attest, and run `verify` before publishing.
+
+### Requiring attestations
+
+The dynamic-config host can strip an attestation without breaking the v2 signatures. To make attestations mandatory, set `"require_ballot_attestation": true` in the hash-pinned static config. Wallets then skip any round without a valid attestation, and `verify` and the admin config-PR merge reject an entry that lacks one. `verify` checks every round in the dynamic config, and wallets apply the requirement to every round, so roll it out in this order:
+
+1. Attest every round still listed in the dynamic config with `--round-file`, or remove rounds that no longer need to be listed. Rounds left unattested, including live or recently finished ones, disappear from wallets that pick up the flag.
+2. Run `verify` against a static config with the flag set, and confirm it passes.
+3. Publish the static config with the flag. Its hash is pinned in wallets, so the flag takes effect only through a wallet release.
+
+From then on, every new round needs a CLI signer to attest it: the admin UI signs only the v2 payload, so its config PRs are rejected.
 
 ## Verify a config
 

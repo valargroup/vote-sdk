@@ -123,8 +123,9 @@ func SignBallotAttestation(priv ed25519.PrivateKey, roundID string, eaPK [32]byt
 // ValidateBallotAttestation checks an entry's ballot attestation the way
 // wallets do. An absent attestation is valid. A present one must carry a
 // 64-character lowercase-hex digest and at least one signature over
-// CanonicalPayloadV3 by a trusted key; wallets skip a round whose attestation
-// fails, so publishing one would make the round unusable for them.
+// CanonicalPayloadV3 by a trusted key. Wallets treat a failing attestation as
+// absent, or skip the round when the static config requires attestations, so
+// publishing one would at best lose the round's ballot binding.
 func ValidateBallotAttestation(roundID string, entry RoundEntry, trusted []TrustedKey, layout PIRLayout) error {
 	attestation := entry.BallotAttestation
 	if attestation == nil {
@@ -150,7 +151,9 @@ func ValidateBallotAttestation(roundID string, entry RoundEntry, trusted []Trust
 		return fmt.Errorf("round %s: %w", roundID, err)
 	}
 	if !anyTrustedSignature(payload, attestation.Signatures, trusted) {
-		return fmt.Errorf("round %s: ballot_attestation has no valid signature by a trusted key", roundID)
+		return fmt.Errorf("round %s: ballot_attestation has no valid signature by a trusted key over the current pir_layout; "+
+			"it is stale if pir_layout changed or its signing key left trusted_keys since it was signed. "+
+			"Re-attest with `voting-config sign --round-file`", roundID)
 	}
 	return nil
 }

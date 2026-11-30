@@ -456,3 +456,99 @@ func TestVerifyEnforcesAStaticRequirementForBallotAttestation(t *testing.T) {
 		t.Fatalf("expected missing-attestation error, got %v", err)
 	}
 }
+
+// An attestation signs the v3 payload, which binds pir_layout. Re-signing only
+// the v2 entry after a layout change carries the old attestation forward, where
+// it no longer verifies.
+func TestSignCatchesAStaleAttestationAfterALayoutChange(t *testing.T) {
+	pub1, priv1, _ := ed25519.GenerateKey(nil)
+	pub2, priv2, _ := ed25519.GenerateKey(nil)
+	var eaPK [32]byte
+	roundID := strings.Repeat("01", 32)
+	dir := t.TempDir()
+	configPath, staticConfigPath := writeTestConfigs(t, dir, pub1)
+	static := readTestStaticConfig(t, staticConfigPath)
+	static.TrustedKeys = append(static.TrustedKeys, votingconfig.TrustedKey{
+		KeyID: "key-2", Alg: votingconfig.AlgEd25519, Pubkey: base64.StdEncoding.EncodeToString(pub2),
+	})
+	writeJSON(t, staticConfigPath, static)
+	roundPath := filepath.Join(dir, "round.json")
+	writeServedRound(t, roundPath, roundID, eaPK, "Support")
+
+	sign := func(priv ed25519.PrivateKey, args ...string) (string, error) {
+		t.Setenv("VOTING_CONFIG_PRIVKEY", base64.StdEncoding.EncodeToString(priv.Seed()))
+		var stderr bytes.Buffer
+		cmd := newRootCmd()
+		cmd.SetOut(&bytes.Buffer{})
+		cmd.SetErr(&stderr)
+		cmd.SetArgs(signArgs(roundID, eaPK, args...))
+		err := cmd.Execute()
+		return stderr.String(), err
+	}
+	// Both keys attest under the original layout.
+	if _, err := sign(priv1, "--round-file", roundPath, "--merge", configPath); err != nil {
+		t.Fatalf("attest with key-1: %v", err)
+	}
+	if _, err := sign(priv2, "--signer-id", "key-2", "--round-file", roundPath, "--merge", configPath); err != nil {
+		t.Fatalf("attest with key-2: %v", err)
+	}
+
+	// The operator moves the dynamic config to a new layout.
+	cfg := readTestConfig(t, configPath)
+	cfg.PIRLayout.PolyLen = votingconfig.PolyLen2048
+	writeJSON(t, configPath, cfg)
+	newLayout := []string{"--poly-len", "2048", "--merge", configPath}
+
+	// With the trust anchor, a v2-only re-sign is refused before writing.
+	before, _ := os.ReadFile(configPath)
+	_, err := sign(priv1, append(newLayout, "--static-config", staticConfigPath)...)
+	if err == nil || !strings.Contains(err.Error(), "--round-file") {
+		t.Fatalf("expected a stale-attestation error naming the fix, got %v", err)
+	}
+	if after, _ := os.ReadFile(configPath); !bytes.Equal(before, after) {
+		t.Fatalf("a refused merge must not rewrite the config")
+	}
+
+	// Without it, the merge proceeds but says the attestation was not checked.
+	stderr, err := sign(priv1, newLayout...)
+	if err != nil {
+		t.Fatalf("v2-only re-sign: %v", err)
+	}
+	if !strings.Contains(stderr, "ballot_attestation") || !strings.Contains(stderr, "--static-config") {
+		t.Fatalf("expected a warning about the carried attestation, got:\n%s", stderr)
+	}
+	verify := func() error {
+		cmd := newRootCmd()
+		cmd.SetOut(&bytes.Buffer{})
+		cmd.SetArgs([]string{"verify", "--config", configPath, "--static-config", staticConfigPath})
+		return cmd.Execute()
+	}
+	if err := verify(); err == nil || !strings.Contains(err.Error(), "--round-file") {
+		t.Fatalf("verify must reject the stale attestation and name the fix, got %v", err)
+	}
+
+	// Re-attesting under the new layout recovers the round, even though
+	// key-2's signature is still the stale one.
+	if _, err := sign(priv1, append(newLayout, "--round-file", roundPath, "--static-config", staticConfigPath)...); err != nil {
+		t.Fatalf("re-attest: %v", err)
+	}
+	if err := verify(); err != nil {
+		t.Fatalf("verify after re-attesting: %v", err)
+	}
+	if n := len(readTestConfig(t, configPath).Rounds[roundID].BallotAttestation.Signatures); n != 2 {
+		t.Fatalf("re-attesting must replace key-1's signature and keep key-2's, got %d signatures", n)
+	}
+}
+
+func readTestStaticConfig(t *testing.T, path string) votingconfig.StaticConfig {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var static votingconfig.StaticConfig
+	if err := json.Unmarshal(raw, &static); err != nil {
+		t.Fatal(err)
+	}
+	return static
+}

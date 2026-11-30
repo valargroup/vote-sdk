@@ -20,6 +20,11 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   existing attestation instead of dropping it. Wallets that predate the field
   ignore it. A static config may set `require_ballot_attestation: true`; `verify`
   and the admin merge then reject entries without an attestation.
+  `sign --merge --static-config <path>` checks the merged entry, including an
+  attestation carried over from the existing entry, and refuses to write a
+  stale one; without `--static-config` it warns that a carried attestation was
+  not checked. A stale attestation (after a `pir_layout` change or key
+  rotation) is reported with the fix: re-attest with `--round-file`.
 
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket

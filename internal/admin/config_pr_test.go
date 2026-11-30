@@ -915,6 +915,25 @@ func TestMergeConfigPREntryRejectsUnverifiableBallotAttestation(t *testing.T) {
 	}
 }
 
+func TestMergeConfigPREntryNamesTheFixForAStaleCarriedAttestation(t *testing.T) {
+	t.Parallel()
+
+	// The published attestation's only signer has since left trusted_keys, so
+	// the attestation the admin UI's v2-only entry would carry over is stale.
+	body := validCreateConfigPRRequest(t)
+	existing := body.Entry
+	existing.BallotAttestation = signedTestBallotAttestation(t, body.RoundID, body.Entry.EaPK)
+	existing.BallotAttestation.Signatures[0].KeyID = "retired-key"
+	dynamicConfig, staticConfig := configDocuments(t, map[string]votingconfig.RoundEntry{
+		body.RoundID: existing,
+	})
+
+	_, _, _, err := mergeConfigPREntry(dynamicConfig, staticConfig, body.RoundID, body.Entry, body.PIRLayout)
+	if err == nil || !strings.Contains(err.Error(), "sign --round-file") {
+		t.Fatalf("want an error naming the re-attestation fix, got %v", err)
+	}
+}
+
 func signedTestBallotAttestation(t *testing.T, roundID, eaPKB64 string) *votingconfig.BallotAttestation {
 	t.Helper()
 	eaPKBytes, err := votingconfig.DecodeBase64Fixed(eaPKB64, 32, "ea_pk")

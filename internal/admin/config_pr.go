@@ -674,7 +674,8 @@ func mergeConfigPREntry(dynamicContent, staticContent []byte, roundID string, en
 	if !votingconfig.VerifyEntrySignatures(roundID, entry, staticCfg.TrustedKeys, cfg.PIRLayout) {
 		return nil, false, nil, fmt.Errorf("round %s: no valid signature", roundID)
 	}
-	// Wallets skip a round whose ballot attestation does not verify, so never
+	// Wallets drop the ballot binding of an attestation that does not verify,
+	// or skip the round when the static config requires one, so never
 	// publish one that does not.
 	if err := votingconfig.ValidateBallotAttestation(roundID, entry, staticCfg.TrustedKeys, cfg.PIRLayout); err != nil {
 		return nil, false, nil, err
