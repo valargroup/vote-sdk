@@ -25,7 +25,7 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - from activation the vote ante reports the registered code of every vote-transaction failure, including 0x02 to 0x07 and `MsgSubmitTally`. For example a spent nullifier is code 2, and 0x04's missing-root error is code 5. A failed tx's code feeds CometBFT's `LastResultsHash`, so this is gated by `ProxyDelegationEnabled` and changes only at the v1.7.0 halt. While dormant those failures keep code 1;
 - tests assert the numeric code and codespace of every error in §6, on each path that raises it.
 
-**Codes over REST.** Clients key every rule on the pair (codespace, code) and treat any codespace other than `vote` as a terminal rejection. For example `sdk` code 2 is `ErrTxDecode`, not a spent nullifier. Deployed clients parse a submission's `BroadcastResult` strictly, so `codespace` is added compatibly:
+**Codes over REST.** A wallet keys every 0x09 rule on the pair (codespace, code), so `sdk` code 2 (`ErrTxDecode`) is not a spent nullifier, and sends `X-Svote-Codespace: 1` on a batch's `/tx/{hash}` lookups. It reads a delegation or cast rejection on its code alone. Deployed clients parse a submission's `BroadcastResult` strictly, so `codespace` is added compatibly:
 - `POST /proxy-delegation-batch` always includes `codespace`;
 - the other submission endpoints, and `/tx/{hash}`, include it only when the request carries the header `X-Svote-Codespace: 1`.
 
@@ -454,7 +454,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 - For `proposal_id = 0`, the helper checks `vote_decision ≥ 1` and skips today's `vote_decision < 8` bound. It verifies the commitment first, then checks the index.
 - **Client handling.** A wallet reads these answers as it reads any helper answer: a 422 is that helper's definite failure, and a 503 `leaf_not_found` is an unknown outcome that a later re-post reconciles. An unknown outcome counts only at a helper still in the configured fleet.
-- **Hand-off.** zcash_voting's `docs/helper_submission_invariants.md` gives when a DC share is handed off and how the wallet tracks and resends it afterwards.
+- **Hand-off.** zcash_voting's `docs/helper_submission_invariants.md` gives when a DC share is handed off, and how the wallet tracks, tops up and resends a DC's shares from its batch's landing.
 
 ### 11.10 Finding a delegate
 
@@ -601,7 +601,7 @@ The vector set is two files. Each has one home repo and is copied wherever anoth
 
 ### 15.1 Client API
 
-zcash_voting's `wire` module defines the client types. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. The calls are documented in zcash_voting's `proxy` and `proxy::registry` modules. For status, the host fetches the round's whole ballot list with `limit=2000`, refusing an answer that reports a next page, and the library reads the chosen delegates' ballots from it, so the server never learns whom the delegator follows.
+zcash_voting's `wire` module defines the client types. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. The calls are documented in zcash_voting's `proxy` and `proxy::registry` modules. To show the delegates' ballots, the host fetches the round's whole ballot list with `limit=2000`, refusing an answer that reports a next page, and the library reads the chosen delegates' ballots from it, so the server never learns whom the delegator follows. A status read without the list, as the delegation job's is, carries no ballots.
 
 The types mean the same across repos:
 
@@ -613,7 +613,7 @@ The types mean the same across repos:
   - A delegation spanning bundles is `NotCounted` if any of its DCs is, otherwise its least-advanced DC's stage.
 - **The delegate's ballot** shows as `NoBallotYet`, `Submitted`, `Counted` or `NotCounted`.
   - `Counted` describes the delegate's ballot: it means that ballot was accepted. Whether this delegation's shares reached helpers is its own stage, so a delegation can show ballot `Counted` with stage `NotCounted`, for example when its batch never landed.
-  - Neither proves that every delayed share was revealed before close. The chain adds each reveal on its own, so if no helper reveals a share in time, that part of the weight never reaches the pool, and the wallet still shows `HandedOff` and `Counted`. The wallet tracks reveals after hand-off and resends a share no helper revealed (§11.8), but the status stays this lean by choice: it shows no reveal count.
+  - Neither proves that every delayed share was revealed before close. The chain adds each reveal on its own, so if no helper reveals a share in time, that part of the weight never reaches the pool, and the wallet still shows `HandedOff` and `Counted`. The wallet tracks every share from its batch's landing and resends one no helper revealed (§11.8), but the status stays this lean by choice: it shows no reveal count.
 - **Document sizes.** A wallet reads a wallet list of at most 1 MiB (§12.3) and a proof answer of at most 8 MiB.
 
 ### 15.2 Vocabulary
