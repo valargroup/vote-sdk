@@ -77,8 +77,8 @@ log "Vote end time: $VOTE_END_TIME ($(python3 -c "import datetime; print(datetim
 
 # Field element values must be canonical Pallas Fp (LE < modulus).
 # Small values (a few bytes then zeros) are always valid.
+# proposals_hash is omitted: the CLI computes it from the ballot.
 HASH_A="0100000000000000000000000000000000000000000000000000000000000000"
-HASH_B="0200000000000000000000000000000000000000000000000000000000000000"
 HASH_C="0300000000000000000000000000000000000000000000000000000000000000"
 HASH_D="0400000000000000000000000000000000000000000000000000000000000000"
 
@@ -86,7 +86,6 @@ SESSION_JSON=$(cat <<ENDJSON
 {
   "snapshot_height": 10,
   "snapshot_blockhash": "$HASH_A",
-  "proposals_hash": "$HASH_B",
   "vote_end_time": $VOTE_END_TIME,
   "nullifier_imt_root": "$HASH_C",
   "nc_root": "$HASH_D",

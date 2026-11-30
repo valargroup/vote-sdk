@@ -222,6 +222,48 @@ func (s *MsgServerTestSuite) TestCoordinatorAction_ApprovalRejectsExpiredAction(
 	s.Require().Equal(types.CoordinatorActionStatus_COORDINATOR_ACTION_STATUS_EXPIRED, action.Status)
 }
 
+// A coordinator action queued before proposals_hash had to be the ballot digest
+// can hold a hash that does not match. Approving it to the threshold fails, and
+// the action stays pending without the failed approval until it expires.
+func (s *MsgServerTestSuite) TestCoordinatorAction_ApprovalRejectsAQueuedRoundWhoseHashIsNotTheBallotDigest() {
+	s.SetupTest()
+	s.seedEligibleValidators(2)
+	manager1 := svtest.TestAccAddr(0x61)
+	manager2 := svtest.TestAccAddr(0x62)
+	kv := s.keeper.OpenKVStore(s.ctx)
+	s.Require().NoError(s.keeper.SetVoteManagers(kv, &types.VoteManagerSet{
+		Addresses: []string{manager1, manager2},
+		Threshold: 2,
+	}))
+
+	msg := validSetupMsg()
+	msg.Creator = manager1
+	svtest.WithBallotDigest(msg)
+	resp, err := s.proposeCoordinatorAction(s.ctx, manager1, msg)
+	s.Require().NoError(err)
+	s.Require().False(resp.Executed)
+
+	// Proposing now enforces the rule, so write the queued payload directly.
+	msg.Proposals[0].Title += " (edited)"
+	action, err := s.keeper.GetCoordinatorAction(kv, resp.ActionId)
+	s.Require().NoError(err)
+	action.Payload = coordinatorPayloadForMessage(s.T(), msg)
+	s.Require().NoError(s.keeper.SetCoordinatorAction(kv, action))
+
+	_, err = s.msgServer.ApproveCoordinatorAction(s.ctx, &types.MsgApproveCoordinatorAction{
+		Creator:  manager2,
+		ActionId: resp.ActionId,
+	})
+	s.Require().ErrorContains(err, "ballot digest")
+
+	action, err = s.keeper.GetCoordinatorAction(kv, resp.ActionId)
+	s.Require().NoError(err)
+	s.Require().Equal(types.CoordinatorActionStatus_COORDINATOR_ACTION_STATUS_PENDING, action.Status)
+	s.Require().Equal([]string{manager1}, action.Approvals)
+	_, err = s.keeper.GetVoteRound(kv, computeExpectedRoundID(msg, uint64(s.ctx.BlockHeight())))
+	s.Require().ErrorIs(err, types.ErrRoundNotFound)
+}
+
 func (s *MsgServerTestSuite) TestCoordinatorAction_AuthorizedSendExecutesFromModuleAtThreshold() {
 	manager1 := svtest.TestAccAddr(0x61)
 	manager2 := svtest.TestAccAddr(0x62)
