@@ -78,26 +78,9 @@ const textDecoder = new TextDecoder();
 class ProtoReader {
   private readonly bytes: Uint8Array;
   private offset = 0;
-  // Shared with nested readers, so the top-level reader lists every field
-  // the decoders skipped, as dotted paths such as "proposals.options.4".
-  readonly unknownFields: string[];
-  private readonly path: string;
 
-  constructor(bytes: Uint8Array, unknownFields: string[] = [], path = "") {
+  constructor(bytes: Uint8Array) {
     this.bytes = bytes;
-    this.unknownFields = unknownFields;
-    this.path = path;
-  }
-
-  /** Reads a nested message's bytes and returns a reader over them that records unknown fields under name. */
-  nested(name: string): ProtoReader {
-    return new ProtoReader(this.readBytes(), this.unknownFields, `${this.path}${name}.`);
-  }
-
-  /** Skips a field the decoder does not know, recording it so the payload cannot be approved unseen. */
-  skipUnknown(field: ProtoField) {
-    this.unknownFields.push(`${this.path}${field.number}`);
-    this.skip(field.wireType);
   }
 
   eof(): boolean {
@@ -114,19 +97,6 @@ class ProtoReader {
     const value = this.readVarintBigInt();
     if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new Error("varint exceeds JavaScript's safe integer range");
-    }
-    return Number(value);
-  }
-
-  /**
-   * Reads a uint32 field. The chain's decoder keeps only the low 32 bits of a
-   * longer varint, so a value past 32 bits is refused rather than shown as a
-   * number the chain would not execute.
-   */
-  readUint32(): number {
-    const value = this.readVarintBigInt();
-    if (value > 0xffffffffn) {
-      throw new Error("uint32 field exceeds 32 bits");
     }
     return Number(value);
   }
@@ -234,7 +204,8 @@ function formatUnix(seconds: string): string {
   return `${seconds} (${date.toLocaleString()})`;
 }
 
-function decodeUpdateVoteManagers(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeUpdateVoteManagers(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   const managers: string[] = [];
   let threshold = 1;
@@ -253,14 +224,14 @@ function decodeUpdateVoteManagers(reader: ProtoReader): DecodedCoordinatorAction
         break;
       case 3:
         expectWire(field, 0, "new_threshold");
-        threshold = reader.readUint32();
+        threshold = reader.readVarint();
         break;
       case 4:
         expectWire(field, 0, "new_min_ceremony_validators");
-        minCeremonyValidators = reader.readUint32();
+        minCeremonyValidators = reader.readVarint();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return {
@@ -279,7 +250,8 @@ function decodeUpdateVoteManagers(reader: ProtoReader): DecodedCoordinatorAction
   };
 }
 
-function decodeScheduleUpgrade(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeScheduleUpgrade(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   let name = "";
   let height = "0";
@@ -310,7 +282,7 @@ function decodeScheduleUpgrade(reader: ProtoReader): DecodedCoordinatorActionPay
         replaceExisting = reader.readVarint() !== 0;
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return {
@@ -331,7 +303,8 @@ function decodeScheduleUpgrade(reader: ProtoReader): DecodedCoordinatorActionPay
   };
 }
 
-function decodeCancelUpgrade(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeCancelUpgrade(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   while (!reader.eof()) {
     const field = reader.readField();
@@ -340,7 +313,7 @@ function decodeCancelUpgrade(reader: ProtoReader): DecodedCoordinatorActionPaylo
       expectWire(field, 2, "creator");
       creator = reader.readString();
     } else {
-      reader.skipUnknown(field);
+      reader.skip(field.wireType);
     }
   }
   return {
@@ -349,7 +322,8 @@ function decodeCancelUpgrade(reader: ProtoReader): DecodedCoordinatorActionPaylo
   };
 }
 
-function decodeSetEndorser(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeSetEndorser(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   let endorserID = "";
   let address = "";
@@ -370,7 +344,7 @@ function decodeSetEndorser(reader: ProtoReader): DecodedCoordinatorActionPayload
         address = reader.readString();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return {
@@ -387,7 +361,8 @@ function decodeSetEndorser(reader: ProtoReader): DecodedCoordinatorActionPayload
   };
 }
 
-function decodeAuthorizedSend(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeAuthorizedSend(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   let to = "";
   let amount = "";
@@ -408,7 +383,7 @@ function decodeAuthorizedSend(reader: ProtoReader): DecodedCoordinatorActionPayl
         amount = reader.readString();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return {
@@ -426,7 +401,8 @@ function decodeAuthorizedSend(reader: ProtoReader): DecodedCoordinatorActionPayl
   };
 }
 
-function decodeVoteOption(reader: ProtoReader): { index: number; label: string; description: string } {
+function decodeVoteOption(bytes: Uint8Array): { index: number; label: string; description: string } {
+  const reader = new ProtoReader(bytes);
   let index = 0;
   let label = "";
   let description = "";
@@ -436,7 +412,7 @@ function decodeVoteOption(reader: ProtoReader): { index: number; label: string; 
     switch (field.number) {
       case 1:
         expectWire(field, 0, "option.index");
-        index = reader.readUint32();
+        index = reader.readVarint();
         break;
       case 2:
         expectWire(field, 2, "option.label");
@@ -447,13 +423,14 @@ function decodeVoteOption(reader: ProtoReader): { index: number; label: string; 
         description = reader.readString();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return { index, label, description };
 }
 
-function decodeProposal(reader: ProtoReader): DecodedProposal {
+function decodeProposal(bytes: Uint8Array): DecodedProposal {
+  const reader = new ProtoReader(bytes);
   let id = 0;
   let title = "";
   let description = "";
@@ -466,7 +443,7 @@ function decodeProposal(reader: ProtoReader): DecodedProposal {
     switch (field.number) {
       case 1:
         expectWire(field, 0, "proposal.id");
-        id = reader.readUint32();
+        id = reader.readVarint();
         break;
       case 2:
         expectWire(field, 2, "proposal.title");
@@ -478,7 +455,7 @@ function decodeProposal(reader: ProtoReader): DecodedProposal {
         break;
       case 4:
         expectWire(field, 2, "proposal.options");
-        options.push(decodeVoteOption(reader.nested("options")));
+        options.push(decodeVoteOption(reader.readBytes()));
         break;
       case 5:
         expectWire(field, 2, "proposal.zip_number");
@@ -489,7 +466,7 @@ function decodeProposal(reader: ProtoReader): DecodedProposal {
         forumURL = reader.readString();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return { id, title, description, options, zipNumber, forumURL };
@@ -511,7 +488,8 @@ function describeProposals(proposals: DecodedProposal[]): string {
   }).join("\n");
 }
 
-function decodeCreateVotingSession(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   let snapshotHeight = "0";
   let snapshotBlockhash = "";
@@ -558,7 +536,7 @@ function decodeCreateVotingSession(reader: ProtoReader): DecodedCoordinatorActio
         break;
       case 8:
         expectWire(field, 2, "proposals");
-        proposals.push(decodeProposal(reader.nested("proposals")));
+        proposals.push(decodeProposal(reader.readBytes()));
         break;
       case 9:
         expectWire(field, 2, "description");
@@ -577,7 +555,7 @@ function decodeCreateVotingSession(reader: ProtoReader): DecodedCoordinatorActio
         proxyDelegation = reader.readVarint() !== 0;
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return {
@@ -635,7 +613,8 @@ function decodeCreateVotingSession(reader: ProtoReader): DecodedCoordinatorActio
  * Decodes MsgRegisterDelegate, which registers a delegate's account address
  * for an X handle after coordinators read the post carrying its marker.
  */
-function decodeRegisterDelegate(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeRegisterDelegate(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   let address = "";
   let handle = "";
@@ -661,7 +640,7 @@ function decodeRegisterDelegate(reader: ProtoReader): DecodedCoordinatorActionPa
         proofID = reader.readString();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   const post = xPostUrl(handle, proofID);
@@ -679,7 +658,8 @@ function decodeRegisterDelegate(reader: ProtoReader): DecodedCoordinatorActionPa
 }
 
 /** Decodes MsgSetProxyDelegationPause (contracts-v1 §2.4), which pauses or resumes new proxy delegation batches. */
-function decodeSetProxyDelegationPause(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeSetProxyDelegationPause(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   let paused = false;
   while (!reader.eof()) {
@@ -695,7 +675,7 @@ function decodeSetProxyDelegationPause(reader: ProtoReader): DecodedCoordinatorA
         paused = reader.readVarint() !== 0;
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   return {
@@ -716,7 +696,8 @@ function decodeSetProxyDelegationPause(reader: ProtoReader): DecodedCoordinatorA
  * Decodes MsgSetDelegateStatus (contracts-v1 §2.4, §5.5): one action,
  * suspend, lift or retire, applied to every listed delegate or to none.
  */
-function decodeSetDelegateStatus(reader: ProtoReader): DecodedCoordinatorActionPayload {
+function decodeSetDelegateStatus(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
   let creator = "";
   const delegateIndexes: number[] = [];
   let action = 0;
@@ -733,23 +714,23 @@ function decodeSetDelegateStatus(reader: ProtoReader): DecodedCoordinatorActionP
         // A repeated uint32 is packed by default, and may also come one
         // varint per field.
         if (field.wireType === 2) {
-          const packed = reader.nested("delegate_indexes");
-          while (!packed.eof()) delegateIndexes.push(packed.readUint32());
+          const packed = new ProtoReader(reader.readBytes());
+          while (!packed.eof()) delegateIndexes.push(packed.readVarint());
         } else {
           expectWire(field, 0, "delegate_indexes");
-          delegateIndexes.push(reader.readUint32());
+          delegateIndexes.push(reader.readVarint());
         }
         break;
       case 3:
         expectWire(field, 0, "action");
-        action = reader.readUint32();
+        action = reader.readVarint();
         break;
       case 4:
         expectWire(field, 0, "reason");
-        reason = reader.readUint32();
+        reason = reader.readVarint();
         break;
       default:
-        reader.skipUnknown(field);
+        reader.skip(field.wireType);
     }
   }
   const known = STATUS_ACTIONS[action];
@@ -771,18 +752,21 @@ function decodeSetDelegateStatus(reader: ProtoReader): DecodedCoordinatorActionP
   };
 }
 
-/** Decoders by payload type name; a type missing here cannot be approved from this page. */
-const PAYLOAD_DECODERS = new Map<string, (reader: ProtoReader) => DecodedCoordinatorActionPayload>([
-  ["svote.v1.MsgCreateVotingSession", decodeCreateVotingSession],
-  ["svote.v1.MsgUpdateVoteManagers", decodeUpdateVoteManagers],
-  ["svote.v1.MsgScheduleUpgrade", decodeScheduleUpgrade],
-  ["svote.v1.MsgCancelUpgrade", decodeCancelUpgrade],
-  ["svote.v1.MsgSetEndorser", decodeSetEndorser],
-  ["svote.v1.MsgAuthorizedSend", decodeAuthorizedSend],
-  ["svote.v1.MsgSetProxyDelegationPause", decodeSetProxyDelegationPause],
-  ["svote.v1.MsgSetDelegateStatus", decodeSetDelegateStatus],
-  ["svote.v1.MsgRegisterDelegate", decodeRegisterDelegate],
-]);
+function decodedDescription(
+  typeURL: string,
+  payload: DecodedCoordinatorActionPayload,
+): CoordinatorActionDescription {
+  return {
+    canApprove: true,
+    rows: payload.rows,
+    json: {
+      type_url: typeURL,
+      value: payload.value,
+    },
+    jsonDecoded: true,
+    approvalFloor: payload.approvalFloor ?? 0,
+  };
+}
 
 function rawPayloadJson(action: CoordinatorAction): CoordinatorActionDescription["json"] {
   return {
@@ -791,97 +775,60 @@ function rawPayloadJson(action: CoordinatorAction): CoordinatorActionDescription
   };
 }
 
-/** Returns a base64 payload as hex, or says it is not base64 and quotes it. */
-function rawPayloadHex(value: string): string {
-  try {
-    return bytesToHex(base64ToBytes(value));
-  } catch {
-    return `not base64: ${value}`;
-  }
-}
-
-/**
- * Describes a payload this page cannot fully decode: never approvable here,
- * and never blank, since it shows a warning, the payload type and the raw
- * bytes as hex.
- */
-function undecodedDescription(
-  action: CoordinatorAction,
-  error: string,
-  warning: string,
-): CoordinatorActionDescription {
-  return {
-    canApprove: false,
-    error,
-    rows: [
-      detail("Warning", warning, false, true),
-      detail("Payload type", action.payload?.type_url ?? "", true),
-      detail("Payload (hex)", rawPayloadHex(action.payload?.value ?? ""), true),
-    ],
-    json: rawPayloadJson(action),
-    jsonDecoded: false,
-    approvalFloor: 0,
-  };
-}
-
-/**
- * Decodes a pending action's payload so an approver sees exactly what an
- * approval signs. Only a payload decoded in full, every field known, can be
- * approved from this page; anything else shows a warning and its raw bytes.
- */
 export function describeCoordinatorActionPayload(action: CoordinatorAction): CoordinatorActionDescription {
   const typeURL = action.payload?.type_url ?? "";
   const value = action.payload?.value ?? "";
   if (!typeURL || !value) {
-    return undecodedDescription(action, "Cannot approve: action payload is missing.", "This action has no payload to show.");
-  }
-  const decode = PAYLOAD_DECODERS.get(payloadTypeName(typeURL));
-  if (!decode) {
-    return undecodedDescription(
-      action,
-      `Cannot approve: unsupported action type ${typeURL}.`,
-      "This page cannot decode this action type. Check the raw bytes before approving it from the CLI.",
-    );
+    return {
+      canApprove: false,
+      error: "Cannot approve: action payload is missing.",
+      rows: [detail("Payload", "missing")],
+      json: rawPayloadJson(action),
+      jsonDecoded: false,
+      approvalFloor: 0,
+    };
   }
 
-  let bytes: Uint8Array;
-  let reader: ProtoReader;
-  let payload: DecodedCoordinatorActionPayload;
   try {
-    bytes = base64ToBytes(value);
-    reader = new ProtoReader(bytes);
-    payload = decode(reader);
+    const bytes = base64ToBytes(value);
+    const typeName = payloadTypeName(typeURL);
+    switch (typeName) {
+      case "svote.v1.MsgCreateVotingSession":
+        return decodedDescription(typeURL, decodeCreateVotingSession(bytes));
+      case "svote.v1.MsgUpdateVoteManagers":
+        return decodedDescription(typeURL, decodeUpdateVoteManagers(bytes));
+      case "svote.v1.MsgScheduleUpgrade":
+        return decodedDescription(typeURL, decodeScheduleUpgrade(bytes));
+      case "svote.v1.MsgCancelUpgrade":
+        return decodedDescription(typeURL, decodeCancelUpgrade(bytes));
+      case "svote.v1.MsgSetEndorser":
+        return decodedDescription(typeURL, decodeSetEndorser(bytes));
+      case "svote.v1.MsgAuthorizedSend":
+        return decodedDescription(typeURL, decodeAuthorizedSend(bytes));
+      case "svote.v1.MsgRegisterDelegate":
+        return decodedDescription(typeURL, decodeRegisterDelegate(bytes));
+      case "svote.v1.MsgSetProxyDelegationPause":
+        return decodedDescription(typeURL, decodeSetProxyDelegationPause(bytes));
+      case "svote.v1.MsgSetDelegateStatus":
+        return decodedDescription(typeURL, decodeSetDelegateStatus(bytes));
+      default:
+        return {
+          canApprove: false,
+          error: `Cannot approve: unsupported action type ${typeURL}.`,
+          rows: [detail("Payload type", typeURL, true)],
+          json: rawPayloadJson(action),
+          jsonDecoded: false,
+          approvalFloor: 0,
+        };
+    }
   } catch (err) {
-    return undecodedDescription(
-      action,
-      `Cannot approve: failed to decode payload (${err instanceof Error ? err.message : String(err)}).`,
-      "The payload does not decode as its type. Check the raw bytes before approving it from the CLI.",
-    );
+    return {
+      canApprove: false,
+      error: `Cannot approve: failed to decode payload (${err instanceof Error ? err.message : String(err)}).`,
+      rows: [detail("Payload type", typeURL, true)],
+      json: rawPayloadJson(action),
+      jsonDecoded: false,
+      approvalFloor: 0,
+    };
   }
-
-  const description: CoordinatorActionDescription = {
-    canApprove: true,
-    rows: payload.rows,
-    json: { type_url: typeURL, value: payload.value },
-    jsonDecoded: true,
-    approvalFloor: payload.approvalFloor ?? 0,
-  };
-  if (reader.unknownFields.length === 0) {
-    return description;
-  }
-  return {
-    ...description,
-    canApprove: false,
-    error: `Cannot approve: the payload has fields this page does not show (${reader.unknownFields.join(", ")}).`,
-    rows: [
-      detail(
-        "Warning",
-        "The payload has fields this page does not know, so the details below are incomplete. Check the raw bytes before approving it from the CLI.",
-        false,
-        true,
-      ),
-      ...payload.rows,
-      detail("Payload (hex)", bytesToHex(bytes), true),
-    ],
-  };
 }

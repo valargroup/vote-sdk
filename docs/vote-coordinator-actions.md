@@ -128,11 +128,7 @@ one round's attestation cannot be reused for another round, and the published
 The admin UI shows the current coordinator policy and pending coordinator
 actions. A coordinator can propose supported actions from the existing admin
 screens. Pending actions can be reviewed and approved from the coordinator
-actions list. An approval signs the exact payload, so the list decodes every
-field of it. A payload the page cannot decode in full, whether of an unknown
-type, malformed, or carrying a field the page does not know, shows a warning,
-its type and its raw bytes as hex, and cannot be approved from the page; check
-those bytes before approving it from the CLI.
+actions list.
 
 The CLI commands for coordinator-owned actions create coordinator proposals:
 

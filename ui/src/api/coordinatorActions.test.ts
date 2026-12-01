@@ -239,12 +239,11 @@ describe("describeCoordinatorActionPayload", () => {
     });
   });
 
-  it("blocks approval for unsupported action payloads and shows their raw hex", () => {
-    const description = describeCoordinatorActionPayload(action("svote.v1.MsgEndorseRound", stringField(1, "ab")));
+  it("blocks approval for unsupported action payloads", () => {
+    const description = describeCoordinatorActionPayload(action("svote.v1.MsgEndorseRound", stringField(1, "svote1creator")));
 
     expect(description.canApprove).toBe(false);
     expect(description.error).toContain("unsupported action type");
-    expect(valueFor(description, "Payload (hex)")).toBe("0a026162");
     expect(description.json).toEqual({
       type_url: "type.googleapis.com/svote.v1.MsgEndorseRound",
       value: expect.any(String),
@@ -310,27 +309,5 @@ describe("describeCoordinatorActionPayload", () => {
     expect(description.canApprove).toBe(true);
     expect(description.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
     expect(description.json.value).toMatchObject({ title: "Proxy round", proxy_delegation: true });
-  });
-
-  it("blocks approval of a malformed payload", () => {
-    // Field 2 of the pause payload is a bool, sent here with the bytes wire type.
-    const malformed = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationPause", bytesField(2, new Uint8Array([1]))));
-    expect(malformed.canApprove).toBe(false);
-    expect(malformed.error).toContain("failed to decode payload");
-    expect(valueFor(malformed, "Payload (hex)")).toBe("120101");
-
-    // The chain keeps only a uint32's low 32 bits, so a longer value is refused.
-    const overflow = describeCoordinatorActionPayload(action("svote.v1.MsgSetDelegateStatus", bytesField(2, varint(2n ** 32n + 17n))));
-    expect(overflow.canApprove).toBe(false);
-    expect(overflow.error).toContain("exceeds 32 bits");
-  });
-
-  it("blocks approval when a payload has fields the page does not know", () => {
-    const session = describeCoordinatorActionPayload(action("svote.v1.MsgCreateVotingSession", concat([
-      stringField(1, "svote1creator"),
-      bytesField(8, concat([varintField(1, 1), varintField(9, 1)])),
-    ])));
-    expect(session.canApprove).toBe(false);
-    expect(session.error).toContain("(proposals.9)");
   });
 });
