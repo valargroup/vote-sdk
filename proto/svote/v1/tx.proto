@@ -398,13 +398,6 @@ message MsgRegisterDelegate {
   string proof_id = 4; // canonical X post id (§2.5)
 }
 
-// MsgSetProxyDelegationParams is a coordinator payload (§2.4).
-message MsgSetProxyDelegationParams {
-  string creator = 1;
-  reserved 2, 3;
-  uint32 max_delegates = 4; // 0..2000; 0 closes registration
-}
-
 // MsgSetProxyDelegationPause is a coordinator payload (§2.4).
 message MsgSetProxyDelegationPause {
   string creator = 1;

@@ -90,7 +90,6 @@ func (s *MsgServerTestSuite) TestProxyCoordinatorPayloadsDormant() {
 	s.seedVoteManagers(manager)
 	for i, payload := range []proto.Message{
 		proxytest.Registration(manager, proxytest.Address("alice"), "alice"),
-		&types.MsgSetProxyDelegationParams{Creator: manager, MaxDelegates: 5},
 		&types.MsgSetProxyDelegationPause{Creator: manager, Paused: true},
 		&types.MsgSetDelegateStatus{
 			Creator:         manager,

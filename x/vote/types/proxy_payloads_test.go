@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	errorsmod "cosmossdk.io/errors"
 	"github.com/stretchr/testify/require"
 
 	svtest "github.com/valargroup/vote-sdk/testutil"
@@ -14,18 +13,6 @@ import (
 
 // payloadCreator is the coordinator that creates the payload fixtures.
 var payloadCreator = svtest.TestAccAddr(0x71)
-
-// requireRegisteredCode fails unless err is want, its message contains
-// contains, and want's registered code surfaces in codespace vote
-// (contracts-v1 §0, §6).
-func requireRegisteredCode(t *testing.T, err error, want *errorsmod.Error, code uint32, contains string) {
-	t.Helper()
-	require.ErrorIs(t, err, want)
-	require.ErrorContains(t, err, contains)
-	codespace, gotCode, _ := errorsmod.ABCIInfo(err, false)
-	require.Equal(t, types.ModuleName, codespace)
-	require.Equal(t, code, gotCode)
-}
 
 // validStatusPayload returns a payload that suspends delegates 3 and 4 for
 // impersonation.
@@ -64,16 +51,6 @@ func TestMsgRegisterDelegateValidateBasic(t *testing.T) {
 			requireInvalidField(t, msg.ValidateBasic(), c.want)
 		})
 	}
-}
-
-// TestMsgSetProxyDelegationParamsValidateBasic checks the params payload's
-// creator and max_delegates, each a failure of code 68 (§6).
-func TestMsgSetProxyDelegationParamsValidateBasic(t *testing.T) {
-	require.NoError(t, (&types.MsgSetProxyDelegationParams{Creator: payloadCreator, MaxDelegates: types.MaxDelegates}).ValidateBasic())
-	require.NoError(t, (&types.MsgSetProxyDelegationParams{Creator: payloadCreator}).ValidateBasic(), "0 closes registration")
-	requireRegisteredCode(t, (&types.MsgSetProxyDelegationParams{MaxDelegates: 5}).ValidateBasic(), types.ErrInvalidProxyParams, 68, "creator")
-	requireRegisteredCode(t, (&types.MsgSetProxyDelegationParams{Creator: payloadCreator, MaxDelegates: 2001}).ValidateBasic(),
-		types.ErrInvalidProxyParams, 68, "max_delegates must be at most 2000")
 }
 
 // TestMsgSetProxyDelegationPauseValidateBasic checks that the pause payload

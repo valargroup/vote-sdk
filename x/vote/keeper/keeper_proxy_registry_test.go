@@ -24,7 +24,7 @@ func (s *ProxyRegistryTestSuite) TestRegistryStoreLayout() {
 		StatusReason:     4,
 		RegisteredHeight: 7,
 	}
-	params := &types.ProxyDelegationParams{MaxDelegates: 2_000, ProxyDcPaused: true}
+	params := &types.ProxyDelegationParams{ProxyDcPaused: true}
 	s.Require().NoError(s.keeper.SetProxyDelegateEntry(kv, entry))
 	s.Require().NoError(s.keeper.SetProxyDelegateByAddress(kv, address, 300))
 	s.Require().NoError(s.keeper.SetProxyDelegateByHandle(kv, entry.Handle, 300))

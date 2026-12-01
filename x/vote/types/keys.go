@@ -234,7 +234,7 @@ var (
 	//   single key -> big-endian uint32. Absent reads as 1; index 0 is never assigned.
 	ProxyNextDelegateIndexKey = []byte{0x1A, 0x04}
 
-	// ProxyDelegationParamsKey stores the registry params:
+	// ProxyDelegationParamsKey stores the proxy delegation params:
 	//   single key -> ProxyDelegationParams. Absent reads as the zero value.
 	ProxyDelegationParamsKey = []byte{0x1A, 0x06}
 

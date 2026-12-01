@@ -15,7 +15,6 @@ import (
 // writes the entry as ACTIVE with its address and handle records, creates
 // the address's account, and emits delegate_registered.
 func (s *ProxyRegistryTestSuite) TestRegister() {
-	s.openRegistry()
 	events := s.mustExecute(registration("alice", "alice"))
 
 	s.requireEntry(&types.ProxyDelegateEntry{
@@ -43,25 +42,13 @@ func (s *ProxyRegistryTestSuite) TestRegister() {
 	s.Require().Equal(uint32(3), s.nextIndex())
 }
 
-// TestRegisterRegistryCap checks register step 1: next_index <=
-// max_delegates (ErrRegistryFull, 60), so registration is closed while
-// max_delegates is 0, as it is before any params (D4). Retired entries still
-// count.
+// TestRegisterRegistryCap checks register step 1: next_index <= 2,000
+// (ErrRegistryFull, 60). next_index counts retired entries too.
 func (s *ProxyRegistryTestSuite) TestRegisterRegistryCap() {
-	proxytest.RequireCode(s.T(), s.execute(registration("alice", "alice")).err, types.ErrRegistryFull, 60)
-	s.requireNoRegistrations()
-
-	s.setParams(2)
-	s.Require().Equal(uint32(1), s.registerNew("a", "a"))
-	s.Require().Equal(uint32(2), s.registerNew("b", "b"))
-	proxytest.RequireCode(s.T(), s.execute(registration("c", "c")).err, types.ErrRegistryFull, 60)
-
-	s.setStatus(1, types.DelegateStatusRetired, types.DelegateStatusReasonOther)
-	proxytest.RequireCode(s.T(), s.execute(registration("c", "c")).err, types.ErrRegistryFull, 60)
-	s.Require().Equal(uint32(3), s.nextIndex())
-
-	s.setParams(3)
-	s.Require().Equal(uint32(3), s.registerNew("c", "c"))
+	s.Require().NoError(s.keeper.SetProxyNextDelegateIndex(s.kv(), types.MaxDelegates))
+	s.Require().Equal(types.MaxDelegates, s.registerNew("a", "a"))
+	proxytest.RequireCode(s.T(), s.execute(registration("b", "b")).err, types.ErrRegistryFull, 60)
+	s.Require().Equal(types.MaxDelegates+1, s.nextIndex())
 }
 
 // TestRegisterOneLiveEntryPerHandleAndAddress checks register steps 2 and 3:
@@ -69,7 +56,6 @@ func (s *ProxyRegistryTestSuite) TestRegisterRegistryCap() {
 // 61), with an ACTIVE or SUSPENDED entry cannot be registered again, and once
 // the entry retires both register again under a new index (D1).
 func (s *ProxyRegistryTestSuite) TestRegisterOneLiveEntryPerHandleAndAddress() {
-	s.openRegistry()
 	d := s.registerNew("alice", "alice")
 
 	for _, status := range []uint32{types.DelegateStatusActive, types.DelegateStatusSuspended} {

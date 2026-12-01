@@ -100,7 +100,7 @@ type QueryClient interface {
 	ProxyDelegateByAddress(ctx context.Context, in *QueryProxyDelegateByAddressRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByAddressResponse, error)
 	// DelegateBallots pages through a round's delegate ballots by delegate index.
 	DelegateBallots(ctx context.Context, in *QueryDelegateBallotsRequest, opts ...grpc.CallOption) (*QueryDelegateBallotsResponse, error)
-	// ProxyDelegationParams returns the registry params and the next delegate index.
+	// ProxyDelegationParams returns the proxy delegation params and the next delegate index.
 	ProxyDelegationParams(ctx context.Context, in *QueryProxyDelegationParamsRequest, opts ...grpc.CallOption) (*QueryProxyDelegationParamsResponse, error)
 }
 
@@ -407,7 +407,7 @@ type QueryServer interface {
 	ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error)
 	// DelegateBallots pages through a round's delegate ballots by delegate index.
 	DelegateBallots(context.Context, *QueryDelegateBallotsRequest) (*QueryDelegateBallotsResponse, error)
-	// ProxyDelegationParams returns the registry params and the next delegate index.
+	// ProxyDelegationParams returns the proxy delegation params and the next delegate index.
 	ProxyDelegationParams(context.Context, *QueryProxyDelegationParamsRequest) (*QueryProxyDelegationParamsResponse, error)
 	mustEmbedUnimplementedQueryServer()
 }

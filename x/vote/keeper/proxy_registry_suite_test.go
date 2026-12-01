@@ -83,16 +83,6 @@ func (s *ProxyRegistryTestSuite) setBlockTime(t uint64) {
 	s.ctx = s.ctx.WithBlockTime(time.Unix(int64(t), 0).UTC())
 }
 
-// setParams stores params with the given max_delegates.
-func (s *ProxyRegistryTestSuite) setParams(maxDelegates uint32) {
-	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), &types.ProxyDelegationParams{MaxDelegates: maxDelegates}))
-}
-
-// openRegistry stores params with room for 100 delegates.
-func (s *ProxyRegistryTestSuite) openRegistry() {
-	s.setParams(100)
-}
-
 // registration is manager A's register payload for the account
 // proxytest.Address(account) and the X account handle.
 func registration(account, handle string) *types.MsgRegisterDelegate {

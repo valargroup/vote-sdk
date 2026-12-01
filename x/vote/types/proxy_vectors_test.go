@@ -390,7 +390,6 @@ func TestProxyVectorsErrors(t *testing.T) {
 		"ErrRegistryFull":            {types.ErrRegistryFull, 60},
 		"ErrDelegateAddressInUse":    {types.ErrDelegateAddressInUse, 61},
 		"ErrHandleTaken":             {types.ErrHandleTaken, 62},
-		"ErrInvalidProxyParams":      {types.ErrInvalidProxyParams, 68},
 		"ErrProxyDelegationDisabled": {types.ErrProxyDelegationDisabled, 69},
 	}
 	for name, r := range registered {

@@ -79,7 +79,7 @@ service Query {
   // DelegateBallots pages through a round's delegate ballots by delegate index.
   rpc DelegateBallots(QueryDelegateBallotsRequest) returns (QueryDelegateBallotsResponse);
 
-  // ProxyDelegationParams returns the registry params and the next delegate index.
+  // ProxyDelegationParams returns the proxy delegation params and the next delegate index.
   rpc ProxyDelegationParams(QueryProxyDelegationParamsRequest) returns (QueryProxyDelegationParamsResponse);
 }
 

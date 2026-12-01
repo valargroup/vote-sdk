@@ -129,19 +129,6 @@ func (msg *MsgRegisterDelegate) ValidateBasic() error {
 	return ValidateDelegateProofID(msg.ProofId)
 }
 
-// ValidateBasic performs the stateless checks of contracts-v1 §2.5 on a params
-// payload: a bech32 creator, then ValidateProxyDelegationParams. Every failure
-// is ErrInvalidProxyParams (§6).
-func (msg *MsgSetProxyDelegationParams) ValidateBasic() error {
-	if msg == nil {
-		return errorsmod.Wrap(ErrInvalidProxyParams, "params payload cannot be nil")
-	}
-	if err := requireCreator(msg.Creator, ErrInvalidProxyParams); err != nil {
-		return err
-	}
-	return ValidateProxyDelegationParams(&ProxyDelegationParams{MaxDelegates: msg.MaxDelegates})
-}
-
 // ValidateBasic checks the pause payload's creator, its only stateless rule.
 // A failure is ErrInvalidField (contracts-v1 §6).
 func (msg *MsgSetProxyDelegationPause) ValidateBasic() error {

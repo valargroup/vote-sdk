@@ -59,7 +59,6 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegatesPaging() {
 // TestProxyDelegateQuery checks ProxyDelegate: the stored entry, or NotFound
 // for an unknown index, 0 included (§8).
 func (s *ProxyRegistryTestSuite) TestProxyDelegateQuery() {
-	s.openRegistry()
 	d := s.registerNew("alice", "alice")
 
 	resp, err := s.queries.ProxyDelegate(s.ctx, &types.QueryProxyDelegateRequest{DelegateIndex: d})
@@ -82,7 +81,6 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegateByAddressQuery() {
 		resp, err := s.queries.ProxyDelegateByAddress(s.ctx, &types.QueryProxyDelegateByAddressRequest{Address: address})
 		return resp.GetDelegate(), err
 	}
-	s.openRegistry()
 	first := s.registerNew("alice", "alice")
 	got, err := lookup(alice)
 	s.Require().NoError(err)
@@ -118,12 +116,9 @@ func (s *ProxyRegistryTestSuite) TestProxyDelegationParamsQuery() {
 	s.Require().Equal(uint32(1), resp.NextDelegateIndex)
 	s.requireNoRegistryKeys()
 
-	s.setParams(500)
 	s.registerNew("alice", "alice")
 	s.registerNew("bob", "bob")
-	params, err := s.keeper.GetProxyDelegationParams(s.kv())
-	s.Require().NoError(err)
-	params.ProxyDcPaused = true
+	params := &types.ProxyDelegationParams{ProxyDcPaused: true}
 	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
 
 	resp, err = s.queries.ProxyDelegationParams(s.ctx, &types.QueryProxyDelegationParamsRequest{})

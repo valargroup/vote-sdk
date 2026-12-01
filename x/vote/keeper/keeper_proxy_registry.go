@@ -115,9 +115,8 @@ func (k *Keeper) SetProxyNextDelegateIndex(kvStore store.KVStore, next uint32) e
 	return kvStore.Set(types.ProxyNextDelegateIndexKey, binary.BigEndian.AppendUint32(nil, next))
 }
 
-// GetProxyDelegationParams returns the registry params. Absent reads as the
-// zero value: unpaused with max_delegates = 0, so registration stays closed
-// until coordinators set params (contracts-v1 §9).
+// GetProxyDelegationParams returns the proxy delegation params. Absent reads
+// as the zero value, unpaused (contracts-v1 §9).
 func (k *Keeper) GetProxyDelegationParams(kvStore store.KVStore) (*types.ProxyDelegationParams, error) {
 	bz, err := kvStore.Get(types.ProxyDelegationParamsKey)
 	if err != nil {
@@ -133,7 +132,7 @@ func (k *Keeper) GetProxyDelegationParams(kvStore store.KVStore) (*types.ProxyDe
 	return params, nil
 }
 
-// SetProxyDelegationParams stores the registry params.
+// SetProxyDelegationParams stores the proxy delegation params.
 func (k *Keeper) SetProxyDelegationParams(kvStore store.KVStore, params *types.ProxyDelegationParams) error {
 	bz, err := marshalDeterministic(params)
 	if err != nil {

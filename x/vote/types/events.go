@@ -31,14 +31,13 @@ const (
 	EventTypeExecuteCoordinatorAction = "execute_coordinator_action"
 
 	// Proxy delegation events (docs/proxy-delegation/contracts-v1.md §7).
-	EventTypeProxyDelegationBatch  = "proxy_delegation_batch"
-	EventTypeDelegateRegistered    = "delegate_registered"
-	EventTypeDelegateBallot        = "delegate_ballot"
-	EventTypeRevealPoolShare       = "reveal_pool_share"
-	EventTypeProxyPoolsRouted      = "proxy_pools_routed"
-	EventTypeDelegateStatus        = "delegate_status"
-	EventTypeProxyDelegationParams = "proxy_delegation_params"
-	EventTypeProxyDelegationPause  = "proxy_delegation_pause"
+	EventTypeProxyDelegationBatch = "proxy_delegation_batch"
+	EventTypeDelegateRegistered   = "delegate_registered"
+	EventTypeDelegateBallot       = "delegate_ballot"
+	EventTypeRevealPoolShare      = "reveal_pool_share"
+	EventTypeProxyPoolsRouted     = "proxy_pools_routed"
+	EventTypeDelegateStatus       = "delegate_status"
+	EventTypeProxyDelegationPause = "proxy_delegation_pause"
 )
 
 // Event attribute keys.
@@ -98,6 +97,5 @@ const (
 	AttributeKeyRoutedPools     = "routed_pools"
 	AttributeKeyAction          = "action"
 	AttributeKeyReason          = "reason"
-	AttributeKeyMaxDelegates    = "max_delegates"
 	AttributeKeyPaused          = "paused"
 )

@@ -66,8 +66,8 @@ These actions must go through the coordinator action flow:
 - set, rotate, or clear an endorser mapping,
 - send funds from the shared `vote_funding` module account, including funding
   validator setup,
-- register proxy delegates, set the proxy delegation params, pause or resume
-  proxy delegation, and suspend, reinstate or retire delegates.
+- register proxy delegates, pause or resume proxy delegation, and suspend,
+  reinstate or retire delegates.
 
 These coordinator-owned actions are payloads, not public `Msg` RPCs. The
 external transaction path is `propose coordinator action` and `approve
@@ -82,12 +82,11 @@ who proposes the action, and once the coordinator threshold is met the native
 
 ## Proxy Delegation Actions
 
-Four payloads manage proxy delegation: `MsgRegisterDelegate`,
-`MsgSetProxyDelegationParams`, `MsgSetProxyDelegationPause` and
-`MsgSetDelegateStatus`. Their fields, effects, error codes and events are in
-`docs/proxy-delegation/contracts-v1.md` sections 2.4, 3.3 and 5.5. Until proxy
-delegation is enabled at the v1.7.0 upgrade, the chain rejects all four
-payloads as unsupported.
+Three payloads manage proxy delegation: `MsgRegisterDelegate`,
+`MsgSetProxyDelegationPause` and `MsgSetDelegateStatus`. Their fields,
+effects, error codes and events are in `docs/proxy-delegation/contracts-v1.md`
+sections 2.4, 3.3 and 5.5. Until proxy delegation is enabled at the v1.7.0
+upgrade, the chain rejects all three payloads as unsupported.
 
 **Approval floor.** These actions need `max(2, threshold)` approvals, so they
 never execute inside the proposing transaction and need at least two vote
@@ -133,7 +132,6 @@ The CLI commands for coordinator-owned actions create coordinator proposals:
 - `svoted tx vote cancel-upgrade`
 - `svoted tx vote set-endorser ...`
 - `svoted tx vote propose-register-delegate <address> <handle> <post-id>`
-- `svoted tx vote set-proxy-delegation-params --max-delegates <n>`
 - `svoted tx vote set-proxy-delegation-pause <true|false>`
 - `svoted tx vote set-delegate-status <suspend|lift|retire> ...`
 

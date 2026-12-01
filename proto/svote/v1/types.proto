@@ -341,7 +341,6 @@ message DelegateBallotRecord {
 
 // ProxyDelegationParams is the value at 0x1A 0x06.
 message ProxyDelegationParams {
-  reserved 1, 2;
-  uint32 max_delegates = 3;
+  reserved 1 to 3;
   bool proxy_dc_paused = 4;
 }

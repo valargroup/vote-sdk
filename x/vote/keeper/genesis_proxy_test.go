@@ -21,16 +21,13 @@ func registryGenesis(gs *types.GenesisState) *types.GenesisState {
 // imports to the same raw state, with the live entries' address and handle
 // records and next_index rebuilt, and keeps working.
 func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisRoundTrip() {
-	s.setParams(50)
 	alice := s.registerNew("alice", "alice")
 	bob := s.registerNew("bob", "bob")
 	s.registerNew("carol", "carol")
 	s.setStatus(alice, types.DelegateStatusRetired, types.DelegateStatusReasonOther)
 	s.Require().Equal(uint32(4), s.registerNew("alice", "alice"))
 	s.setStatus(bob, types.DelegateStatusSuspended, 1)
-	params, err := s.keeper.GetProxyDelegationParams(s.kv())
-	s.Require().NoError(err)
-	params.ProxyDcPaused = true
+	params := &types.ProxyDelegationParams{ProxyDcPaused: true}
 	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
 
 	exported, err := s.keeper.ExportGenesis(s.kv())
@@ -107,7 +104,6 @@ func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidRegistry() {
 		"two live entries for one address": func(gs *types.GenesisState) { gs.ProxyDelegates[1].Address = gs.ProxyDelegates[0].Address },
 		"two live entries for one handle":  func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a" },
 		"a GitHub handle":                  func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a-b" },
-		"invalid params":                   func(gs *types.GenesisState) { gs.ProxyParams = &types.ProxyDelegationParams{MaxDelegates: 2001} },
 	} {
 		s.Run(name, func() {
 			s.SetupTest()

@@ -12,7 +12,7 @@ import (
 
 // executeRegisterDelegate applies an approved register payload
 // (docs/proxy-delegation/contracts-v1.md §5.3) after its checks, in order:
-// next_index <= max_delegates (ErrRegistryFull), then no live entry for the
+// next_index <= MaxDelegates (ErrRegistryFull), then no live entry for the
 // handle (ErrHandleTaken) or the address (ErrDelegateAddressInUse). It writes
 // the new ACTIVE entry and both live records, moves next_index on, creates
 // the address's account if it has none, and emits delegate_registered.
@@ -26,16 +26,12 @@ func (ms msgServer) executeRegisterDelegate(goCtx context.Context, msg *types.Ms
 	}
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
-	params, err := ms.k.GetProxyDelegationParams(kvStore)
-	if err != nil {
-		return err
-	}
 	index, err := ms.k.GetProxyNextDelegateIndex(kvStore)
 	if err != nil {
 		return err
 	}
-	if index > params.GetMaxDelegates() {
-		return errorsmod.Wrapf(types.ErrRegistryFull, "next index %d is above max_delegates %d", index, params.GetMaxDelegates())
+	if index > types.MaxDelegates {
+		return errorsmod.Wrapf(types.ErrRegistryFull, "next index %d is above %d", index, types.MaxDelegates)
 	}
 	if live, taken, err := ms.k.GetProxyDelegateByHandle(kvStore, msg.Handle); err != nil {
 		return err
@@ -76,30 +72,6 @@ func (ms msgServer) executeRegisterDelegate(goCtx context.Context, msg *types.Ms
 		sdk.NewAttribute(types.AttributeKeyAddress, msg.Address),
 		sdk.NewAttribute(types.AttributeKeyHandle, msg.Handle),
 		sdk.NewAttribute(types.AttributeKeyProofID, msg.ProofId),
-	))
-	return nil
-}
-
-// executeSetProxyDelegationParams applies an approved params payload
-// (contracts-v1 §5.5): it replaces max_delegates, keeps proxy_dc_paused, and
-// emits proxy_delegation_params.
-func (ms msgServer) executeSetProxyDelegationParams(goCtx context.Context, msg *types.MsgSetProxyDelegationParams) error {
-	if err := msg.ValidateBasic(); err != nil {
-		return err
-	}
-	ctx := sdk.UnwrapSDKContext(goCtx)
-	kvStore := ms.k.OpenKVStore(ctx)
-	params, err := ms.k.GetProxyDelegationParams(kvStore)
-	if err != nil {
-		return err
-	}
-	params.MaxDelegates = msg.MaxDelegates
-	if err := ms.k.SetProxyDelegationParams(kvStore, params); err != nil {
-		return err
-	}
-	ctx.EventManager().EmitEvent(sdk.NewEvent(
-		types.EventTypeProxyDelegationParams,
-		sdk.NewAttribute(types.AttributeKeyMaxDelegates, strconv.FormatUint(uint64(params.MaxDelegates), 10)),
 	))
 	return nil
 }

@@ -1082,7 +1082,6 @@ func TestProxyDelegationRegistration(t *testing.T) {
 		&types.MsgProxyDelegationBatch{},
 		&types.MsgSubmitDelegateBallot{},
 		&types.MsgRegisterDelegate{},
-		&types.MsgSetProxyDelegationParams{},
 		&types.MsgSetProxyDelegationPause{},
 		&types.MsgSetDelegateStatus{},
 	} {
@@ -1098,7 +1097,7 @@ func TestProxyDelegationRegistration(t *testing.T) {
 	for _, method := range []protoreflect.Name{"ProxyDelegationBatch", "SubmitDelegateBallot"} {
 		require.NotNil(t, msgService.Methods().ByName(method), "Msg RPC %s is missing", method)
 	}
-	for _, payload := range []protoreflect.Name{"RegisterDelegate", "SetProxyDelegationParams", "SetProxyDelegationPause", "SetDelegateStatus"} {
+	for _, payload := range []protoreflect.Name{"RegisterDelegate", "SetProxyDelegationPause", "SetDelegateStatus"} {
 		require.Nil(t, msgService.Methods().ByName(payload), "coordinator payload %s must not be a public Msg RPC", payload)
 	}
 }

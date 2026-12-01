@@ -126,7 +126,7 @@ func TestProxyQueryRoutes(t *testing.T) {
 		RegisteredHeight: 12,
 	}
 	entryJSON := `{"index":7,"address":"` + address + `","handle":"alice","proof_id":"1790000000000000000","registered_height":12}`
-	params := &types.ProxyDelegationParams{MaxDelegates: 2000}
+	params := &types.ProxyDelegationParams{ProxyDcPaused: true}
 
 	for _, c := range []struct {
 		name   string
@@ -159,7 +159,7 @@ func TestProxyQueryRoutes(t *testing.T) {
 		{"params", "/shielded-vote/v1/proxy-delegation-params", "/svote.v1.Query/ProxyDelegationParams",
 			&types.QueryProxyDelegationParamsRequest{},
 			&types.QueryProxyDelegationParamsResponse{Params: params, NextDelegateIndex: 8}, nil, http.StatusOK,
-			`{"params":{"max_delegates":2000},"next_delegate_index":8}`},
+			`{"params":{"proxy_dc_paused":true},"next_delegate_index":8}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			queried := false

@@ -61,7 +61,6 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 		&MsgProxyDelegationBatch{},
 		&MsgSubmitDelegateBallot{},
 		&MsgRegisterDelegate{},
-		&MsgSetProxyDelegationParams{},
 		&MsgSetProxyDelegationPause{},
 		&MsgSetDelegateStatus{},
 	)

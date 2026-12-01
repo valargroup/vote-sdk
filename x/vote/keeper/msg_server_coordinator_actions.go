@@ -17,27 +17,25 @@ import (
 const coordinatorActionTTLSeconds uint64 = 7 * 24 * 60 * 60
 
 var coordinatorActionPayloadTypes = struct {
-	createVotingSession      string
-	updateVoteManagers       string
-	scheduleUpgrade          string
-	cancelUpgrade            string
-	setEndorser              string
-	authorizedSend           string
-	registerDelegate         string
-	setProxyDelegationParams string
-	setProxyDelegationPause  string
-	setDelegateStatus        string
+	createVotingSession     string
+	updateVoteManagers      string
+	scheduleUpgrade         string
+	cancelUpgrade           string
+	setEndorser             string
+	authorizedSend          string
+	registerDelegate        string
+	setProxyDelegationPause string
+	setDelegateStatus       string
 }{
-	createVotingSession:      payloadMessageTypeName(&types.MsgCreateVotingSession{}),
-	updateVoteManagers:       payloadMessageTypeName(&types.MsgUpdateVoteManagers{}),
-	scheduleUpgrade:          payloadMessageTypeName(&types.MsgScheduleUpgrade{}),
-	cancelUpgrade:            payloadMessageTypeName(&types.MsgCancelUpgrade{}),
-	setEndorser:              payloadMessageTypeName(&types.MsgSetEndorser{}),
-	authorizedSend:           payloadMessageTypeName(&types.MsgAuthorizedSend{}),
-	registerDelegate:         payloadMessageTypeName(&types.MsgRegisterDelegate{}),
-	setProxyDelegationParams: payloadMessageTypeName(&types.MsgSetProxyDelegationParams{}),
-	setProxyDelegationPause:  payloadMessageTypeName(&types.MsgSetProxyDelegationPause{}),
-	setDelegateStatus:        payloadMessageTypeName(&types.MsgSetDelegateStatus{}),
+	createVotingSession:     payloadMessageTypeName(&types.MsgCreateVotingSession{}),
+	updateVoteManagers:      payloadMessageTypeName(&types.MsgUpdateVoteManagers{}),
+	scheduleUpgrade:         payloadMessageTypeName(&types.MsgScheduleUpgrade{}),
+	cancelUpgrade:           payloadMessageTypeName(&types.MsgCancelUpgrade{}),
+	setEndorser:             payloadMessageTypeName(&types.MsgSetEndorser{}),
+	authorizedSend:          payloadMessageTypeName(&types.MsgAuthorizedSend{}),
+	registerDelegate:        payloadMessageTypeName(&types.MsgRegisterDelegate{}),
+	setProxyDelegationPause: payloadMessageTypeName(&types.MsgSetProxyDelegationPause{}),
+	setDelegateStatus:       payloadMessageTypeName(&types.MsgSetDelegateStatus{}),
 }
 
 // ProposeCoordinatorAction validates and stores a coordinator action. The
@@ -319,15 +317,6 @@ func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *a
 			return err
 		}
 		return validatePayloadCreator(msg.Creator, proposer)
-	case coordinatorActionPayloadTypes.setProxyDelegationParams:
-		msg := &types.MsgSetProxyDelegationParams{}
-		if err := unmarshalAnyPayload(payload, msg); err != nil {
-			return err
-		}
-		if err := msg.ValidateBasic(); err != nil {
-			return err
-		}
-		return validatePayloadCreator(msg.Creator, proposer)
 	case coordinatorActionPayloadTypes.setProxyDelegationPause:
 		msg := &types.MsgSetProxyDelegationPause{}
 		if err := unmarshalAnyPayload(payload, msg); err != nil {
@@ -411,12 +400,6 @@ func (ms msgServer) executeCoordinatorPayload(goCtx context.Context, payload *an
 			return err
 		}
 		return ms.executeRegisterDelegate(goCtx, msg)
-	case coordinatorActionPayloadTypes.setProxyDelegationParams:
-		msg := &types.MsgSetProxyDelegationParams{}
-		if err := unmarshalAnyPayload(payload, msg); err != nil {
-			return err
-		}
-		return ms.executeSetProxyDelegationParams(goCtx, msg)
 	case coordinatorActionPayloadTypes.setProxyDelegationPause:
 		msg := &types.MsgSetProxyDelegationPause{}
 		if err := unmarshalAnyPayload(payload, msg); err != nil {
@@ -445,7 +428,6 @@ func errUnsupportedCoordinatorPayload(payload *anypb.Any) error {
 func isProxyDelegationPayload(payload *anypb.Any) bool {
 	switch coordinatorPayloadType(payload) {
 	case coordinatorActionPayloadTypes.registerDelegate,
-		coordinatorActionPayloadTypes.setProxyDelegationParams,
 		coordinatorActionPayloadTypes.setProxyDelegationPause,
 		coordinatorActionPayloadTypes.setDelegateStatus:
 		return true

@@ -2,31 +2,15 @@ package types
 
 import (
 	"fmt"
-
-	errorsmod "cosmossdk.io/errors"
 )
 
-// ValidateProxyDelegationParams applies the stateless rules of
-// MsgSetProxyDelegationParams (docs/proxy-delegation/contracts-v1.md §2.5) to
-// registry params: max_delegates is at most MaxDelegates, else
-// ErrInvalidProxyParams (§6). nil is the zero value, which is valid.
-func ValidateProxyDelegationParams(params *ProxyDelegationParams) error {
-	if maxDelegates := params.GetMaxDelegates(); maxDelegates > MaxDelegates {
-		return errorsmod.Wrapf(ErrInvalidProxyParams, "max_delegates must be at most %d, got %d", MaxDelegates, maxDelegates)
-	}
-	return nil
-}
-
 // ValidateProxyRegistryGenesis checks the delegate registry of a genesis
-// state, the entries and the params, against contracts-v1 §9: indices run
+// state against contracts-v1 §9: indices run
 // 1..N with no gaps (the p=0 reveal check d < next_index assumes it), every
 // address is 20 bytes, and no two live entries share a handle or an address,
 // so the 0x1A 0x02 and 0x1A 0x03 records import rebuilds agree with the
 // entries. It also rejects any entry a registration could not have written.
 func ValidateProxyRegistryGenesis(gs *GenesisState) error {
-	if err := ValidateProxyDelegationParams(gs.GetProxyParams()); err != nil {
-		return errorsmod.Wrap(err, "proxy_params")
-	}
 	entries := gs.GetProxyDelegates()
 	if uint64(len(entries)) > uint64(MaxDelegates) {
 		return fmt.Errorf("proxy_delegates has %d entries, more than %d", len(entries), MaxDelegates)

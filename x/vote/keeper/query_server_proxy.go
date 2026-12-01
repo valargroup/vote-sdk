@@ -104,8 +104,8 @@ func (qs queryServer) DelegateBallots(context.Context, *types.QueryDelegateBallo
 	return nil, status.Error(codes.Unimplemented, "delegate ballots are not served yet")
 }
 
-// ProxyDelegationParams returns the registry params and the next delegate
-// index (contracts-v1 §8). Unset values read as their defaults (§9).
+// ProxyDelegationParams returns the proxy delegation params and the next
+// delegate index (contracts-v1 §8). Unset values read as their defaults (§9).
 func (qs queryServer) ProxyDelegationParams(goCtx context.Context, req *types.QueryProxyDelegationParamsRequest) (*types.QueryProxyDelegationParamsResponse, error) {
 	if !types.ProxyDelegationEnabled {
 		return nil, errProxyDelegationQueryDormant()

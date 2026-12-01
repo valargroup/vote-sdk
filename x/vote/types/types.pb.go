@@ -2510,7 +2510,6 @@ func (x *DelegateBallotRecord) GetHeight() uint64 {
 // ProxyDelegationParams is the value at 0x1A 0x06.
 type ProxyDelegationParams struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	MaxDelegates  uint32                 `protobuf:"varint,3,opt,name=max_delegates,json=maxDelegates,proto3" json:"max_delegates,omitempty"`
 	ProxyDcPaused bool                   `protobuf:"varint,4,opt,name=proxy_dc_paused,json=proxyDcPaused,proto3" json:"proxy_dc_paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2544,13 +2543,6 @@ func (x *ProxyDelegationParams) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ProxyDelegationParams.ProtoReflect.Descriptor instead.
 func (*ProxyDelegationParams) Descriptor() ([]byte, []int) {
 	return file_svote_v1_types_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *ProxyDelegationParams) GetMaxDelegates() uint32 {
-	if x != nil {
-		return x.MaxDelegates
-	}
-	return 0
 }
 
 func (x *ProxyDelegationParams) GetProxyDcPaused() bool {
@@ -2779,10 +2771,9 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\x12%\n" +
 	"\x0edelegate_index\x18\x02 \x01(\rR\rdelegateIndex\x12\x18\n" +
 	"\aoptions\x18\x03 \x03(\rR\aoptions\x12\x16\n" +
-	"\x06height\x18\x04 \x01(\x04R\x06height\"p\n" +
-	"\x15ProxyDelegationParams\x12#\n" +
-	"\rmax_delegates\x18\x03 \x01(\rR\fmaxDelegates\x12&\n" +
-	"\x0fproxy_dc_paused\x18\x04 \x01(\bR\rproxyDcPausedJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03*\xc5\x01\n" +
+	"\x06height\x18\x04 \x01(\x04R\x06height\"E\n" +
+	"\x15ProxyDelegationParams\x12&\n" +
+	"\x0fproxy_dc_paused\x18\x04 \x01(\bR\rproxyDcPausedJ\x04\b\x01\x10\x04*\xc5\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SESSION_STATUS_ACTIVE\x10\x01\x12\x1b\n" +

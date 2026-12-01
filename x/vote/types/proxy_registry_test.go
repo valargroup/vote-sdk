@@ -3,34 +3,15 @@ package types_test
 import (
 	"testing"
 
-	errorsmod "cosmossdk.io/errors"
 	"github.com/stretchr/testify/require"
 
 	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// TestValidateProxyDelegationParams checks the params rule of contracts-v1
-// §2.5 and its code (§6): max_delegates above 2000 is 68.
-func TestValidateProxyDelegationParams(t *testing.T) {
-	for name, params := range map[string]*types.ProxyDelegationParams{
-		"nil":                   nil,
-		"zero value":            {},
-		"largest max_delegates": {MaxDelegates: types.MaxDelegates, ProxyDcPaused: true},
-	} {
-		require.NoError(t, types.ValidateProxyDelegationParams(params), name)
-	}
-
-	err := types.ValidateProxyDelegationParams(&types.ProxyDelegationParams{MaxDelegates: types.MaxDelegates + 1})
-	require.ErrorIs(t, err, types.ErrInvalidProxyParams)
-	codespace, code, _ := errorsmod.ABCIInfo(err, false)
-	require.Equal(t, types.ModuleName, codespace)
-	require.Equal(t, uint32(68), code)
-}
-
 // validRegistryGenesis returns a registry as live state would export it:
 // an ACTIVE entry, a SUSPENDED one, a RETIRED one and the ACTIVE entry that
-// registered the retired one's address and handle again, and params.
+// registered the retired one's address and handle again, and paused params.
 func validRegistryGenesis() *types.GenesisState {
 	entry := func(index uint32, account, handle string, status, reason uint32) *types.ProxyDelegateEntry {
 		return &types.ProxyDelegateEntry{
@@ -50,7 +31,7 @@ func validRegistryGenesis() *types.GenesisState {
 			entry(3, "bob", "bob", types.DelegateStatusRetired, 0),
 			entry(4, "bob", "bob", types.DelegateStatusActive, 0),
 		},
-		ProxyParams: &types.ProxyDelegationParams{MaxDelegates: 100},
+		ProxyParams: &types.ProxyDelegationParams{ProxyDcPaused: true},
 	}
 }
 
@@ -80,7 +61,6 @@ func TestValidateProxyRegistryGenesis(t *testing.T) {
 		{"a handle that is not canonical", func(gs *types.GenesisState) { gs.ProxyDelegates[0].Handle = "Alice" }, "not canonical"},
 		{"a proof id that is not canonical", func(gs *types.GenesisState) { gs.ProxyDelegates[1].ProofId = "0123" }, "leading zero"},
 		{"an unknown status", func(gs *types.GenesisState) { gs.ProxyDelegates[0].Status = 3 }, "status is 3"},
-		{"invalid params", func(gs *types.GenesisState) { gs.ProxyParams.MaxDelegates = 2001 }, "proxy_params"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			gs := validRegistryGenesis()

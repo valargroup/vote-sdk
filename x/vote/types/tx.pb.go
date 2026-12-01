@@ -2969,59 +2969,6 @@ func (x *MsgRegisterDelegate) GetProofId() string {
 	return ""
 }
 
-// MsgSetProxyDelegationParams is a coordinator payload (§2.4).
-type MsgSetProxyDelegationParams struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
-	MaxDelegates  uint32                 `protobuf:"varint,4,opt,name=max_delegates,json=maxDelegates,proto3" json:"max_delegates,omitempty"` // 0..2000; 0 closes registration
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MsgSetProxyDelegationParams) Reset() {
-	*x = MsgSetProxyDelegationParams{}
-	mi := &file_svote_v1_tx_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MsgSetProxyDelegationParams) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MsgSetProxyDelegationParams) ProtoMessage() {}
-
-func (x *MsgSetProxyDelegationParams) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MsgSetProxyDelegationParams.ProtoReflect.Descriptor instead.
-func (*MsgSetProxyDelegationParams) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *MsgSetProxyDelegationParams) GetCreator() string {
-	if x != nil {
-		return x.Creator
-	}
-	return ""
-}
-
-func (x *MsgSetProxyDelegationParams) GetMaxDelegates() uint32 {
-	if x != nil {
-		return x.MaxDelegates
-	}
-	return 0
-}
-
 // MsgSetProxyDelegationPause is a coordinator payload (§2.4).
 type MsgSetProxyDelegationPause struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3033,7 +2980,7 @@ type MsgSetProxyDelegationPause struct {
 
 func (x *MsgSetProxyDelegationPause) Reset() {
 	*x = MsgSetProxyDelegationPause{}
-	mi := &file_svote_v1_tx_proto_msgTypes[53]
+	mi := &file_svote_v1_tx_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3045,7 +2992,7 @@ func (x *MsgSetProxyDelegationPause) String() string {
 func (*MsgSetProxyDelegationPause) ProtoMessage() {}
 
 func (x *MsgSetProxyDelegationPause) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[53]
+	mi := &file_svote_v1_tx_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3058,7 +3005,7 @@ func (x *MsgSetProxyDelegationPause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetProxyDelegationPause.ProtoReflect.Descriptor instead.
 func (*MsgSetProxyDelegationPause) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{53}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *MsgSetProxyDelegationPause) GetCreator() string {
@@ -3088,7 +3035,7 @@ type MsgSetDelegateStatus struct {
 
 func (x *MsgSetDelegateStatus) Reset() {
 	*x = MsgSetDelegateStatus{}
-	mi := &file_svote_v1_tx_proto_msgTypes[54]
+	mi := &file_svote_v1_tx_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3100,7 +3047,7 @@ func (x *MsgSetDelegateStatus) String() string {
 func (*MsgSetDelegateStatus) ProtoMessage() {}
 
 func (x *MsgSetDelegateStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[54]
+	mi := &file_svote_v1_tx_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3113,7 +3060,7 @@ func (x *MsgSetDelegateStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetDelegateStatus.ProtoReflect.Descriptor instead.
 func (*MsgSetDelegateStatus) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{54}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *MsgSetDelegateStatus) GetCreator() string {
@@ -3342,10 +3289,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x16\n" +
 	"\x06handle\x18\x03 \x01(\tR\x06handle\x12\x19\n" +
-	"\bproof_id\x18\x04 \x01(\tR\aproofId\"h\n" +
-	"\x1bMsgSetProxyDelegationParams\x12\x18\n" +
-	"\acreator\x18\x01 \x01(\tR\acreator\x12#\n" +
-	"\rmax_delegates\x18\x04 \x01(\rR\fmaxDelegatesJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04\"N\n" +
+	"\bproof_id\x18\x04 \x01(\tR\aproofId\"N\n" +
 	"\x1aMsgSetProxyDelegationPause\x12\x18\n" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12\x16\n" +
 	"\x06paused\x18\x02 \x01(\bR\x06paused\"\x8b\x01\n" +
@@ -3386,7 +3330,7 @@ func file_svote_v1_tx_proto_rawDescGZIP() []byte {
 	return file_svote_v1_tx_proto_rawDescData
 }
 
-var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgCreateVotingSession)(nil),                  // 0: svote.v1.MsgCreateVotingSession
 	(*MsgCreateVotingSessionResponse)(nil),          // 1: svote.v1.MsgCreateVotingSessionResponse
@@ -3440,22 +3384,21 @@ var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgSubmitDelegateBallot)(nil),                 // 49: svote.v1.MsgSubmitDelegateBallot
 	(*MsgSubmitDelegateBallotResponse)(nil),         // 50: svote.v1.MsgSubmitDelegateBallotResponse
 	(*MsgRegisterDelegate)(nil),                     // 51: svote.v1.MsgRegisterDelegate
-	(*MsgSetProxyDelegationParams)(nil),             // 52: svote.v1.MsgSetProxyDelegationParams
-	(*MsgSetProxyDelegationPause)(nil),              // 53: svote.v1.MsgSetProxyDelegationPause
-	(*MsgSetDelegateStatus)(nil),                    // 54: svote.v1.MsgSetDelegateStatus
-	(*Proposal)(nil),                                // 55: svote.v1.Proposal
-	(*DealerPayload)(nil),                           // 56: svote.v1.DealerPayload
-	(*anypb.Any)(nil),                               // 57: google.protobuf.Any
+	(*MsgSetProxyDelegationPause)(nil),              // 52: svote.v1.MsgSetProxyDelegationPause
+	(*MsgSetDelegateStatus)(nil),                    // 53: svote.v1.MsgSetDelegateStatus
+	(*Proposal)(nil),                                // 54: svote.v1.Proposal
+	(*DealerPayload)(nil),                           // 55: svote.v1.DealerPayload
+	(*anypb.Any)(nil),                               // 56: google.protobuf.Any
 }
 var file_svote_v1_tx_proto_depIdxs = []int32{
-	55, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
+	54, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
 	4,  // 1: svote.v1.MsgCastVoteBatch.votes:type_name -> svote.v1.MsgCastVote
 	2,  // 2: svote.v1.MsgDelegateAndCastVoteBatch.delegation:type_name -> svote.v1.MsgDelegateVote
 	6,  // 3: svote.v1.MsgDelegateAndCastVoteBatch.batch:type_name -> svote.v1.MsgCastVoteBatch
 	13, // 4: svote.v1.MsgSubmitTally.entries:type_name -> svote.v1.TallyEntry
-	56, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
+	55, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
 	26, // 6: svote.v1.MsgSubmitPartialDecryption.entries:type_name -> svote.v1.PartialDecryptionEntry
-	57, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
+	56, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
 	2,  // 8: svote.v1.MsgProxyDelegationBatch.registration:type_name -> svote.v1.MsgDelegateVote
 	46, // 9: svote.v1.MsgProxyDelegationBatch.dcs:type_name -> svote.v1.ProxyDelegationAction
 	2,  // 10: svote.v1.Msg.DelegateVote:input_type -> svote.v1.MsgDelegateVote
@@ -3513,7 +3456,7 @@ func file_svote_v1_tx_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_tx_proto_rawDesc), len(file_svote_v1_tx_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   55,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

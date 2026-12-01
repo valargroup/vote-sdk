@@ -26,10 +26,9 @@ func TestProxyDelegationProtoWireRules(t *testing.T) {
 		require.Zero(t, findProxyMessage(t, name).Oneofs().Len(), "%s must not use a oneof", name)
 	}
 	for name, numbers := range map[protoreflect.FullName][]protoreflect.FieldNumber{
-		"svote.v1.ProxyDelegateEntry":          {3},
-		"svote.v1.ProxyDelegationRoundState":   {2},
-		"svote.v1.ProxyDelegationParams":       {1, 2},
-		"svote.v1.MsgSetProxyDelegationParams": {2, 3},
+		"svote.v1.ProxyDelegateEntry":        {3},
+		"svote.v1.ProxyDelegationRoundState": {2},
+		"svote.v1.ProxyDelegationParams":     {1, 2, 3},
 	} {
 		reserved := findProxyMessage(t, name).ReservedRanges()
 		for _, number := range numbers {

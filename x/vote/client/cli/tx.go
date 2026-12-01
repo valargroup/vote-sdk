@@ -52,7 +52,6 @@ func GetTxCmd() *cobra.Command {
 		CmdAuthorizedSend(),
 		// Proxy delegation coordinator payloads (docs/proxy-delegation/contracts-v1.md §2.4).
 		CmdProposeRegisterDelegate(),
-		CmdSetProxyDelegationParams(),
 		CmdSetProxyDelegationPause(),
 		CmdSetDelegateStatus(),
 	)
@@ -556,51 +555,6 @@ Example:
 		},
 	}
 
-	flags.AddTxFlagsToCmd(cmd)
-	return cmd
-}
-
-// CmdSetProxyDelegationParams proposes a MsgSetProxyDelegationParams
-// coordinator action.
-func CmdSetProxyDelegationParams() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "set-proxy-delegation-params --max-delegates <n>",
-		Short: "Set the proxy delegate registry's size",
-		Long: `Propose a MsgSetProxyDelegationParams coordinator action.
-
---max-delegates is the most delegate entries the registry admits, at most
-2000; 0 closes registration. The pause stays as it is; change it with
-set-proxy-delegation-pause. The action executes only with at least two
-coordinator approvals. Until proxy delegation is enabled, the chain rejects it
-as unsupported.
-
-Example:
-  svoted tx vote set-proxy-delegation-params --max-delegates 2000 --from mykey`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			clientCtx, err := client.GetClientTxContext(cmd)
-			if err != nil {
-				return err
-			}
-			maxDelegates, err := cmd.Flags().GetUint32("max-delegates")
-			if err != nil {
-				return err
-			}
-
-			msg := &types.MsgSetProxyDelegationParams{
-				Creator:      clientCtx.GetFromAddress().String(),
-				MaxDelegates: maxDelegates,
-			}
-			if err := msg.ValidateBasic(); err != nil {
-				return err
-			}
-
-			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)
-		},
-	}
-
-	cmd.Flags().Uint32("max-delegates", 0, "Most delegate entries the registry admits (at most 2000; 0 closes registration)")
-	_ = cmd.MarkFlagRequired("max-delegates")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

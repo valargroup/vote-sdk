@@ -23,7 +23,7 @@ import (
 // TestProxyDelegationDormant checks end to end that everything proxy
 // delegation adds stays off while the gate is closed (contracts-v1 §9): 0x09
 // bodies, and 0x0B ones, go to the standard decoder, which refuses them as
-// before; a signed delegate ballot decodes but answers code 69; the four proxy
+// before; a signed delegate ballot decodes but answers code 69; the three proxy
 // coordinator payloads decode in a signed proposal but are unsupported
 // actions; a proxy-flagged round is refused with code 69; the capability
 // fields and registry queries are absent; and nothing is stored.
@@ -72,7 +72,6 @@ func TestProxyDelegationDormant(t *testing.T) {
 	ta.SeedVoteManagers(manager)
 	for _, payload := range []proto.Message{
 		&types.MsgRegisterDelegate{Creator: manager, Address: manager, Handle: "alice", ProofId: "1790000000000000000"},
-		&types.MsgSetProxyDelegationParams{Creator: manager, MaxDelegates: 5},
 		&types.MsgSetProxyDelegationPause{Creator: manager, Paused: true},
 		&types.MsgSetDelegateStatus{
 			Creator:         manager,

@@ -70,7 +70,6 @@ A delegate is an account on the vote chain. Its entry's address (§3.1) signs `M
 
 Each is a payload-only message (no Msg RPC), registered like the existing ones (§5.5), whose `creator` is the proposing coordinator:
 - `MsgRegisterDelegate` names an account's `address`, its X `handle` and the `proof_id` of its marker post (§2.5);
-- `MsgSetProxyDelegationParams` sets `max_delegates`, where 0 closes registration;
 - `MsgSetProxyDelegationPause` sets `paused`;
 - `MsgSetDelegateStatus` applies `action` 1 suspend, 2 lift or 3 retire to its `delegate_indexes`, with `reason` 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review or 99 other.
 
@@ -93,11 +92,8 @@ Coordinators read the delegate's marker post on X (§11.5) before proposing or a
 | `MsgProxyDelegationBatch` | `vote_round_id` 32 bytes; `1 ≤ len(dcs) ≤ 8`; every `r_vpk` non-zero, as `MsgCastVote` requires; `registration` set if and only if `vote_comm_tree_anchor_height == 0`, and then `registration.ValidateBasic()` with the same round; `expiry_height > 0`; every 32-byte field exactly 32; `proof` 1..`MaxProofSize`; `vote_auth_sig` 64; within the message, `van_nullifier` values unique, `dc_slot_nullifier` values unique, and the set {every DC, the final `vote_authority_note_new`} unique |
 | `MsgSubmitDelegateBallot` | A bech32 `creator`; `vote_round_id` 32; `1 ≤ len(options) ≤ MaxProposals` |
 | `MsgRegisterDelegate` | A bech32 `creator`; `address`, `handle` and `proof_id` canonical |
-| `MsgSetProxyDelegationParams` | A bech32 `creator`; `max_delegates ≤ 2000` |
 | `MsgSetProxyDelegationPause` | A bech32 `creator` |
 | `MsgSetDelegateStatus` | 1..64 `delegate_indexes`, each `≥ 1`, none repeated; `action ∈ {1, 2, 3}`; `reason ∈ {1, 2, 3, 4, 99}` |
-
-`max_delegates` is capped at 2,000 because routing (§5.6) is measured up to that size (`routing-performance.md`).
 
 ## 3. State
 
@@ -106,7 +102,7 @@ Coordinators read the delegate's marker post on X (§11.5) before proposing or a
 - `ProxyDelegationRoundState` is `VoteRound` field 31, written only for rounds created with the proxy flag. It is outside the round-id preimage. Field 2 is reserved.
 - `ProxyDelegateEntry` is a registry entry. Its `address` is the entry's 20-byte account address, for life. `status` is 0 ACTIVE, 1 SUSPENDED or 2 RETIRED, and `status_reason` is the coordinator's reason code, 0 while ACTIVE. Field 3 is reserved.
 - `DelegateBallotRecord` is a stored ballot, with one option per proposal, in proposal order.
-- `ProxyDelegationParams` holds `max_delegates` and `proxy_dc_paused`.
+- `ProxyDelegationParams` holds `proxy_dc_paused`. Fields 1 to 3 are reserved.
 
 ### 3.2 KV layout
 
@@ -116,7 +112,7 @@ Coordinators read the delegate's marker post on X (§11.5) before proposing or a
 | `0x1A 0x02 address(20)` | `u32be(d)` of the live entry for that address. Written at register, deleted at retire |
 | `0x1A 0x03 handle` | `u32be(d)` of the live entry for that handle. Written at register, deleted at retire |
 | `0x1A 0x04` | `next_index` as `u32be`; absent reads as 1 (§9); index 0 is never assigned |
-| `0x1A 0x06` | `ProxyDelegationParams`; absent reads as the zero value (unpaused, `max_delegates = 0`) |
+| `0x1A 0x06` | `ProxyDelegationParams`; absent reads as the zero value (unpaused) |
 | `0x1B round(32) u32be(d)` | `DelegateBallotRecord`; at most one per `(round, d)`, never overwritten |
 | `TallyKey(round, 0, d)` | `Pool[d]`, the existing 64-byte El Gamal ciphertext slot |
 | `ShareCountKey(round, 0, d)` | Pool share count, existing `u64be` slot |
@@ -205,15 +201,14 @@ The standard ante runs the ballot's checks in every mode, before the signature c
 
 ### 5.5 Coordinator payloads and approvals
 
-- **Registration.** Each of the four payload types is registered like the existing ones: a payload type name, cases in the payload validation and execution switches, a `ValidateBasic`, `RegisterImplementations` and the CLI.
-- **Approval floor.** The four proxy payloads, and a `MsgCreateVotingSession` with `proxy_delegation = true`, execute only with at least `max(2, threshold)` distinct current vote-manager approvals. So a proxy payload never executes inside its proposing tx, even at threshold 1.
+- **Registration.** Each of the three payload types is registered like the existing ones: a payload type name, cases in the payload validation and execution switches, a `ValidateBasic`, `RegisterImplementations` and the CLI.
+- **Approval floor.** The three proxy payloads, and a `MsgCreateVotingSession` with `proxy_delegation = true`, execute only with at least `max(2, threshold)` distinct current vote-manager approvals. So a proxy payload never executes inside its proposing tx, even at threshold 1.
 - **Effects.**
   - `MsgRegisterDelegate`, at the approval that reaches the floor, in order:
-    1. `next_index ≤ max_delegates` (`ErrRegistryFull`). With `max_delegates = 0`, the default, this always fails, so registration is closed.
+    1. `next_index ≤ 2000` (`ErrRegistryFull`), because routing (§5.6) is measured up to that size (`routing-performance.md`). Registration is open to coordinators from activation.
     2. No live entry for the handle (`ErrHandleTaken`).
     3. No live entry for the address (`ErrDelegateAddressInUse`).
     4. Write the entry `{index: next_index, address, handle, proof_id, status: ACTIVE, registered_height}`, `0x1A 0x02 address → index` and `0x1A 0x03 handle → index`, increment `next_index`, create the address's auth account if it does not exist (as the endorser action does), and emit `delegate_registered`.
-  - `MsgSetProxyDelegationParams` replaces `max_delegates` and never changes `proxy_dc_paused`.
   - `MsgSetProxyDelegationPause` sets only `proxy_dc_paused`.
   - `MsgSetDelegateStatus` applies its action to every listed entry, or to none if one fails:
     - **suspend**: ACTIVE or SUSPENDED becomes SUSPENDED with the payload's reason. RETIRED is `ErrDelegateRetired`.
@@ -246,7 +241,7 @@ set pools_routed; emit proxy_pools_routed
 
 ## 6. Errors
 
-New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClientCircuitKeyMismatch`, which the vote API returns for a delegation proved with another circuit key. Codes 15, 20 and 44 were used before proxy delegation and are not reused; 56, 59 and 63 to 67 are unused and not reused. Existing codes keep their meaning.
+New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClientCircuitKeyMismatch`, which the vote API returns for a delegation proved with another circuit key. Codes 15, 20 and 44 were used before proxy delegation and are not reused; 56, 59 and 63 to 68 are unused and not reused. Existing codes keep their meaning.
 
 | Code | Error | Raised by | Client handling |
 |---|---|---|---|
@@ -265,15 +260,14 @@ New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClien
 | 55 | `ErrDelegateRetired` | Status payload | Permanent |
 | 57 | `ErrDelegateBallotExists` | Ballot | Success if the stored ballot equals the one submitted |
 | 58 | `ErrInvalidBallot` | Ballot | Permanent (wrong option count or an option out of range) |
-| 60 | `ErrRegistryFull` | Register payload | Retry after params change |
+| 60 | `ErrRegistryFull` | Register payload: the registry holds 2,000 entries | Permanent |
 | 61 | `ErrDelegateAddressInUse` | Register payload: the address has a live entry | Permanent until the address's live entry is retired |
 | 62 | `ErrHandleTaken` | Register payload | Permanent until the handle's live entry is retired |
-| 68 | `ErrInvalidProxyParams` | Params payload | Permanent |
 | 69 | `ErrProxyDelegationDisabled` | 0x09, p=0 reveal, ballot; every payload while dormant | 0x09: resend (§11.3). Otherwise stop; the round is not a proxy round |
 
 No 0x09 answer stops the wallet: every rejection, in any codespace, leaves the batch pending, and the wallet resends it until it lands or voting ends (§11.3).
 
-Stateless payload failures: every stateless failure of `MsgSetProxyDelegationParams` is 68, and every stateless failure of `MsgRegisterDelegate`, `MsgSetProxyDelegationPause` and `MsgSetDelegateStatus` is 9.
+Stateless payload failures: every stateless failure of `MsgRegisterDelegate`, `MsgSetProxyDelegationPause` and `MsgSetDelegateStatus` is 9.
 
 ## 7. Events
 
@@ -287,16 +281,15 @@ Attribute values follow the existing conventions: lowercase hex for bytes, decim
 | `reveal_pool_share` | `vote_round_id`, `delegate_index`, `share_nullifier` |
 | `proxy_pools_routed` | `vote_round_id`, `ballots` (count), `routed_pools` (count) |
 | `delegate_status` | One event per listed delegate, no-ops included: `delegate_index`, `action`, `reason` |
-| `proxy_delegation_params` | `max_delegates` |
 | `proxy_delegation_pause` | `paused` |
 
-The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinator_action`) wrap `delegate_registered` and the last three, as for every payload. A watcher that tracks retirement reads `delegate_status` with action 3.
+The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinator_action`) wrap `delegate_registered` and the last two, as for every payload. A watcher that tracks retirement reads `delegate_status` with action 3.
 
 ## 8. Queries and REST
 
 **gRPC (`proto/svote/v1/query.proto`).** The `Query` service gains `ProxyDelegates`, `ProxyDelegate`, `ProxyDelegateByAddress`, `DelegateBallots` and `ProxyDelegationParams`, whose answer also carries `next_delegate_index`.
 
-- **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 2,000 is `InvalidArgument` (HTTP 400). The registry never holds more than 2,000 entries (§2.5), and a round at most one ballot per entry, so a client can fetch either list in one page.
+- **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 2,000 is `InvalidArgument` (HTTP 400). The registry never holds more than 2,000 entries (§5.5), and a round at most one ballot per entry, so a client can fetch either list in one page.
 - **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02`, so it names only a live entry: an address without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
 - **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
 - `QueryProtocolCapabilitiesResponse` appends field 4, `proxy_delegation_version` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots), and field 5, `circuit_fingerprints`, which names `zkp1` to `zkp4`.
@@ -339,11 +332,10 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 - entry indices run 1..N with no gaps, because the p=0 reveal check `d < next_index` assumes that, and N is at most 2,000;
 - every entry's address is 20 bytes, its handle and proof id are canonical X forms (§2.5), and its status is 0, 1 or 2;
 - no two live entries share a handle or an address, so the rebuilt records agree with the entries;
-- the params pass their stateless checks;
 - every ballot names a flagged round and an existing entry, once per `(round, d)`, with one in-range option per proposal;
 - a flagged round numbers its proposals from 1 and its options from 0, and its `pools_routed` is set exactly when it is TALLYING or FINALIZED.
 
-**Upgrade.** v1.7.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1, params as unpaused with `max_delegates = 0`, so registration stays closed until coordinators set params.
+**Upgrade.** v1.7.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1 and params as unpaused.
 
 **Dormancy.** One const, `ProxyDelegationEnabled = false`, gates every new path until the activation commit sets it. The test-only `proxyenabled` build tag opens it, and CI runs the Go suites both ways. Gated:
 - tag 0x09's decode, and the new Msg handlers and the delegate ballot's ante checks;

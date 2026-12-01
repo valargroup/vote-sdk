@@ -76,7 +76,7 @@ var (
 
 	// Proxy delegation errors (docs/proxy-delegation/contracts-v1.md §6).
 	// Codes 15, 20 and 44 were used before and are never reused; 56, 59 and
-	// 63 to 67 are unused.
+	// 63 to 68 are unused.
 	ErrProxyDelegationPaused   = errors.Register(ModuleName, 51, "proxy delegation is paused")
 	ErrProxyBatchExpired       = errors.Register(ModuleName, 52, "proxy delegation batch expired")
 	ErrDelegateNotFound        = errors.Register(ModuleName, 53, "delegate not found")
@@ -87,7 +87,6 @@ var (
 	ErrRegistryFull            = errors.Register(ModuleName, 60, "delegate registry is full")
 	ErrDelegateAddressInUse    = errors.Register(ModuleName, 61, "delegate address has a live entry")
 	ErrHandleTaken             = errors.Register(ModuleName, 62, "handle has a live delegate entry")
-	ErrInvalidProxyParams      = errors.Register(ModuleName, 68, "invalid proxy delegation params")
 	ErrProxyDelegationDisabled = errors.Register(ModuleName, 69, "proxy delegation is disabled")
 )
 
