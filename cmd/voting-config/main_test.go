@@ -178,23 +178,3 @@ func writeJSON(t *testing.T, path string, v any) {
 		t.Fatalf("write %s: %v", path, err)
 	}
 }
-
-// fixtureSigner is a test signing key.
-var fixtureSigner = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, ed25519.SeedSize))
-
-// run executes the CLI with args and returns its stdout.
-func run(t *testing.T, args ...string) (string, error) {
-	t.Helper()
-	cmd := newRootCmd()
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(&bytes.Buffer{})
-	cmd.SetArgs(args)
-	err := cmd.Execute()
-	return out.String(), err
-}
-
-// seedB64 is priv's seed as VOTING_CONFIG_PRIVKEY takes it.
-func seedB64(priv ed25519.PrivateKey) string {
-	return base64.StdEncoding.EncodeToString(priv.Seed())
-}

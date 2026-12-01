@@ -12,7 +12,6 @@ import { PendingOperatorsPage } from "./components/PendingOperatorsPage";
 import { PirFleetStatus } from "./components/PirFleetStatus";
 import { RoundsList } from "./components/RoundsList";
 import { AttestRoundEntryPage } from "./components/AttestRoundEntryPage";
-import { SignWalletListPage } from "./components/SignWalletListPage";
 import { DelegatePage } from "./components/DelegatePage";
 import { PendingDelegatesPage } from "./components/PendingDelegatesPage";
 import { EndorsersPage } from "./components/EndorsersPage";
@@ -90,7 +89,6 @@ type Section =
   | "coordinator-actions"
   | "pir-update"
   | "attest-round"
-  | "wallet-list"
   | "delegate"
   | "pending-delegates"
   | "endorsers"
@@ -113,7 +111,6 @@ const SECTION_PATHS: Record<Section, string> = {
   "validator-join": "/validator-join",
   "coordinator-actions": "/approvals",
   "attest-round": "/attest-round",
-  "wallet-list": "/sign-wallet-list",
   delegate: "/delegate",
   "pending-delegates": "/delegate-queue",
   "pir-update": "/pir-update",
@@ -626,7 +623,6 @@ function App() {
         {section === "coordinator-actions" && <CoordinatorActionsPage wallet={wallet} />}
 
         {section === "attest-round" && <AttestRoundEntryPage />}
-        {section === "wallet-list" && <SignWalletListPage />}
         {section === "delegate" && <DelegatePage wallet={wallet} />}
         {section === "pir-update" && <PIRUpdatePage />}
 

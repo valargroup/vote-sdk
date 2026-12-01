@@ -8,17 +8,14 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
-- Add proxy delegation's config tooling and delegate registration.
-  `voting-config wallet-list` creates, signs and verifies a wallet's signed
-  list of vetted delegates, each row naming the delegate's index, X handle and
-  account address. On the admin UI's Delegate page any Keplr account asks to be registered for its X
-  handle through the admin server's new pending delegate queue
+- Add proxy delegation's delegate registration to the admin server and UI.
+  On the admin UI's Delegate page any Keplr account asks to be registered for
+  its X handle through the admin server's new pending delegate queue
   (`POST /api/register-delegate`), then ballots on proxy rounds.
   Coordinators check each post on the Delegate queue page and propose the
-  registration. The admin UI also gains a Sign Wallet List page that shows
-  every signed field before signing, decodes the proxy coordinator payloads
-  for approvers, and offers a proxy delegation round when the chain reports
-  the capability. See [cmd/voting-config/README.md](cmd/voting-config/README.md).
+  registration. The admin UI also decodes the proxy coordinator payloads for
+  approvers and offers a proxy delegation round when the chain reports the
+  capability.
 
 - Add proxy delegation itself: 0x09 batches that move a VAN's weight into
   delegation commitments with ZKP4 proofs, proposal-0 reveals that fill each

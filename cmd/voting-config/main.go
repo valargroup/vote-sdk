@@ -32,7 +32,7 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newKeygenCmd(), newConfigAttestationKeygenCmd(), newSignCmd(), newVerifyCmd(), newWalletListCmd())
+	root.AddCommand(newKeygenCmd(), newConfigAttestationKeygenCmd(), newSignCmd(), newVerifyCmd())
 	return root
 }
 

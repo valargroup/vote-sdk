@@ -3,24 +3,6 @@
 // registration). The admin server checks a request with
 // internal/admin/register_delegate.go, which these rules mirror.
 
-import { bech32 } from "bech32";
-
-/** The bech32 prefix of a delegate's account address, sv1… (contracts-v1 §11.2). */
-export const DELEGATE_ADDRESS_PREFIX = "sv";
-
-/**
- * A delegate address's 20 bytes, or null unless s is the canonical form:
- * classic bech32 (not bech32m) with prefix sv, lowercase, over exactly 20
- * bytes (contracts-v1 §11.2).
- */
-export function decodeDelegateAddress(s: string): Uint8Array | null {
-  const decoded = bech32.decodeUnsafe(s);
-  const bytes = decoded?.prefix === DELEGATE_ADDRESS_PREFIX ? bech32.fromWordsUnsafe(decoded.words) : undefined;
-  if (!bytes || bytes.length !== 20) return null;
-  // The decoder also takes the all-uppercase form; only the encoder's string is canonical.
-  return bech32.encode(DELEGATE_ADDRESS_PREFIX, bech32.toWords(bytes)) === s ? Uint8Array.from(bytes) : null;
-}
-
 /** Whether handle is a canonical X handle: 1 to 15 bytes of [a-z0-9_] (contracts-v1 §2.5). */
 export function isDelegateHandle(handle: string): boolean {
   return /^[a-z0-9_]{1,15}$/.test(handle);
