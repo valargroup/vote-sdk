@@ -99,11 +99,8 @@ func TestProxyDelegationEndToEnd(t *testing.T) {
 	started := time.Now()
 	e := newProxyE2E(t)
 
-	// Setup: params and three delegates, then the round, all behind the
-	// two-approval floor.
-	approved := e.coordinate(&types.MsgSetProxyDelegationParams{Creator: e.managerA, MaxDelegates: 16})
-	params := oneEvent(t, approved.Events, types.EventTypeProxyDelegationParams)
-	require.Equal(t, "16", attrOf(t, params, types.AttributeKeyMaxDelegates))
+	// Setup: three delegates, then the round, all behind the two-approval
+	// floor.
 	delegates := e.registerDelegates(3)
 	proposals := []*types.Proposal{
 		{Id: 1, Title: "Proposal 1", Options: []*types.VoteOption{{Index: 0, Label: "Yes"}, {Index: 1, Label: "No"}}},

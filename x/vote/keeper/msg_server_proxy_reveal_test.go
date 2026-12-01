@@ -123,16 +123,12 @@ func (s *ProxyRegistryTestSuite) TestPoolShareReveal() {
 // accepted for a suspended delegate, a retired one, paused DC batches, and
 // an index registered after the round was created (§5.4).
 func (s *ProxyRegistryTestSuite) TestPoolShareRevealIgnoresDelegateStatus() {
-	s.openRegistry()
 	a, b := s.registerNew("alice", "alice"), s.registerNew("bob", "bob")
 	s.setRound(proxyRound(poolRound, proxyTestTime))
 
 	s.setStatus(a, types.DelegateStatusSuspended, types.DelegateStatusReasonImpersonation)
 	s.setStatus(b, types.DelegateStatusRetired, types.DelegateStatusReasonOther)
-	params, err := s.keeper.GetProxyDelegationParams(s.kv())
-	s.Require().NoError(err)
-	params.ProxyDcPaused = true
-	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
+	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), &types.ProxyDelegationParams{ProxyDcPaused: true}))
 	s.setBlockTime(proxyTestTime + 3600)
 	c := s.registerNew("carol", "carol")
 	s.Require().Equal(uint32(3), c)

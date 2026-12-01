@@ -120,7 +120,6 @@ func proxyGenesis(gs *types.GenesisState) *types.GenesisState {
 // order, the import reproduces the raw ballots and the rounds, and the
 // imported store keeps working, so a retried ballot is still 57.
 func (s *ProxyRegistryTestSuite) TestProxyBallotGenesisRoundTrip() {
-	s.openRegistry()
 	a, b := s.registerNew("alice", "alice"), s.registerNew("bob", "bob")
 	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
 	s.setRound(proxyRound(ballotRoundB, proxyTestTime))

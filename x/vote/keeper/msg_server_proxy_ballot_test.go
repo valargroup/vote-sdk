@@ -109,12 +109,8 @@ func (s *ProxyRegistryTestSuite) requireBallotCode(msg *types.MsgSubmitDelegateB
 // alone, and the handler stores the record at 0x1B round d as deterministic
 // protobuf, emits delegate_ballot and returns d.
 func (s *ProxyRegistryTestSuite) TestDelegateBallot() {
-	s.openRegistry()
 	s.setRound(proxyRound(ballotRoundA, proxyTestTime-proxyTestDay))
-	params, err := s.keeper.GetProxyDelegationParams(s.kv())
-	s.Require().NoError(err)
-	params.ProxyDcPaused = true
-	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), params))
+	s.Require().NoError(s.keeper.SetProxyDelegationParams(s.kv(), &types.ProxyDelegationParams{ProxyDcPaused: true}))
 	d := s.registerNew("alice", "alice")
 	s.setBlockTime(proxyTestTime + 10*proxyTestDay - 1)
 	msg := ballotMsg("alice", ballotRoundA, 1, 2, 3)
@@ -191,7 +187,6 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallotCheckOrder() {
 	} {
 		s.Run(c.name, func() {
 			s.SetupTest()
-			s.openRegistry()
 			s.Require().Equal(uint32(1), s.registerNew("alice", "alice"))
 			s.setRound(proxyRound(ballotRoundA, proxyTestTime))
 			c.setup()
@@ -205,7 +200,6 @@ func (s *ProxyRegistryTestSuite) TestDelegateBallotCheckOrder() {
 // RecheckTx skip it, as ValidateRoundForVoting does, and FinalizeBlock never
 // does.
 func (s *ProxyRegistryTestSuite) TestDelegateBallotUnsetBlockTime() {
-	s.openRegistry()
 	s.registerNew("alice", "alice")
 	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
 	msg := ballotMsg("alice", ballotRoundA, 0, 0, 0)
