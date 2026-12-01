@@ -253,17 +253,6 @@ describe("describeCoordinatorActionPayload", () => {
     expect(description.approvalFloor).toBe(0);
   });
 
-  it("decodes proxy delegation params", () => {
-    const description = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationParams", concat([
-      stringField(1, "svote1creator"),
-      varintField(4, 2_000),
-    ])));
-
-    expect(description.canApprove).toBe(true);
-    expect(description.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
-    expect(description.json.value).toEqual({ creator: "svote1creator", max_delegates: 2_000 });
-  });
-
   it("decodes a delegate registration with the post it names", () => {
     const address = "sv1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc546l6ah";
     const description = describeCoordinatorActionPayload(action("svote.v1.MsgRegisterDelegate", concat([
@@ -337,16 +326,6 @@ describe("describeCoordinatorActionPayload", () => {
   });
 
   it("blocks approval when a payload has fields the page does not know", () => {
-    // Fields 2 and 3 of the params payload are reserved: they held the verifier set.
-    const params = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationParams", concat([
-      stringField(1, "svote1creator"),
-      bytesField(2, concat([varintField(1, 1), bytesField(2, new Uint8Array(32))])),
-      varintField(3, 1),
-      varintField(4, 10),
-    ])));
-    expect(params.canApprove).toBe(false);
-    expect(params.error).toContain("(2, 3)");
-
     const session = describeCoordinatorActionPayload(action("svote.v1.MsgCreateVotingSession", concat([
       stringField(1, "svote1creator"),
       bytesField(8, concat([varintField(1, 1), varintField(9, 1)])),

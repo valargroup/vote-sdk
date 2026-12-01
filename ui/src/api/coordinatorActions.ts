@@ -35,7 +35,7 @@ interface DecodedCoordinatorActionPayload {
 }
 
 /**
- * The chain executes the four proxy delegation payloads, and a
+ * The chain executes the three proxy delegation payloads, and a
  * MsgCreateVotingSession with proxy_delegation set, only with at least
  * max(2, threshold) distinct current coordinator approvals, so never inside
  * the proposing transaction (contracts-v1 §5.5; MinProxyCoordinatorApprovals
@@ -631,37 +631,6 @@ function decodeCreateVotingSession(reader: ProtoReader): DecodedCoordinatorActio
   };
 }
 
-/** Decodes MsgSetProxyDelegationParams (contracts-v1 §2.4), which sets the registry size; 0 closes registration. */
-function decodeSetProxyDelegationParams(reader: ProtoReader): DecodedCoordinatorActionPayload {
-  let creator = "";
-  let maxDelegates = 0;
-  while (!reader.eof()) {
-    const field = reader.readField();
-    if (!field) break;
-    switch (field.number) {
-      case 1:
-        expectWire(field, 2, "creator");
-        creator = reader.readString();
-        break;
-      case 4:
-        expectWire(field, 0, "max_delegates");
-        maxDelegates = reader.readUint32();
-        break;
-      default:
-        reader.skipUnknown(field);
-    }
-  }
-  return {
-    rows: [
-      detail("Creator", creator, true),
-      detail("Max delegates", maxDelegates > 0 ? maxDelegates : "0. Delegate registration closes.", false, maxDelegates === 0),
-      detail("Pause", "Unchanged. Only a pause action changes it."),
-    ],
-    value: { creator, max_delegates: maxDelegates },
-    approvalFloor: PROXY_APPROVAL_FLOOR,
-  };
-}
-
 /**
  * Decodes MsgRegisterDelegate, which registers a delegate's account address
  * for an X handle after coordinators read the post carrying its marker.
@@ -736,7 +705,7 @@ function decodeSetProxyDelegationPause(reader: ProtoReader): DecodedCoordinatorA
         "Action",
         paused ? "Pause new proxy delegations" : "Resume new proxy delegations",
       ),
-      detail("Not affected", "Delegate registrations, ballots and the rest of the params"),
+      detail("Not affected", "Delegate registrations and ballots"),
     ],
     value: { creator, paused },
     approvalFloor: PROXY_APPROVAL_FLOOR,
@@ -810,7 +779,6 @@ const PAYLOAD_DECODERS = new Map<string, (reader: ProtoReader) => DecodedCoordin
   ["svote.v1.MsgCancelUpgrade", decodeCancelUpgrade],
   ["svote.v1.MsgSetEndorser", decodeSetEndorser],
   ["svote.v1.MsgAuthorizedSend", decodeAuthorizedSend],
-  ["svote.v1.MsgSetProxyDelegationParams", decodeSetProxyDelegationParams],
   ["svote.v1.MsgSetProxyDelegationPause", decodeSetProxyDelegationPause],
   ["svote.v1.MsgSetDelegateStatus", decodeSetDelegateStatus],
   ["svote.v1.MsgRegisterDelegate", decodeRegisterDelegate],
