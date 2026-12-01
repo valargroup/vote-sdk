@@ -136,8 +136,8 @@ func (s *MsgServerTestSuite) TestVoteSummaryExcludesPools() {
 }
 
 // TestProposalTallyRejectsPools checks ProposalTally (plan OPS-12): proposal
-// 0 and ids above len(proposals) are InvalidArgument and an unknown round is
-// NotFound, so no query reads a pool; a proposal of the round reads as before.
+// 0 is InvalidArgument, so no query reads a pool; a proposal of the round
+// reads as before.
 func (s *QueryServerTestSuite) TestProposalTallyRejectsPools() {
 	roundID := bytes.Repeat([]byte{0x7B}, 32)
 	kv := s.keeper.OpenKVStore(s.ctx)
@@ -154,17 +154,7 @@ func (s *QueryServerTestSuite) TestProposalTallyRejectsPools() {
 	s.Require().NoError(err)
 	s.Require().Empty(resp.Tally)
 
-	for _, c := range []struct {
-		round    []byte
-		proposal uint32
-		code     codes.Code
-	}{
-		{roundID, types.PoolProposalID, codes.InvalidArgument},
-		{roundID, 3, codes.InvalidArgument},
-		{bytes.Repeat([]byte{0x7C}, 32), 1, codes.NotFound},
-	} {
-		resp, err := queries.ProposalTally(s.ctx, &types.QueryProposalTallyRequest{VoteRoundId: c.round, ProposalId: c.proposal})
-		s.Require().Nil(resp, "proposal %d", c.proposal)
-		s.Require().Equal(c.code, status.Code(err), "proposal %d: %v", c.proposal, err)
-	}
+	resp, err = queries.ProposalTally(s.ctx, &types.QueryProposalTallyRequest{VoteRoundId: roundID, ProposalId: types.PoolProposalID})
+	s.Require().Nil(resp)
+	s.Require().Equal(codes.InvalidArgument, status.Code(err), "%v", err)
 }

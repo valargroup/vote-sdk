@@ -119,9 +119,8 @@ func (qs queryServer) VoteRound(goCtx context.Context, req *types.QueryVoteRound
 
 // ProposalTally returns the accumulated tally for a proposal within a vote
 // round. The tally maps each vote decision to the total accumulated vote
-// amount. It answers only for a proposal of a known round, so no query
-// exposes a delegate pool (contracts-v1 §8, plan OPS-12): an unknown round is
-// NotFound, and proposal 0 or an id past the proposals is InvalidArgument.
+// amount. Proposal 0, where delegate pools accumulate, is InvalidArgument, so
+// no query exposes a pool (contracts-v1 §8, plan OPS-12).
 func (qs queryServer) ProposalTally(goCtx context.Context, req *types.QueryProposalTallyRequest) (*types.QueryProposalTallyResponse, error) {
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
@@ -129,20 +128,12 @@ func (qs queryServer) ProposalTally(goCtx context.Context, req *types.QueryPropo
 	if len(req.VoteRoundId) != types.RoundIDLen {
 		return nil, status.Errorf(codes.InvalidArgument, "vote_round_id must be exactly %d bytes, got %d", types.RoundIDLen, len(req.VoteRoundId))
 	}
+	if req.ProposalId == types.PoolProposalID {
+		return nil, status.Error(codes.InvalidArgument, "proposal_id 0 holds delegate pools")
+	}
 
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := qs.k.OpenKVStore(ctx)
-
-	round, err := qs.k.GetVoteRound(kvStore, req.VoteRoundId)
-	if errors.Is(err, types.ErrRoundNotFound) {
-		return nil, status.Errorf(codes.NotFound, "vote round %x not found", req.VoteRoundId)
-	}
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to get vote round: %v", err)
-	}
-	if req.ProposalId < types.MinProposalID || int(req.ProposalId) > len(round.Proposals) {
-		return nil, status.Errorf(codes.InvalidArgument, "proposal_id must be %d..%d, got %d", types.MinProposalID, len(round.Proposals), req.ProposalId)
-	}
 
 	tally, err := qs.k.GetProposalTally(kvStore, req.VoteRoundId, req.ProposalId)
 	if err != nil {
