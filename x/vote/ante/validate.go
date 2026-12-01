@@ -11,10 +11,8 @@
 //  3. Cast proposal existence check, or a pool share's round flag and
 //     delegate index (stateful, KV read) — runs even on RecheckTx
 //  4. Nullifier uniqueness check (stateful, KV read) — runs even on RecheckTx
-//  5. Commitment tree capacity once proxy delegation is enabled (stateful,
-//     KV read) — runs even on RecheckTx
-//  6. RedPallas signature verification — skipped on RecheckTx
-//  7. ZKP verification — skipped on RecheckTx
+//  5. RedPallas signature verification — skipped on RecheckTx
+//  6. ZKP verification — skipped on RecheckTx
 //
 // A 0x09 batch runs its own checks instead, in the order of
 // docs/proxy-delegation/contracts-v1.md §5.1; see
@@ -170,25 +168,12 @@ func ValidateVoteTx(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper
 		return err
 	}
 
-	// 5. Tree capacity (ALWAYS runs, even on RecheckTx), once proxy
-	// delegation is enabled: as for 0x09, a tx needs room for every leaf it
-	// appends, so an overfull tx never reaches EndBlock's depth-24 tree
-	// (types.ProxyMaxTreePosition). It follows the nullifier check, so a
-	// landed tx's retry is still ErrDuplicateNullifier.
-	if appends := keeper.CommitmentAppendCount(msg); types.ProxyDelegationEnabled && appends > 0 {
-		if err := observation.observe("tree_capacity", func() error {
-			return k.EnsureCommitmentCapacity(k.OpenKVStore(ctx), msg.GetVoteRoundId(), appends)
-		}); err != nil {
-			return err
-		}
-	}
-
 	// Skip expensive cryptographic checks on RecheckTx.
 	if opts.IsRecheck {
 		return nil
 	}
 
-	// 6–7. Per-message-type signature and ZKP verification.
+	// 5–6. Per-message-type signature and ZKP verification.
 	return verifyProofs(ctx, msg, k, opts, observation)
 }
 

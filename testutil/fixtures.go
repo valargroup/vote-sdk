@@ -437,36 +437,3 @@ func BuildConflictingNullifierSet(roundID []byte, anchorHeight uint64, seed uint
 		VanFresh:  vanFresh,
 	}
 }
-
-// AppendingTx is a tx of an existing tag that appends to the commitment
-// tree, with the number of leaves its handler appends and the first
-// nullifier the ante checks.
-type AppendingTx struct {
-	Tag       string
-	Msg       types.VoteMessage
-	Appends   uint64
-	NfType    types.NullifierType
-	Nullifier []byte
-}
-
-// AppendingTxs returns a tx in roundID of each existing tag that appends,
-// each with its own nullifiers: 0x02, 0x03 at anchorHeight, and 0x06 at
-// anchorHeight and 0x07 with two casts each. The proxy delegation tests hold
-// them to the depth-24 tree bound.
-func AppendingTxs(roundID []byte, anchorHeight uint64) []AppendingTx {
-	castBatch := func(anchor, seed uint64) *types.MsgCastVoteBatch {
-		votes := ValidCastVoteN(roundID, anchor, 2, seed)
-		votes[1].ProposalId = 2
-		return &types.MsgCastVoteBatch{Votes: votes}
-	}
-	delegation := ValidDelegation(roundID, 0x61)
-	cast := ValidCastVote(roundID, anchorHeight, 0x63)
-	batch := castBatch(anchorHeight, 0x600)
-	composite := &types.MsgDelegateAndCastVoteBatch{Delegation: ValidDelegation(roundID, 0x65), Batch: castBatch(0, 0x700)}
-	return []AppendingTx{
-		{Tag: "0x02", Msg: delegation, Appends: 1, NfType: types.NullifierTypeGov, Nullifier: delegation.GovNullifiers[0]},
-		{Tag: "0x03", Msg: cast, Appends: 2, NfType: types.NullifierTypeVoteAuthorityNote, Nullifier: cast.VanNullifier},
-		{Tag: "0x06", Msg: batch, Appends: 3, NfType: types.NullifierTypeVoteAuthorityNote, Nullifier: batch.Votes[0].VanNullifier},
-		{Tag: "0x07", Msg: composite, Appends: 3, NfType: types.NullifierTypeGov, Nullifier: composite.Delegation.GovNullifiers[0]},
-	}
-}

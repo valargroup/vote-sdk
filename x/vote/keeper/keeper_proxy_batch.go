@@ -62,7 +62,16 @@ func (k *Keeper) CheckProxyDelegationBatch(ctx context.Context, msg *types.MsgPr
 		return errorsmod.Wrap(types.ErrProxyDelegationPaused, "DC batches are paused")
 	}
 
-	return k.EnsureCommitmentCapacity(kvStore, roundID, CommitmentAppendCount(msg))
+	// The batch appends 1 + n leaves, at next..next+n. Every round's tree
+	// has depth 24, so none may land past ProxyMaxTreePosition.
+	state, err := k.GetCommitmentTreeState(kvStore, roundID)
+	if err != nil {
+		return err
+	}
+	if next, n := state.NextIndex, uint64(len(msg.Dcs)); next > types.ProxyMaxTreePosition || n > types.ProxyMaxTreePosition-next {
+		return errorsmod.Wrapf(types.ErrCommitmentTreeFull, "round %x has %d leaves; %d more would pass leaf index %d", roundID, next, n+1, types.ProxyMaxTreePosition)
+	}
+	return nil
 }
 
 // executeProxyDelegationBatch re-runs ValidateBasic and every state check of
