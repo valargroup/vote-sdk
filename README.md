@@ -85,6 +85,11 @@ make test-all-ffi
 
 # Rust circuit unit tests
 make circuits-test
+
+# Rust e2e tests on an isolated localnet that leaves ~/.svoted and ~/go/bin
+# alone (see docs/localnet-isolated.md)
+make localnet-isolated-init localnet-isolated-start
+make localnet-isolated-stop
 ```
 
 ## Project Structure
