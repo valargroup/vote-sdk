@@ -1,6 +1,6 @@
 # Proxy delegation contract
 
-This document is the one contract for proxy delegation: the formats that the chain (vote-sdk), the client library (zcash_voting and its `zcash_vote_delegate` crate), the circuits (voting-circuits), Vizor, the admin server and page (vote-sdk) and the config repo build against. Nothing has shipped, so it changes in place, with every repo and vector file updated together.
+This document is the one contract for proxy delegation: the formats that the chain (vote-sdk), the client library (zcash_voting and its `zcash_vote_delegate` crate), the circuits (voting-circuits), Vizor, and the admin server and page (vote-sdk) build against. Nothing has shipped, so it changes in place, with every repo and vector file updated together.
 
 The chain rules here take effect at the v1.8.0 upgrade (§9).
 
@@ -18,7 +18,6 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - KV keys use big-endian integers.
 - Times are unix seconds (`uint64`) taken from block time.
 - Hex is lowercase, except `tx_hash`, which is uppercase. Base64 is standard with padding.
-- Wallet list signatures (§12.3) are Ed25519, verified with ZIP-215 rules: CometBFT `crypto/ed25519` in Go, `ed25519-zebra` or `ed25519-consensus` in Rust. The chain verifies no Ed25519 signature.
 
 **Errors surface their registered code.** `cosmossdk.io/errors` derives the ABCI code by following `Cause()`, not Go's `Unwrap()`, so an error wrapped with `fmt.Errorf("%w", ...)` reports code 1 in codespace `undefined`. So:
 - every error reachable from 0x09, the delegate ballot and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare. Where one of them reaches a shared vote helper that wraps with `fmt`, its own path surfaces the code;
@@ -34,9 +33,7 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 
 **JSON.** REST bodies use snake_case keys, `[]byte` as base64, `uint64` as JSON numbers, and omit zero values. The submission endpoints of §8 decode canonically: unknown fields and trailing values are rejected.
 
-**Off-chain documents** (§12) are UTF-8 JSON. Integers are JSON numbers. Base64 is canonical: standard alphabet, padded, with zero padding bits, so equal bytes have one accepted text. A repeated key in an object this contract defines makes the document `Malformed`: Go's `encoding/json` keeps the last value and other parsers may keep the first, so a reader must detect it.
-
-**Error names** such as `InvalidAddress` or `Malformed` are bare names. Each implementation maps them to its own error type, and the vectors (§13) use them.
+**Error names** such as `WrongHrp` or `NonCanonical` are bare names. Each implementation maps them to its own error type, and the vectors (§13) use them.
 
 ## 1. Transaction tags
 
@@ -313,7 +310,7 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 - **Heights.** `/height` is ABCI Info's `last_block_height`, the version a query for the latest state reads. `block_height` on `/latest` is a top-level field beside `tree`; it is at or above `tree.height`, and a snapshot holds every leaf appended at or below it. Both are decimal strings, as the Cosmos SDK's `block_height` and `/tx/{hash}`'s `height` are; message fields keep §0's JSON numbers.
 - **A byte-identical resend** is answered from the node's transaction cache before any check runs, with HTTP 200, code 0 and the original tx hash. Clients treat that answer as "already submitted" and settle by the original hash or by proof, never as a new acceptance. The "always answered 2" and "answered 57" rules of §5 hold for a re-signed or different transaction.
 
-These serve the wallet's registry cache (§11.10), the admin page (§11.12), the config repo's re-review alert (§12.3) and explorers.
+These serve the wallet's registry cache (§11.10), the admin page (§11.12) and explorers.
 
 ## 9. Genesis and the upgrade
 
@@ -375,7 +372,7 @@ dc_seed = BLAKE2b-256(key = hrk, personal = "ZVoteProxySeed01", van_nf(32) || d_
 ### 11.2 Delegate address
 
 - **The address.** An entry's identity is its 20-byte account address on the vote chain: the delegate's Keplr account. Wallets and the admin page show it as classic bech32 (BIP-173, not bech32m) with HRP `sv`, lowercase, so it reads `sv1…`. Decoding accepts only the canonical lowercase form of exactly 20 bytes (§2.5).
-- **Errors**, as the vectors name them (§13): the text is not bech32, or mixes case (`NotBech32`); the HRP is not `sv` (`WrongHrp`); the data is not 20 bytes (`WrongLength`); the text is not the canonical lowercase encoding, such as an all-uppercase address or one with nonzero padding bits (`NonCanonical`). Inside another format, any of them is `InvalidAddress`.
+- **Errors**, as the vectors name them (§13): the text is not bech32, or mixes case (`NotBech32`); the HRP is not `sv` (`WrongHrp`); the data is not 20 bytes (`WrongLength`); the text is not the canonical lowercase encoding, such as an all-uppercase address or one with nonzero padding bits (`NonCanonical`).
 - **Fingerprint.** The first 16 bech32 data characters after `sv1` (80 bits of the address), grouped as `xxxx-xxxx-xxxx-xxxx`. The canonical display is `#17 · eqcx-3l0y-hnjv-99k5`. The marker post shows the full address, so a user can compare by eye.
 
 ### 11.3 0x09 client lifecycle
@@ -443,9 +440,9 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 **Registry cache.** The wallet downloads the whole registry from an RPC node in one `GET /shielded-vote/v1/delegates?limit=2000` page (§8), refusing an answer that reports a next page, and caches it per chain. Downloading all of it means the server never learns which delegate the user looks at. The cache is not proven: it drives display and lookup, and the commit proves what it relies on (§11.11). The wallet chooses when to refresh it.
 
-**Browse.** Browse shows the rows of the wallet's verified list (§12.3), in list order, each with its reviewed status (§11.11) and the row's name. Without a verified list, browse is empty.
+**Browse.** Browse shows the delegates the wallet features (§12.3), in the wallet's order, each from its cached entry with the row's name and reviewed status (§11.11). A suspended or retired entry stays, flagged by its status. A row whose entry the cache lacks, or whose entry holds another handle or address, is left out.
 
-**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon. If the wallet list has a row for the same index, the result also shows that row's name and reviewed status; otherwise it shows "Not reviewed" with no name.
+**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon. If a featured row names the entry (§11.11), the result also shows that row's name and reviewed status. Otherwise it shows "Not reviewed" with no name.
 
 **Paste or scan.** Typed, pasted or scanned text names the delegate of the first whitespace-separated word in it that is a canonical `sv1…` address (§11.2). So the text can be the address alone, a QR code holding it, or a whole copied post. "Whitespace" is Unicode White_Space, which Rust's `char::is_whitespace` and Go's `unicode.IsSpace` share. Text without such a word names no delegate. The address matches its live entry, or its newest retired entry when it has none. The wallet never fetches a post.
 
@@ -464,11 +461,11 @@ A choice carries what the user picked: `{delegate_index, percent_bps, handle, ad
 | `Retired` | The proven entry is RETIRED |
 | `Ok` | The proven entry is ACTIVE with exactly the choice's `address` and `handle` |
 
-Commit refuses unless every verdict is `Ok`. The check takes only the choices, the proofs and the verified wallet list (§15.1).
+Commit refuses unless every verdict is `Ok`. The check takes only the choices, the proofs and the wallet's featured rows, which only label the listings (§15.1).
 
 **Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry. Reviewed status is recomputed from the proven values.
 
-**Reviewed.** A delegate shows as reviewed only while the wallet's verified list has a row for its index and the entry at that index is ACTIVE with the row's `handle` and `address`. Otherwise it shows as not reviewed. Browse and search compute this from the registry cache; confirm computes it from the proven entry. Reviewed status is a label. On its own it never blocks or allows a commit.
+**Reviewed.** A featured row names the entry at its index while that entry holds the row's `handle` and `address`. A delegate shows as reviewed only while a featured row names its entry and the entry is ACTIVE. Otherwise it shows as not reviewed. Browse and search compute this from the registry cache; confirm computes it from the proven entry. Reviewed status is a label. On its own it never blocks or allows a commit.
 
 ### 11.12 Admin page delegate area
 
@@ -477,89 +474,11 @@ Vizor has no delegate mode. A delegate uses the admin page with its Keplr accoun
 - **Ballot.** The page sends `MsgSubmitDelegateBallot` (§2.2) signed in Keplr. A delegate who wants to stop asks the coordinators to retire its entry (§3.3).
 - **Status.** The page reads the account's entry with `GET /delegates/by-address/{sv1…}` (§8). A CheckTx code of 0 means only that the transaction was accepted. Code 57 counts as success only when the round's ballot list shows the stored ballot.
 
-## 12. Off-chain formats
+## 12. Wallet data
 
-### 12.3 Wallet list (`<env>/wallets/<wallet_id>/list.json`)
+### 12.3 Featured delegates
 
-A wallet list is one long-lived signed file per wallet, per chain, holding that wallet's curated delegates. A row carries only the curated name, which the wallet's signer chooses, and the entry's identifiers, so a wallet shows nothing a delegate wrote. The wallet re-signs the list only when its picks, a name or a delegate's entry change.
-
-**Hosting.** By default the list lives in the config repo at `<env>/wallets/<wallet_id>/list.json` (`env` is `prod` or `stage`) and is served by the existing gateway and mirrors, for example `https://voting.valargroup.dev/prod/wallets/vizor/list.json`. The URL comes from the wallet build, so a wallet can host its list elsewhere without a client change.
-
-```json
-{
-  "format": "zcash-vote-wallet-list/v1",
-  "wallet_id": "vizor",
-  "chain_id": "zvote-1",
-  "version": 3,
-  "issued_at": 1790000000,
-  "delegates": [
-    {
-      "index": 17,
-      "handle": "alice",
-      "address": "sv1…",
-      "name": "Alice Example"
-    }
-  ],
-  "signatures": [{ "key_id": "valargroup", "alg": "ed25519", "sig": "<base64>" }]
-}
-```
-
-**Fields.** Every member is required. Each rule's error name follows it.
-
-| Field | Rule | Error |
-|---|---|---|
-| `format` | Exactly `zcash-vote-wallet-list/v1` | `UnsupportedFormat` |
-| `wallet_id` | 1 to 32 bytes: a lowercase ASCII letter, then lowercase letters, digits or `-`. It names the wallet, and the hosting path | `InvalidWalletId` |
-| `chain_id` | 1 to 64 printable ASCII characters other than space: the chain whose indexes the rows name | `InvalidChainId` |
-| `version` | A `u64` of at least 1, strictly increasing across a wallet's lists on one chain | `InvalidVersion` |
-| `issued_at` | Unix seconds when the list was signed, at least 1. Display only; there is no expiry | `InvalidIssuedAt` |
-| `delegates` | 0 to 1,000 rows | `TooManyDelegates` |
-| `index` | A `u32` of at least 1. Rows are strictly ascending by index | `InvalidIndex`, `IndexNotAscending` |
-| `handle` | The entry's handle, a canonical X handle (§2.5) | `InvalidHandle` |
-| `address` | The reviewed address: the entry's address as its canonical `sv1…` string (§11.2) | `InvalidAddress` |
-| `name` | 1 to 50 Unicode scalar values in NFC, with no control character (Unicode category Cc) and no bidirectional formatting character (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) | `InvalidName` |
-| `signatures` | 1 to 8 objects in the dynamic config's signature shape: `key_id` of 1 to 64 bytes, `alg` exactly `ed25519`, and `sig` canonical base64 of 64 bytes. Not signed | `Malformed` |
-
-**Signed payload.** Every signature covers:
-
-```
-WalletListPayloadV1 = "zcash-shielded-vote:wallet-list:v1"      // 34 ASCII bytes
-                      || lp8(wallet_id) || lp8(chain_id)
-                      || u64le(version) || u64le(issued_at)
-                      || u16le(n) || n × row
-row                 = u32le(index) || lp8(handle)
-                      || address(20)                              // the address's 20 bytes
-                      || lp8(utf8(name))
-```
-
-- `lp8(s)` is one length byte, then the bytes. The field rules keep every length in range: a name is at most 200 bytes.
-- Rows are encoded in the JSON's order.
-- **Why this encoding.** Raw fields and little-endian integers follow the round-auth v2 payload. The JSON stays readable in a pull request diff, any JSON formatting verifies, and no JSON canonicalization is needed. The admin UI signs the payload bytes with the Keplr-derived Ed25519 flow it uses for round entries, then writes `{ key_id, alg: "ed25519", sig }`.
-- **Domain separation.** The domain is prefix-free with the config family's other signing domain, `zcash-shielded-vote:round-auth:v2`. Round-auth v1 signs exactly the 32-byte `ea_pk`, and every list payload is longer than 34 bytes. So a list signature can never pass as a round attestation, and the reverse.
-
-**Signer pinning.** Each wallet build pins, per chain, exactly which keys may sign its list, as pairs of `key_id` and 32-byte Ed25519 public key compiled into the app. A list verifies only through a signature object that carries a pinned `key_id` and verifies over the payload under that pinned public key (ZIP-215, §0). Signatures by any other key are ignored, even keys the static config trusts for round entries, so a static config change can never widen who signs a wallet's list.
-
-Vizor pins one key per chain and accepts no other:
-- mainnet (`zvote-1`): `valargroup`, `8oQiUWq6QDGnAgRw6U3YhnXb6JLFSXauYnWHIFmJRcw=`, the vote-manager Keplr-derived key in the prod static config;
-- stage (`svote-1`): `valar-test-keplr-derived`.
-
-**Verification.** A wallet reports the first problem, in this order:
-1. longer than 1 MiB: `TooLarge`. Written with a 2-space indent and only the escapes JSON requires, the largest list the field rules allow is 358,716 bytes, so re-indenting a valid list keeps it well under the limit;
-2. not JSON, a top level that is not an object, a repeated top-level key, or a `format` that is absent or not a string: `Malformed`;
-3. a `format` other than `zcash-vote-wallet-list/v1`: `UnsupportedFormat`;
-4. at any level: an unknown member, a repeated key, a required member absent, `null` anywhere, a wrong type, a signature that is not canonical base64, or a `signatures` member that breaks its rule: `Malformed`. Unknown members are refused because everything but `signatures` is signed, and a reader must never take unsigned content for part of the list;
-5. the field rules, in the table's order, row by row: the rule's error;
-6. a `wallet_id` other than the one the wallet pins: `WrongWallet`;
-7. a `chain_id` other than the wallet's chain: `WrongChain`;
-8. no signature from a pinned key verifies: `NoPinnedSignature`.
-
-**Versions and storage.**
-- The wallet stores, per `wallet_id` and `chain_id`, the newest verified list and its version.
-- It replaces the stored list only with a verified list of a higher version. A verified list with the stored version and a different payload is ignored and reported, and a lower version is ignored.
-- Browse shows the stored list while a fetch fails or does not verify. Without one, browse is empty.
-- There is no expiry and no freshness gate: the list is long-lived, and every safety fact comes from the chain. A mirror can serve a fresh install an older signed list, which can only show a delegate the wallet has since removed, still subject to every chain check at confirm.
-
-**Config repo operations.** The config repo's README (Wallet Lists) gives how lists are signed, checked by CI and watched for re-review, and `cmd/voting-config/README.md` gives the `wallet-list` commands.
+Each wallet ships the delegates it features, per network, as its own app data: rows of index, handle, `sv1…` address and display name. They are not part of the wire contract, and changing them takes an app release. A row names the entry at its index only while that entry holds the row's handle and address (§11.11), so a row never puts its name on another delegate. Featured rows only label and order what a wallet shows. A commit relies on the proven entry alone.
 
 ## 13. Golden vectors
 
@@ -572,13 +491,13 @@ The vector set is two files. Each has one home repo and is copied wherever anoth
 
 **The client file.** Its inputs were written once and are edited by hand. `make delegate-vectors` in zcash_voting recomputes every expected output from its inputs through the crate's public API.
 
-**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address is its `sv1…` string. A nested error keeps only its outer name (for example `InvalidAddress` for a wallet list row whose address is not canonical); each implementation still checks the specific cause in its own tests.
+**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address is its `sv1…` string.
 
 **vote-sdk's copies** live in `testutil/testdata/`. vote-sdk vendors both files whole, byte for byte, and its tests read the sections it implements: every client section, and the circuit file's `zkp4_instance`. The store keys, error codes and routing cases only the chain uses are tables in vote-sdk's Go tests.
 
 ## 14. Shared crate
 
-`zcash_vote_delegate` is a backend-neutral member of the zcash_voting workspace, published on crates.io for Vizor. It holds the client formats of this contract in one place: D1, the delegate address encoding and the fingerprint (§11.2), the wallet list payload and its verification (§12.3), the `ProxyDelegateEntry` decoder (§11.6) and the client vector file (§13).
+`zcash_vote_delegate` is a backend-neutral member of the zcash_voting workspace, published on crates.io for Vizor. It holds the client formats of this contract in one place: D1, the delegate address encoding and the fingerprint (§11.2), the `ProxyDelegateEntry` decoder (§11.6) and the client vector file (§13).
 
 ## 15. Client API and vocabulary
 
@@ -597,7 +516,7 @@ The types mean the same across repos:
 - **The delegate's ballot** shows as `NoBallotYet`, `Submitted`, `Counted` or `NotCounted`.
   - `Counted` describes the delegate's ballot: it means that ballot was accepted. Whether this delegation's shares reached helpers is its own stage, so a delegation can show ballot `Counted` with stage `NotCounted`, for example when its batch never landed.
   - Neither proves that every delayed share was revealed before close. The chain adds each reveal on its own, so if no helper reveals a share in time, that part of the weight never reaches the pool, and the wallet still shows `HandedOff` and `Counted`. The wallet tracks every share from its batch's landing and resends one no helper revealed (§11.8), but the status stays this lean by choice: it shows no reveal count.
-- **Document sizes.** A wallet reads a wallet list of at most 1 MiB (§12.3) and a proof answer of at most 8 MiB.
+- **Document sizes.** A wallet reads a proof answer of at most 8 MiB.
 
 ### 15.2 Vocabulary
 
@@ -613,7 +532,7 @@ The types mean the same across repos:
 | Live entry | An entry that is ACTIVE or SUSPENDED (§3.3) |
 | Handed off | A DC share whose reveal is confirmed or that at least one helper definitely accepted, as a vote's delivery is judged; a DC once every share is (§11.8) |
 | Last-moment window | The final `min(40% of the round, 6 h)` before `vote_end_time`; layout 1 is used inside it |
-| Wallet list | One wallet's signed list of curated delegates (§12.3) |
+| Featured delegates | The delegates a wallet features per network, shipped as its app data (§12.3) |
 | Registry cache | The wallet's unproven copy of the whole on-chain registry (§11.10) |
-| Reviewed | A delegate whose live entry matches its row in the wallet's list (§11.11) |
+| Reviewed | An ACTIVE delegate whose entry a featured row names (§11.11) |
 | Delegate address | An entry's 20-byte account address, shown as `sv1…` (§11.2) |
