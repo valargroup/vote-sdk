@@ -12,9 +12,6 @@ import (
 
 	"cosmossdk.io/log"
 	"github.com/gorilla/mux"
-
-	"github.com/valargroup/vote-sdk/testutil/proxytest"
-	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // delegateTestChainID is the chain of the test router's node.
@@ -95,7 +92,6 @@ func TestRegisterDelegatePayloadWire(t *testing.T) {
 // live entry.
 func TestHandleRegisterDelegate(t *testing.T) {
 	t.Parallel()
-	proxytest.SkipUnlessEnabled(t)
 
 	t.Run("refused", func(t *testing.T) {
 		t.Parallel()
@@ -164,39 +160,10 @@ func TestHandleRegisterDelegate(t *testing.T) {
 	})
 }
 
-// TestDelegateQueueGate checks both queue routes against the proxy
-// delegation gate: while dormant they answer 404 and a valid signed request
-// queues nothing, and once open the request is queued.
-func TestDelegateQueueGate(t *testing.T) {
-	t.Parallel()
-	r, st := delegateTestRouter(t, nil)
-	body, _ := signedDelegateRequest(t, delegateTestChainID, "alice", "https://x.com/alice/status/1790000000000000000")
-	want := http.StatusNotFound
-	if types.ProxyDelegationEnabled {
-		want = http.StatusOK
-	}
-	if status, resp := postDelegate(t, r, body); status != want {
-		t.Fatalf("POST: want %d, got %d: %v", want, status, resp)
-	}
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/pending-delegates", nil))
-	if w.Code != want {
-		t.Fatalf("GET: want %d, got %d: %s", want, w.Code, w.Body.String())
-	}
-	rows, err := st.ListPendingDelegates()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if queued := len(rows) == 1; queued != types.ProxyDelegationEnabled {
-		t.Fatalf("gate open %v, queued %+v", types.ProxyDelegationEnabled, rows)
-	}
-}
-
 // TestHandleGetPendingDelegatesDropsRegistered lists the queue without the
 // rows whose address now has a live entry.
 func TestHandleGetPendingDelegatesDropsRegistered(t *testing.T) {
 	t.Parallel()
-	proxytest.SkipUnlessEnabled(t)
 	r, st := delegateTestRouter(t, map[string]uint32{"sv1registered": 3})
 	now := time.Now().Unix()
 	for _, address := range []string{"sv1registered", "sv1waiting"} {

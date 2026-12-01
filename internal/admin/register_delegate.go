@@ -171,8 +171,8 @@ func (h *apiHandler) handleGetPendingDelegates(w http.ResponseWriter, r *http.Re
 // liveDelegateIndex returns the index of address's live registry entry, read
 // through the node's own REST route GET
 // /shielded-vote/v1/delegates/by-address/{address} (contracts-v1 §8),
-// served in process by the API router. A 404, which is also the dormant
-// chain's answer, means the address has no live entry.
+// served in process by the API router. A 404 means the address has no live
+// entry.
 func (h *apiHandler) liveDelegateIndex(address string) (uint32, bool, error) {
 	req, err := http.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/by-address/"+url.PathEscape(address), nil)
 	if err != nil {

@@ -6,8 +6,6 @@ import (
 
 	"cosmossdk.io/log"
 	"github.com/gorilla/mux"
-
-	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // RegisterRoutes registers admin HTTP routes on the given mux router.
@@ -32,22 +30,8 @@ func RegisterRoutes(
 // request must name.
 func RegisterDelegateRoutes(router *mux.Router, getAdmin func() *Admin, chainID string, logger log.Logger) {
 	h := &apiHandler{getAdmin: getAdmin, logger: logger, router: router, chainID: chainID}
-	router.HandleFunc("/api/register-delegate", requireProxyEnabled(h.handleRegisterDelegate)).Methods("POST", "OPTIONS")
-	router.HandleFunc("/api/pending-delegates", requireProxyEnabled(h.handleGetPendingDelegates)).Methods("GET", "OPTIONS")
-}
-
-// requireProxyEnabled answers 404 instead of calling next unless
-// types.ProxyDelegationEnabled is set, as the chain's proxy delegation
-// routes do while dormant, so the delegate queue takes no requests the
-// chain can't register.
-func requireProxyEnabled(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !types.ProxyDelegationEnabled {
-			jsonError(w, "proxy delegation is not enabled", http.StatusNotFound)
-			return
-		}
-		next(w, r)
-	}
+	router.HandleFunc("/api/register-delegate", h.handleRegisterDelegate).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/pending-delegates", h.handleGetPendingDelegates).Methods("GET", "OPTIONS")
 }
 
 type apiHandler struct {

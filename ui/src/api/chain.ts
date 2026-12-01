@@ -566,7 +566,7 @@ export async function getVoteManagers(): Promise<{ vote_manager_addresses: strin
 
 /**
  * The part of the chain's ProtocolCapabilities (contracts-v1 §8) the admin
- * UI reads. Field 4 is absent until proxy delegation is enabled.
+ * UI reads. Field 4 is absent on a chain without proxy delegation.
  */
 export interface ProtocolCapabilities {
   proxy_delegation_version?: number;
@@ -612,7 +612,7 @@ export interface DelegateBallotRecord {
 
 /**
  * Fetches the live (ACTIVE or SUSPENDED) entry of a delegate address, or
- * null when it has none. A dormant chain also answers 404.
+ * null when it has none.
  */
 export async function getDelegateByAddress(address: string): Promise<ProxyDelegateEntry | null> {
   try {

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import * as chainApi from "../api/chain";
 
 /**
- * Reports whether the chain has proxy delegation enabled (capability field
- * 4): null while the capabilities load, and false when they fail to load.
+ * Reports whether the chain supports proxy delegation (capability field 4):
+ * null while the capabilities load, and false when they fail to load.
  */
 export function useProxyDelegationSupported(): boolean | null {
   const [supported, setSupported] = useState<boolean | null>(null);
