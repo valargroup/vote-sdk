@@ -16,7 +16,8 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   it, with `MsgSetDelegateStatus` (`set-delegate-status retire`). The
   registry is served by index and `sv1` address. Clients may now send
   `X-Svote-Codespace: 1` on `/tx/{hash}` to get `codespace` in the answer;
-  without the header the body is unchanged.
+  without the header the body is unchanged. Validators activate proxy
+  delegation with the `v1.8.0` upgrade at a halt between rounds.
 
 - Send less to Sentry. Helper and chain REST events are named by their route
   template, such as `/shielded-vote/v1/share-status/{roundId}/{nullifier}`,

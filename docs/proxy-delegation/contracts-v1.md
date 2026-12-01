@@ -2,7 +2,7 @@
 
 This document is the one contract for proxy delegation: the formats that the chain (vote-sdk), the client library (zcash_voting and its `zcash_vote_delegate` crate), the circuits (voting-circuits), Vizor, the admin server and page (vote-sdk) and the config repo build against. Nothing has shipped, so it changes in place, with every repo and vector file updated together.
 
-The chain rules here take effect at the v1.7.0 upgrade (§9).
+The chain rules here take effect at the v1.8.0 upgrade (§9).
 
 Section numbers are stable, so code can cite them as `contracts-v1 §N`. A number that names no section here is not in use.
 
@@ -334,9 +334,9 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 - every ballot names a flagged round and an existing entry, once per `(round, d)`, with one in-range option per proposal;
 - a flagged round numbers its proposals from 1 and its options from 0, and its `pools_routed` is set exactly when it is TALLYING or FINALIZED.
 
-**Upgrade.** v1.7.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1 and params as unpaused.
+**Upgrade.** v1.8.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1 and params as unpaused.
 
-**Activation.** The chain has no switch for proxy delegation: every binary that carries these rules runs them. Tag 0x09, the new Msgs, the new payloads and `MsgCreateVotingSession` field 12 make such a binary accept transactions that an older binary rejects, so their result codes and gas differ. That is safe only because the new rules never run beside an older binary on a live chain: v1.7.0 activates at a coordinated halt between rounds, and the vote-sdk PRs that add them (520 to 522) merge together, so no release from `main` carries part of them.
+**Activation.** The chain has no switch for proxy delegation: every binary that carries these rules runs them. Tag 0x09, the new Msgs, the new payloads and `MsgCreateVotingSession` field 12 make such a binary accept transactions that an older binary rejects, so their result codes and gas differ. That is safe only because the new rules never run beside an older binary on a live chain: v1.8.0 activates at a coordinated halt between rounds, and the vote-sdk PRs that add them (520 to 522) merge together, so no release from `main` carries part of them.
 
 ## 10. ZKP4 interface
 
