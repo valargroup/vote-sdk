@@ -167,7 +167,7 @@ Steps 1 to 5 also run on RecheckTx; signatures and proofs are skipped there, as 
    - In CheckTx and RecheckTx, `h` is the store's last committed height plus 1, never the context header's height, which reads 0 just after a restart.
    - So an `ErrProxyBatchExpired` answer proves the batch never landed and never can: the node has applied every block it could have landed in, and its nullifiers are unspent.
    - Codes 2 and 52 come before the round status, so a resend of a batch that already landed gets code 2, and a resend of an expired attempt gets 52, even after the round closes (§11.3). An unspent batch that has not expired gets `ErrRoundNotActive` once the round closes, and spends nothing.
-5. `EnsureCommitmentCapacity(1 + n)` (`ErrCommitmentTreeFull`). Every round's tree has depth 24, so from activation every append, not only 0x09's, stops at leaf index 2^24 − 1: the ante of 0x02, 0x03, 0x06 and 0x07 checks room for every leaf the tx appends (1, 2, and 1 + n for n casts) after its nullifier check, in RecheckTx too. Otherwise a valid cast after a 0x09 that filled the last slots would pass execution and halt the chain at EndBlock.
+5. Room in the round's tree for the batch's `1 + n` leaves, none past leaf index 2^24 − 1, since every round's tree has depth 24 (`ErrCommitmentTreeFull`). Other tags append as on main.
 6. Every DC's `vote_auth_sig` over D1, all checked before any proof (`ErrInvalidSignature`).
 7. The registration's own checks, as in 0x07 (its SpendAuth signature over the TX1 sighash and ZKP1).
 8. ZKP4 proofs (`ErrInvalidProof`). `root0 = SingleLeafRoot(van_cmx)` if a registration is present, else `GetCommitmentRootAtHeight(anchor)`, which must be non-nil (`ErrInvalidAnchorHeight`). Each later root is `SingleLeafRoot(prev.vote_authority_note_new)`. Every DC's instance uses the batch's `vote_comm_tree_anchor_height` as its anchor-height input, so 0 when a registration is present, as 0x07's casts carry 0.
@@ -343,8 +343,7 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 - routing;
 - the new payloads and the round flag;
 - capability fields 4 and 5;
-- the new REST routes and fields (§8);
-- the tree bound of §5.1.
+- the new REST routes and fields (§8).
 
 Standard-transaction decoding is not gated: registering the new Msgs and adding `MsgCreateVotingSession` field 12 lets a dormant binary decode transactions that an older binary rejects, so their result codes and gas differ. The whitelist admits the delegate ballot, whose ante checks and handler answer 69 while dormant. That is safe only because dormant code never runs beside an older binary on a live chain: v1.7.0 activates at a halt between rounds. While dormant, the new handlers reject and the keeper refuses the round flag.
 
