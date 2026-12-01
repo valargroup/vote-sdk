@@ -25,9 +25,10 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - from activation the vote ante reports the registered code of every vote-transaction failure, including 0x02 to 0x07 and `MsgSubmitTally`. For example a spent nullifier is code 2, and 0x04's missing-root error is code 5. A failed tx's code feeds CometBFT's `LastResultsHash`, so this is gated by `ProxyDelegationEnabled` and changes only at the v1.7.0 halt. While dormant those failures keep code 1;
 - tests assert the numeric code and codespace of every error in §6, on each path that raises it.
 
-**Codes over REST.** A wallet keys every 0x09 rule on the pair (codespace, code), so `sdk` code 2 (`ErrTxDecode`) is not a spent nullifier, and sends `X-Svote-Codespace: 1` on a batch's `/tx/{hash}` lookups. It reads a delegation or cast rejection on its code alone. Deployed clients parse a submission's `BroadcastResult` strictly, so `codespace` is added compatibly:
+**Codes over REST.** A wallet keys every 0x09 rule on the pair (codespace, code), so `sdk` code 2 (`ErrTxDecode`) is not a spent nullifier, and sends `X-Svote-Codespace: 1` on a batch's `/tx/{hash}` lookups. It reads a delegation or cast rejection on its code alone. Deployed clients parse a submission's `BroadcastResult` and the `/tx/{hash}` body strictly, so `codespace` is added compatibly:
 - `POST /proxy-delegation-batch` always includes `codespace`;
-- the other submission endpoints, and `/tx/{hash}`, include it only when the request carries the header `X-Svote-Codespace: 1`.
+- `/tx/{hash}` includes it only when the request carries the header `X-Svote-Codespace: 1`;
+- the other submission endpoints answer as before, without it.
 
 **No `oneof` in REST-borne messages.** The REST layer decodes request JSON with `encoding/json` into the generated structs, which cannot fill a `oneof` interface field.
 
