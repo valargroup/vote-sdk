@@ -11,7 +11,7 @@ make localnet-isolated-test     # the ignored e2e tests, as make test-api runs t
 make localnet-isolated-stop
 ```
 
-- `PROXY=1 make localnet-isolated-init` builds svoted with `-tags proxyenabled`, which opens the proxy delegation gate (`x/vote/types/proxy_delegation_gate_enabled.go`), and opens delegate registration in genesis ([Proxy localnet](#proxy-localnet)). Production builds never set the tag.
+- `PROXY=1 make localnet-isolated-init` builds svoted with `-tags proxyenabled`, which opens the proxy delegation gate (`x/vote/types/proxy_delegation_gate_enabled.go`; see [Proxy localnet](#proxy-localnet)). Production builds never set the tag.
 - `LOCALNET_VALIDATORS=3 make localnet-isolated-init` builds a three-validator chain, which `round_activation` needs. As in CI, `start` registers validators 2 and 3 with `create-val-tx` and waits until all three are bonded with Pallas keys.
 - To run one test by hand, load the environment the tests read: `eval "$(make -s localnet-isolated-env)"`, then `cargo test --release --manifest-path e2e-tests/Cargo.toml --test atomic_delegate_cast -- --ignored --nocapture`. `make localnet-isolated-test E2E_TEST_ARGS=voting_flow` filters the suite.
 
@@ -24,7 +24,7 @@ make localnet-isolated-stop
 | Variable | Default | Meaning |
 |---|---|---|
 | `LOCALNET_DIR` | `${TMPDIR:-/tmp}/svote-localnet-isolated` | Root for `bin/`, `val<N>/` homes, `logs/` and `pids/`. Must be absolute; `$HOME`, `~/.svoted*` and the repository are refused |
-| `PROXY` | `0` | `1` builds with `-tags proxyenabled` and opens delegate registration in genesis |
+| `PROXY` | `0` | `1` builds with `-tags proxyenabled` |
 | `LOCALNET_VALIDATORS` | `1` | Validator count, 1 to 9 |
 | `LOCALNET_CHAIN_ID` | `svote-1` | Chain id; the e2e tests read it as `SVOTE_CHAIN_ID` |
 | `LOCALNET_API_PORT` | `21317` | val1 REST API, which also serves the helper |
@@ -63,6 +63,4 @@ On top of that, for isolation:
 
 ## Proxy localnet
 
-`PROXY=1 make localnet-isolated-init` builds svoted with the proxy delegation gate open. Other repos' end-to-end tests run against it; this repo's own proxy flow is `make test-proxy-e2e`, which needs no localnet. A proxy round needs two vote-manager approvals, so `PROXY=1` generates two `VM_PRIVKEYS`.
-
-**Genesis.** With `PROXY=1`, `init` sets `proxy_params.max_delegates` to 2,000 (contracts-v1 §9); the default, 0, would leave registration closed. Delegates are then registered through the coordinator action, which needs both vote managers. A `PROXY=0` genesis is unchanged.
+`PROXY=1 make localnet-isolated-init` builds svoted with the proxy delegation gate open. Other repos' end-to-end tests run against it; this repo's own proxy flow is `make test-proxy-e2e`, which needs no localnet. A proxy round and a delegate registration each need two vote-manager approvals, so `PROXY=1` generates two `VM_PRIVKEYS`. Genesis is the same in both modes.

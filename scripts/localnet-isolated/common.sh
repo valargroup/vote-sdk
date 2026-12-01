@@ -32,10 +32,6 @@ LOCALNET_LOG_DIR="$LOCALNET_DIR/logs"
 LOCALNET_PID_DIR="$LOCALNET_DIR/pids"
 LOCALNET_DENOM="usvote"
 
-# The PROXY=1 genesis max_delegates, the most the params accept. The default,
-# 0, would leave the registry full and registration closed (contracts-v1 §5.5).
-LOCALNET_PROXY_MAX_DELEGATES=2000
-
 # localnet_log prints one progress line with the localnet prefix.
 localnet_log() {
     echo "[localnet-isolated] $*"
