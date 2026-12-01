@@ -10,7 +10,6 @@ make localnet-isolated-start    # run in the background, wait for blocks
 make localnet-isolated-stop
 ```
 
-- `PROXY=1 make localnet-isolated-init` builds svoted with `-tags proxyenabled`, which opens the proxy delegation gate (`x/vote/types/proxy_delegation_gate_enabled.go`; see [Proxy localnet](#proxy-localnet)). Production builds never set the tag.
 - To run a test, load the environment the tests read: `eval "$(make -s localnet-isolated-env)"`, then `cargo test --release --manifest-path e2e-tests/Cargo.toml --test atomic_delegate_cast -- --ignored --nocapture`. `round_activation` asserts a three-validator ceremony, so it needs `make init-multi` instead.
 
 `init` refuses to run while the localnet runs and wipes everything under `LOCALNET_DIR` except `bin/`. `stop` signals only pids whose command line is this localnet's svoted for this localnet's home.
@@ -22,7 +21,6 @@ make localnet-isolated-stop
 | Variable | Default | Meaning |
 |---|---|---|
 | `LOCALNET_DIR` | `${TMPDIR:-/tmp}/svote-localnet-isolated` | Root for `bin/`, the `val1/` home, `logs/` and `pids/`. Must be absolute; `$HOME`, `~/.svoted*` and the repository are refused |
-| `PROXY` | `0` | `1` builds with `-tags proxyenabled` |
 | `LOCALNET_CHAIN_ID` | `svote-1` | Chain id; the e2e tests read it as `SVOTE_CHAIN_ID` |
 | `LOCALNET_API_PORT` | `21317` | val1 REST API, which also serves the helper |
 | `LOCALNET_RPC_PORT` | `36657` | val1 CometBFT RPC |
@@ -32,8 +30,8 @@ make localnet-isolated-stop
 | `LOCALNET_GRPC_PORT` | `19090` | val1 gRPC |
 | `LOCALNET_GRPC_WEB_PORT` | `19091` | val1 gRPC-web, used only if `app.toml` has a separate gRPC-web address |
 | `LOCALNET_PPROF_PORT` | `16060` | val1 pprof |
-| `LOCALNET_SKIP_BUILD` | `0` | `1` reuses `bin/` from an earlier init of the same `PROXY` mode |
-| `VM_PRIVKEYS` | generated | Vote-manager keys, as in `scripts/init.sh`. When unset, `init` generates one into `$LOCALNET_DIR/vm_privkeys`, or two with `PROXY=1`, since a proxy coordinator action needs two approvals |
+| `LOCALNET_SKIP_BUILD` | `0` | `1` reuses `bin/` from an earlier init |
+| `VM_PRIVKEYS` | generated | Vote-manager keys, as in `scripts/init.sh`. When unset, `init` generates two into `$LOCALNET_DIR/vm_privkeys`, since a proxy coordinator action needs two approvals (see [Proxy delegation](#proxy-delegation)) |
 | `SVOTE_HELPER_API_TOKEN` | empty | Helper `api_token`, as in `scripts/init.sh` |
 | `SVOTE_HELPER_EXPOSE_QUEUE_STATUS` | `true` | Helper `expose_queue_status`. `scripts/init.sh` defaults to `false`; `voter_throughput` polls it |
 | `SVOTE_HELPER_MAX_CONCURRENT_PROOFS_V3` | `2` | Helper proof workers, as in `scripts/init.sh` |
@@ -51,6 +49,6 @@ On top of that, for isolation:
 - `[admin]` stays disabled and its `config_url` points at a closed loopback port;
 - `start` launches svoted with `SVOTE_PIR_URL=disabled` and without `SENTRY_DSN`, `SVOTE_LWD_URLS`, `SVOTE_ZCASH_NETWORK` or `SVOTE_CONFIG_URL`, so no live service is contacted.
 
-## Proxy localnet
+## Proxy delegation
 
-`PROXY=1 make localnet-isolated-init` builds svoted with the proxy delegation gate open. Other repos' end-to-end tests run against it; this repo's own proxy flow is `make test-proxy-e2e`, which needs no localnet. A proxy round and a delegate registration each need two vote-manager approvals, so `PROXY=1` generates two `VM_PRIVKEYS`. Genesis is the same in both modes.
+Other repos' proxy delegation end-to-end tests run against this localnet; this repo's own proxy flow is `make test-proxy-e2e`, which needs no localnet. A proxy round and a delegate registration each need two vote-manager approvals, so `init` generates two `VM_PRIVKEYS`. The vote-manager threshold stays 1, as in `scripts/init.sh`, so every other coordinator action still executes on its proposal.

@@ -11,7 +11,6 @@ LOCALNET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/localnet-isolated/common.sh
 . "$LOCALNET_SCRIPT_DIR/common.sh"
 
-PROXY="${PROXY:-0}"
 LOCALNET_CHAIN_ID="${LOCALNET_CHAIN_ID:-svote-1}"
 LOCALNET_API_PORT="${LOCALNET_API_PORT:-21317}"
 LOCALNET_RPC_PORT="${LOCALNET_RPC_PORT:-36657}"
@@ -25,10 +24,6 @@ HELPER_API_TOKEN="${SVOTE_HELPER_API_TOKEN:-}"
 HELPER_EXPOSE_QUEUE_STATUS="${SVOTE_HELPER_EXPOSE_QUEUE_STATUS:-true}"
 HELPER_MAX_CONCURRENT_PROOFS_V3="${SVOTE_HELPER_MAX_CONCURRENT_PROOFS_V3:-2}"
 
-case "$PROXY" in
-    0 | 1) ;;
-    *) localnet_die "PROXY must be 0 or 1, got '$PROXY'" ;;
-esac
 for setting in LOCALNET_API_PORT LOCALNET_RPC_PORT LOCALNET_P2P_PORT LOCALNET_ABCI_PORT \
     LOCALNET_PROMETHEUS_PORT LOCALNET_GRPC_PORT LOCALNET_GRPC_WEB_PORT LOCALNET_PPROF_PORT; do
     value="${!setting}"
@@ -53,22 +48,16 @@ mkdir -p "$LOCALNET_BIN_DIR" "$LOCALNET_LOG_DIR" "$LOCALNET_PID_DIR"
 INIT_LOG="$LOCALNET_LOG_DIR/init.log"
 : >"$INIT_LOG"
 
-TAGS="$(localnet_build_tags)"
-BUILD_ENV="$LOCALNET_BIN_DIR/build.env"
+TAGS="halo2,redpallas"
 if [ "${LOCALNET_SKIP_BUILD:-0}" = "1" ]; then
     [ -x "$LOCALNET_SVOTED" ] || localnet_die "LOCALNET_SKIP_BUILD=1 but $LOCALNET_SVOTED is missing"
-    grep -qx "PROXY=$PROXY" "$BUILD_ENV" 2>/dev/null \
-        || localnet_die "bin/ was built for another PROXY mode; rebuild without LOCALNET_SKIP_BUILD"
-    localnet_log "reusing $LOCALNET_SVOTED (tags $TAGS)"
+    localnet_log "reusing $LOCALNET_SVOTED"
 else
     localnet_log "building circuits and svoted (tags $TAGS) into $LOCALNET_BIN_DIR"
     # The Makefile's build-ffi recipe, writing to our bin instead of ./svoted.
     # It never runs go install, so ~/go/bin is left alone.
-    rm -f "$BUILD_ENV"
     make -C "$LOCALNET_REPO_ROOT" --no-print-directory build-ffi \
         BINARY="$LOCALNET_SVOTED" FFI_TAGS="$TAGS" BUILD_TAGS="$TAGS"
-    printf 'PROXY=%s\nTAGS=%s\nCOMMIT=%s\n' "$PROXY" "$TAGS" \
-        "$(git -C "$LOCALNET_REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" >"$BUILD_ENV"
 fi
 
 # Every svoted below is ours and runs with a --home under LOCALNET_DIR, so
@@ -189,18 +178,14 @@ UICFG
     fi
 }
 
-localnet_log "initializing chain $LOCALNET_CHAIN_ID in $LOCALNET_DIR (PROXY=$PROXY)"
+localnet_log "initializing chain $LOCALNET_CHAIN_ID in $LOCALNET_DIR"
 
 if [ -z "${VM_PRIVKEYS:-}" ]; then
-    if [ "$PROXY" = "1" ]; then
-        # A proxy coordinator action executes only with two approvals
-        # (contracts-v1 §5.5), so a proxy localnet gets two vote managers.
-        VM_PRIVKEYS="$(openssl rand -hex 32),$(openssl rand -hex 32)"
-        localnet_log "generated two vote-manager keys (VM_PRIVKEYS was unset)"
-    else
-        VM_PRIVKEYS="$(openssl rand -hex 32)"
-        localnet_log "generated a vote-manager key (VM_PRIVKEYS was unset)"
-    fi
+    # A proxy coordinator action executes only with two approvals
+    # (contracts-v1 §5.5), so the localnet gets two vote managers. The
+    # threshold stays 1, so other actions still execute when proposed.
+    VM_PRIVKEYS="$(openssl rand -hex 32),$(openssl rand -hex 32)"
+    localnet_log "generated two vote-manager keys (VM_PRIVKEYS was unset)"
 fi
 export VM_PRIVKEYS
 (umask 077 && printf '%s\n' "$VM_PRIVKEYS" >"$LOCALNET_DIR/vm_privkeys")
@@ -257,7 +242,6 @@ configure_node
 
 cat >"$LOCALNET_ENV_FILE" <<ENV
 # Written by scripts/localnet-isolated/init.sh; start, stop and env read it.
-PROXY=$PROXY
 LOCALNET_CHAIN_ID=$LOCALNET_CHAIN_ID
 LOCALNET_API_PORT=$LOCALNET_API_PORT
 LOCALNET_RPC_PORT=$LOCALNET_RPC_PORT

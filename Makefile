@@ -185,10 +185,10 @@ test-all-ffi: circuits
 # ---------------------------------------------------------------------------
 # Everything lives under LOCALNET_DIR (default ${TMPDIR:-/tmp}/svote-localnet-isolated)
 # on non-default ports, so ~/.svoted*, ~/go/bin and a chain from `make init`
-# are never touched. PROXY=1 builds with -tags proxyenabled.
+# are never touched.
 # docs/localnet-isolated.md lists every variable.
 
-## localnet-isolated-init: Build svoted into $LOCALNET_DIR/bin and init an isolated one-validator localnet (PROXY=1 opens the proxy gate)
+## localnet-isolated-init: Build svoted into $LOCALNET_DIR/bin and init an isolated one-validator localnet
 localnet-isolated-init:
 	bash scripts/localnet-isolated/init.sh
 

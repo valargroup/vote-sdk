@@ -74,15 +74,6 @@ localnet_load_env() {
     . "$LOCALNET_ENV_FILE"
 }
 
-# localnet_build_tags prints the svoted build tags for the PROXY mode.
-localnet_build_tags() {
-    if [ "$PROXY" = "1" ]; then
-        echo "halo2,redpallas,proxyenabled"
-    else
-        echo "halo2,redpallas"
-    fi
-}
-
 # localnet_port_listening reports whether anything listens on TCP PORT.
 localnet_port_listening() {
     lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1

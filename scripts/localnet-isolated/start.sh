@@ -50,4 +50,4 @@ echo "$!" >"$LOCALNET_PID_FILE"
 localnet_log "started val1 (pid $!, REST $LOCALNET_API_PORT, RPC $LOCALNET_RPC_PORT, log $log)"
 
 wait_for_block 2 180
-localnet_log "running (PROXY=$PROXY). Test env: eval \"\$(LOCALNET_DIR=$LOCALNET_DIR bash $LOCALNET_SCRIPT_DIR/env.sh)\""
+localnet_log "running. Test env: eval \"\$(LOCALNET_DIR=$LOCALNET_DIR bash $LOCALNET_SCRIPT_DIR/env.sh)\""

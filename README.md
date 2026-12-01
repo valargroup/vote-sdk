@@ -87,7 +87,7 @@ make test-all-ffi
 make circuits-test
 
 # Rust e2e tests on an isolated localnet that leaves ~/.svoted and ~/go/bin
-# alone (PROXY=1 opens the proxy gate; see docs/localnet-isolated.md)
+# alone (see docs/localnet-isolated.md)
 make localnet-isolated-init localnet-isolated-start
 make localnet-isolated-stop
 ```
