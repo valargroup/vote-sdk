@@ -163,8 +163,6 @@ func (s CryptoReadinessStatus) ready() bool {
 //	POST /shielded-vote/v1/reveal-share           → MsgRevealShare
 //	POST /shielded-vote/v1/proxy-delegation-batch → MsgProxyDelegationBatch
 //
-// The last answers 404 while proxy delegation is dormant.
-//
 // MsgSubmitTally is proposer-only (auto-injected via PrepareProposal) and
 // has no REST endpoint.
 //
@@ -184,7 +182,7 @@ func (h *Handler) RegisterTxRoutes(router *mux.Router) {
 	router.Handle("/shielded-vote/v1/cast-vote-batch", trace(http.HandlerFunc(h.handleCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/delegate-and-cast-vote-batch", trace(http.HandlerFunc(h.handleDelegateAndCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/reveal-share", trace(http.HandlerFunc(h.handleRevealShare))).Methods("POST")
-	router.Handle("/shielded-vote/v1/proxy-delegation-batch", trace(requireProxyEnabled(h.handleProxyDelegationBatch))).Methods("POST")
+	router.Handle("/shielded-vote/v1/proxy-delegation-batch", trace(http.HandlerFunc(h.handleProxyDelegationBatch))).Methods("POST")
 
 	router.Handle("/shielded-vote/v1/snapshot-data/{height}", trace(http.HandlerFunc(h.handleSnapshotData))).Methods("GET")
 
@@ -268,20 +266,6 @@ func (h *Handler) handleProxyDelegationBatch(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable)
-}
-
-// requireProxyEnabled answers 404 instead of calling next unless
-// types.ProxyDelegationEnabled is set, so while dormant every proxy
-// delegation route answers as if it did not exist (contracts-v1 §9). The
-// routes are mounted anyway, so the UI's catch-all never answers them.
-func requireProxyEnabled(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !types.ProxyDelegationEnabled {
-			writeError(w, http.StatusNotFound, "proxy delegation is not enabled")
-			return
-		}
-		next(w, r)
-	}
 }
 
 // handleReadiness exposes the process-local crypto warm-up state for operators

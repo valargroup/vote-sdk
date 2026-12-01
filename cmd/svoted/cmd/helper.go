@@ -306,12 +306,11 @@ func (r *keeperTreeReader) GetRoundInfo(roundID string) (helper.RoundInfo, error
 }
 
 // ValidateShareChoice checks proposal and option membership against the
-// immutable round configuration stored by the vote keeper. With the proxy
-// delegation gate open, proposal 0 is a pool share, which exists only in a
-// proxy round (votetypes.ErrProxyDelegationDisabled otherwise); its delegate
-// index is checked after the commitment, through NextDelegateIndex
-// (docs/proxy-delegation/contracts-v1.md §11.8). While the gate is closed,
-// proposal 0 is out of range, as before.
+// immutable round configuration stored by the vote keeper. Proposal 0 is a
+// pool share, which exists only in a proxy round
+// (votetypes.ErrProxyDelegationDisabled otherwise); its delegate index is
+// checked after the commitment, through NextDelegateIndex
+// (docs/proxy-delegation/contracts-v1.md §11.8).
 func (r *keeperTreeReader) ValidateShareChoice(roundID string, proposalID, voteDecision uint32) error {
 	roundBytes, err := hex.DecodeString(roundID)
 	if err != nil {
@@ -329,7 +328,7 @@ func (r *keeperTreeReader) ValidateShareChoice(roundID string, proposalID, voteD
 	if len(round.Proposals) < int(votetypes.MinProposalID) || len(round.Proposals) > votetypes.MaxProposals {
 		return fmt.Errorf("round has invalid proposal count %d", len(round.Proposals))
 	}
-	if votetypes.ProxyDelegationEnabled && proposalID == votetypes.PoolProposalID {
+	if proposalID == votetypes.PoolProposalID {
 		if !round.GetProxyDelegation().GetEnabled() {
 			return fmt.Errorf("%w: round %s is not a proxy round", votetypes.ErrProxyDelegationDisabled, roundID)
 		}

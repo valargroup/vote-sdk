@@ -11,8 +11,8 @@ import (
 )
 
 // These tests run proposal-0 reveals, pool shares, through the ante
-// (docs/proxy-delegation/contracts-v1.md §5.4): with the gate open the round
-// must be a proxy round (69) and 1 <= d < next_index at reveal time (53),
+// (docs/proxy-delegation/contracts-v1.md §5.4): the round must be a proxy
+// round (69) and 1 <= d < next_index at reveal time (53),
 // before the share nullifier and ZKP3, which are today's. The keeper suite
 // covers the delegate status and DC pause, which the pool check ignores.
 
@@ -51,7 +51,6 @@ func (s *ValidateTestSuite) poolShareWrites() map[string][]byte {
 // RecheckTx and FinalizeBlock without writing, and that outside RecheckTx
 // ZKP3 gets proposal 0, d and the root at the anchor.
 func (s *ValidateTestSuite) TestPoolShareAnteAccepts() {
-	proxytest.SkipUnlessEnabled(s.T())
 	s.setupPoolRevealRound(func(*types.VoteRound) {})
 	before := s.poolShareWrites()
 	for _, m := range s.proxyModes() {
@@ -81,7 +80,6 @@ func (s *ValidateTestSuite) TestPoolShareAnteAccepts() {
 // time (53), the share nullifier (2), then ZKP3 (5), which RecheckTx skips.
 // No check writes.
 func (s *ValidateTestSuite) TestPoolShareAnteCodes() {
-	proxytest.SkipUnlessEnabled(s.T())
 	zkp3 := []string{"zkp3"}
 	spent := func(seed byte) func() {
 		return func() {

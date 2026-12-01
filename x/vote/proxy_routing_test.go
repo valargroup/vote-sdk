@@ -29,10 +29,9 @@ import (
 )
 
 // These tests cover routing (docs/proxy-delegation/contracts-v1.md §5.6). The
-// EndBlock tests run with the gate open (-tags proxyenabled): when routing
-// runs, the buckets it writes, its determinism and how it halts. The
-// RouteProxyPools tests call the keeper directly, with either gate, on an
-// uncached context, so a refusal must write nothing on its own.
+// EndBlock tests cover when routing runs, the buckets it writes, its
+// determinism and how it halts. The RouteProxyPools tests call the keeper
+// directly on an uncached context, so a refusal must write nothing on its own.
 
 // routingEnd is the routed round's vote_end_time.
 const routingEnd uint64 = 1_000_000
@@ -277,14 +276,13 @@ func eventTypes(events sdk.Events) []string {
 	return out
 }
 
-// TestEndBlockRoutesProxyPools checks the hook with the gate open: the
-// block that moves a proxy round from ACTIVE to TALLYING routes its pools
-// into exactly the buckets requireRouted derives, each decrypting to the
-// model, stores pools_routed with the new status, and emits
-// proxy_pools_routed before round_status_change. Earlier blocks route
-// nothing, and later ones never route again.
+// TestEndBlockRoutesProxyPools checks the hook: the block that moves a proxy
+// round from ACTIVE to TALLYING routes its pools into exactly the buckets
+// requireRouted derives, each decrypting to the model, stores pools_routed
+// with the new status, and emits proxy_pools_routed before
+// round_status_change. Earlier blocks route nothing, and later ones never
+// route again.
 func TestEndBlockRoutesProxyPools(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	c := newRoutingChain(t)
 	want := c.seedRoutedRound(false)
 	require.Equal(t, map[[2]uint32]uint64{
@@ -335,7 +333,6 @@ func attributes(event sdk.Event) []sdk.Attribute {
 // their app hashes, ordered events and buckets are identical, and the
 // buckets differ from the unrouted ones.
 func TestEndBlockRoutingIsDeterministic(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	type outcome struct {
 		appHash []byte
 		events  []byte
@@ -361,7 +358,6 @@ func TestEndBlockRoutingIsDeterministic(t *testing.T) {
 // names the round and wraps ErrRoutingCorruptState, and the block is never
 // committed, so the round stays ACTIVE with its buckets unrouted.
 func TestEndBlockHaltsOnCorruptRouting(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	c := newRoutingChain(t)
 	c.seedRoutedRound(false)
 	require.NoError(t, c.block(routingEnd-5, func(ctx sdk.Context) error {
@@ -513,12 +509,11 @@ func (c *routingChain) transitionCtx() sdk.Context {
 }
 
 // BenchmarkEndBlockProxyRouting times the transition block of a proxy round
-// seeded by seedRoutingBenchmark. Each iteration runs EndBlock with the gate
-// open in a cache over the committed IAVL store, as FinalizeBlock does, and
-// discards it. The IAVL store is over an in-memory database.
+// seeded by seedRoutingBenchmark. Each iteration runs EndBlock in a cache
+// over the committed IAVL store, as FinalizeBlock does, and discards it. The
+// IAVL store is over an in-memory database.
 // docs/proxy-delegation/routing-performance.md records its results.
 func BenchmarkEndBlockProxyRouting(b *testing.B) {
-	requireRoutingGate(b)
 	for _, delegates := range []int{1000, 2000} {
 		b.Run(fmt.Sprintf("delegates=%d", delegates), func(b *testing.B) {
 			c := newRoutingChain(b)
@@ -532,13 +527,5 @@ func BenchmarkEndBlockProxyRouting(b *testing.B) {
 				}
 			}
 		})
-	}
-}
-
-// requireRoutingGate fails a routing benchmark built without the
-// proxyenabled tag, where EndBlock never routes and the timings mean nothing.
-func requireRoutingGate(b *testing.B) {
-	if !types.ProxyDelegationEnabled {
-		b.Fatal("routing benchmarks need -tags proxyenabled")
 	}
 }

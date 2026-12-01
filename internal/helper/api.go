@@ -126,9 +126,9 @@ func RegisterRoutesWithQueueSummaryGetters(
 
 // RegisterRoutesWithValidationGetters registers helper routes with production
 // share consistency, exact round choice, commitment, and round status checks,
-// and, once proxy delegation is enabled, the pool share checks of
-// docs/proxy-delegation/contracts-v1.md §11.8 (getNextDelegateIndex). A
-// configured getter that returns nil makes share submission unavailable.
+// and the pool share checks of docs/proxy-delegation/contracts-v1.md §11.8
+// (getNextDelegateIndex). A configured getter that returns nil makes share
+// submission unavailable.
 func RegisterRoutesWithValidationGetters(
 	router *mux.Router,
 	getStore func() *ShareStore,
@@ -290,7 +290,6 @@ func (h *apiHandler) handleSubmitShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.metrics.observeSubmissionStage("field_validation", stageStart, nil)
-	// A pool share passed validatePayload only with the gate open.
 	poolShare := payload.ProposalID == types.PoolProposalID
 
 	stageStart = time.Now()
@@ -840,9 +839,8 @@ func (h *apiHandler) checkDelegateIndex(p *SharePayload) error {
 }
 
 // validatePayload checks required fields and canonicalizes vote_round_id.
-// With the gate open it also accepts a pool share, proposal 0 with a
-// delegate index of at least 1 and no option bound (contracts-v1 §11.8).
-// While it is closed a pool share is malformed, as before.
+// It also accepts a pool share, proposal 0 with a delegate index of at least
+// 1 and no option bound (contracts-v1 §11.8).
 func validatePayload(p *SharePayload) error {
 	if err := validateB64Field(p.SharesHash, 32, "shares_hash"); err != nil {
 		return err
@@ -868,7 +866,7 @@ func validatePayload(p *SharePayload) error {
 	if p.EncShare.ShareIndex > types.MaxShareIndex {
 		return fmt.Errorf("enc_share.share_index must be 0..%d", types.MaxShareIndex)
 	}
-	poolShare := types.ProxyDelegationEnabled && p.ProposalID == types.PoolProposalID
+	poolShare := p.ProposalID == types.PoolProposalID
 	if !poolShare {
 		// Protocol allows up to 8 options per proposal (indices 0-7).
 		// The chain keeper validates the exact range per-proposal.

@@ -86,10 +86,9 @@ func TestKeeperTreeReaderRequiresClosedStatus(t *testing.T) {
 }
 
 // TestKeeperTreeReaderPoolShares checks the production pool share reads
-// (docs/proxy-delegation/contracts-v1.md §11.8): with the gate open, proposal
-// 0 is a valid choice only in a proxy round, whatever the delegate index,
-// which NextDelegateIndex checks after the commitment; while dormant,
-// proposal 0 is out of range as before.
+// (docs/proxy-delegation/contracts-v1.md §11.8): proposal 0 is a valid choice
+// only in a proxy round, whatever the delegate index, which NextDelegateIndex
+// checks after the commitment.
 func TestKeeperTreeReaderPoolShares(t *testing.T) {
 	app := testutil.SetupTestApp(t)
 	roundID := app.SeedVotingSession(testutil.ValidCreateVotingSessionAt(app.Time))
@@ -97,12 +96,8 @@ func TestKeeperTreeReaderPoolShares(t *testing.T) {
 	reader := &keeperTreeReader{app: app.SvoteApp, logger: log.NewNopLogger()}
 
 	err := reader.ValidateShareChoice(roundIDHex, votetypes.PoolProposalID, 1)
-	if votetypes.ProxyDelegationEnabled {
-		require.ErrorIs(t, err, votetypes.ErrProxyDelegationDisabled)
-		require.NotErrorIs(t, err, helper.ErrInvalidRoundChoice)
-	} else {
-		require.ErrorIs(t, err, helper.ErrInvalidRoundChoice)
-	}
+	require.ErrorIs(t, err, votetypes.ErrProxyDelegationDisabled)
+	require.NotErrorIs(t, err, helper.ErrInvalidRoundChoice)
 
 	kv := app.VoteKeeper().OpenKVStore(app.NewUncachedContext(false, cmtproto.Header{}))
 	round, err := app.VoteKeeper().GetVoteRound(kv, roundID)
@@ -110,12 +105,7 @@ func TestKeeperTreeReaderPoolShares(t *testing.T) {
 	round.ProxyDelegation = &votetypes.ProxyDelegationRoundState{Enabled: true}
 	require.NoError(t, app.VoteKeeper().SetVoteRound(kv, round))
 	for _, d := range []uint32{1, 9, 1 << 30} {
-		err := reader.ValidateShareChoice(roundIDHex, votetypes.PoolProposalID, d)
-		if votetypes.ProxyDelegationEnabled {
-			require.NoError(t, err)
-		} else {
-			require.ErrorIs(t, err, helper.ErrInvalidRoundChoice, "dormant, even in a proxy round")
-		}
+		require.NoError(t, reader.ValidateShareChoice(roundIDHex, votetypes.PoolProposalID, d))
 	}
 	require.ErrorIs(t, reader.ValidateShareChoice(roundIDHex, 1, 2), helper.ErrInvalidRoundChoice, "votes are unchanged")
 

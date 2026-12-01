@@ -321,14 +321,13 @@ func (s *ProxyRegistryTestSuite) TestProxyPayloadProposalErrors() {
 	s.Require().ErrorContains(result.err, "must match proposer")
 }
 
-// TestProxyRoundFlagWritesRoundState checks the round the flag creates with
-// the gate open (§3.1, §5.5): the approval floor holds the flagged payload at
-// one approval under threshold 1 and a second manager's approval executes
-// it; field 31 records enabled and pools_routed false; and the round id is the one the same payload gets without the
-// flag, because field 31 is outside the round-id preimage. A round without
-// the flag executes at once and has no field 31.
+// TestProxyRoundFlagWritesRoundState checks the round the flag creates (§3.1,
+// §5.5): the approval floor holds the flagged payload at one approval under
+// threshold 1 and a second manager's approval executes it; field 31 records
+// enabled and pools_routed false; and the round id is the one the same
+// payload gets without the flag, because field 31 is outside the round-id
+// preimage. A round without the flag executes at once and has no field 31.
 func (s *MsgServerTestSuite) TestProxyRoundFlagWritesRoundState() {
-	proxytest.SkipUnlessEnabled(s.T())
 	create := func(flag bool) *types.VoteRound {
 		s.SetupTest()
 		s.seedEligibleValidators(2)

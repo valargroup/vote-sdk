@@ -1,4 +1,4 @@
-//go:build redpallas && proxyenabled
+//go:build redpallas
 
 package ante_test
 

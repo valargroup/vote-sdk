@@ -95,9 +95,6 @@ func (qs queryServer) ProxyDelegateByAddress(goCtx context.Context, req *types.Q
 // unknown round is NotFound, and a known round without ballots has an empty
 // page.
 func (qs queryServer) DelegateBallots(goCtx context.Context, req *types.QueryDelegateBallotsRequest) (*types.QueryDelegateBallotsResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, errProxyDelegationQueryDormant()
-	}
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}

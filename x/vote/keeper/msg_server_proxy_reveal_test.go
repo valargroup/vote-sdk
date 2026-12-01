@@ -16,8 +16,7 @@ import (
 )
 
 // These tests cover the 0x04 handler for pool shares, proposal-0 reveals
-// (docs/proxy-delegation/contracts-v1.md §5.4, §7), with the dormancy gate
-// open.
+// (docs/proxy-delegation/contracts-v1.md §5.4, §7).
 
 // poolRound is the proxy round of the pool share tests.
 var poolRound = bytes.Repeat([]byte{0xD1}, 32)
@@ -38,7 +37,7 @@ func (s *ProxyRegistryTestSuite) setupPoolRound() {
 	s.setRound(proxyRound(poolRound, proxyTestTime))
 }
 
-// deliverReveal runs msg through the enabled 0x04 handler as FinalizeBlock
+// deliverReveal runs msg through the 0x04 handler as FinalizeBlock
 // does: in a cache whose writes and events reach s.ctx only on success.
 func (s *ProxyRegistryTestSuite) deliverReveal(msg *types.MsgRevealShare) error {
 	cacheCtx, write := s.ctx.CacheContext()

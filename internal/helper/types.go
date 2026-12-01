@@ -81,10 +81,10 @@ type RoundStatusChecker func(roundID string) (isActive bool, err error)
 type RoundClosureChecker func(roundID string) (isClosed bool, err error)
 
 // ShareChoiceValidator checks that a proposal and vote decision exist in the
-// authenticated configuration for a voting round. Once proxy delegation is
-// enabled, proposal 0 exists only in a proxy round (otherwise the error wraps
-// types.ErrProxyDelegationDisabled), and its vote decision is a delegate
-// index, checked later (NextDelegateIndexReader, contracts-v1 §11.8).
+// authenticated configuration for a voting round. Proposal 0 exists only in a
+// proxy round (otherwise the error wraps types.ErrProxyDelegationDisabled),
+// and its vote decision is a delegate index, checked later
+// (NextDelegateIndexReader, contracts-v1 §11.8).
 type ShareChoiceValidator func(roundID string, proposalID, voteDecision uint32) error
 
 // NextDelegateIndexReader returns the proxy delegate registry's next_index

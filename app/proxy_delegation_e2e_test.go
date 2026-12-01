@@ -1,4 +1,4 @@
-//go:build halo2 && redpallas && proxyenabled
+//go:build halo2 && redpallas
 
 package app_test
 
@@ -79,8 +79,8 @@ type proxyE2E struct {
 }
 
 // TestProxyDelegationEndToEnd runs the whole proxy delegation flow
-// (docs/proxy-delegation/contracts-v1.md §5) on one in-process app with the
-// gate open: real ZKP2, ZKP3 and ZKP4 proofs, RedPallas signatures, delegate
+// (docs/proxy-delegation/contracts-v1.md §5) on one in-process app: real
+// ZKP2, ZKP3 and ZKP4 proofs, RedPallas signatures, delegate
 // ballots signed by the delegates' accounts, a coordinator retirement, and a
 // 2-of-3 threshold tally; only ZKP1 is mocked. Every proof
 // is made from the Merkle paths the app's own tree gives (testutil/
@@ -93,7 +93,6 @@ type proxyE2E struct {
 // a delegate without a ballot or for shares delegated to an unregistered
 // index. Run it with `make test-proxy-e2e`.
 func TestProxyDelegationEndToEnd(t *testing.T) {
-	require.True(t, types.ProxyDelegationEnabled, "build with the proxyenabled tag")
 	require.False(t, halo2.IsMock, "build with the halo2 tag")
 	require.False(t, redpallas.IsMock, "build with the redpallas tag")
 	started := time.Now()

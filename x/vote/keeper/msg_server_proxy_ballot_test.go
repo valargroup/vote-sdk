@@ -17,8 +17,7 @@ import (
 )
 
 // These tests cover MsgSubmitDelegateBallot
-// (docs/proxy-delegation/contracts-v1.md §5.3, §6, §7) with the dormancy gate
-// open.
+// (docs/proxy-delegation/contracts-v1.md §5.3, §6, §7).
 
 var (
 	// ballotRoundA and ballotRoundB are the rounds of the ballot tests.
@@ -53,7 +52,7 @@ func ballotMsg(account string, roundID []byte, options ...uint32) *types.MsgSubm
 	return &types.MsgSubmitDelegateBallot{Creator: proxytest.Bech32(proxytest.Address(account)), VoteRoundId: roundID, Options: options}
 }
 
-// submit runs msg through the ante's checks and the enabled handler as
+// submit runs msg through the ante's checks and the handler as
 // FinalizeBlock does: in a cache whose writes and events reach s.ctx only on
 // success.
 func (s *ProxyRegistryTestSuite) submit(msg *types.MsgSubmitDelegateBallot) (*types.MsgSubmitDelegateBallotResponse, error) {

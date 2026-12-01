@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
-	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -136,12 +135,10 @@ func (s *MsgServerTestSuite) TestVoteSummaryExcludesPools() {
 	s.Require().Equal(uint64(1), total, "only proposal 2's share")
 }
 
-// TestProposalTallyRejectsPools checks ProposalTally with the gate open
-// (plan OPS-12): proposal 0 and ids above len(proposals) are InvalidArgument
-// and an unknown round is NotFound, so no query reads a pool; a proposal of
-// the round reads as before.
+// TestProposalTallyRejectsPools checks ProposalTally (plan OPS-12): proposal
+// 0 and ids above len(proposals) are InvalidArgument and an unknown round is
+// NotFound, so no query reads a pool; a proposal of the round reads as before.
 func (s *QueryServerTestSuite) TestProposalTallyRejectsPools() {
-	proxytest.SkipUnlessEnabled(s.T())
 	roundID := bytes.Repeat([]byte{0x7B}, 32)
 	kv := s.keeper.OpenKVStore(s.ctx)
 	s.Require().NoError(s.keeper.SetVoteRound(kv, &types.VoteRound{VoteRoundId: roundID, Proposals: pdProposals()}))

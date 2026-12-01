@@ -69,9 +69,6 @@ func (k *Keeper) ValidateSubmitDelegateBallot(ctx context.Context, msg *types.Ms
 // vote_end_time check while the header time is unset after a restart, as
 // ValidateRoundForVoting does; FinalizeBlock always applies it.
 func (k *Keeper) checkSubmitDelegateBallot(ctx sdk.Context, kvStore store.KVStore, msg *types.MsgSubmitDelegateBallot) (*types.ProxyDelegateEntry, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, types.ErrProxyDelegationDisabled
-	}
 	roundID := msg.GetVoteRoundId()
 	round, err := k.GetVoteRound(kvStore, roundID)
 	if errors.Is(err, types.ErrRoundNotFound) {

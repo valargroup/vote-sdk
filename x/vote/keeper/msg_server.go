@@ -33,7 +33,7 @@ func NewMsgServerImpl(keeper *Keeper) types.MsgServer {
 // the VoteRound in PENDING status with a ceremony validator snapshot, and emits
 // an event. The round transitions to ACTIVE when its per-round ceremony
 // confirms. A round with the proxy_delegation flag also gets VoteRound field
-// 31, which callers refuse while proxy delegation is dormant.
+// 31.
 func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types.MsgCreateVotingSession) (*types.MsgCreateVotingSessionResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)

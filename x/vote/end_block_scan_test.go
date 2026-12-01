@@ -27,9 +27,8 @@ import (
 // The state and ordered-event digests were captured from the five-scan EndBlock
 // at c157ca61cda5a34bfb98d6d9eb0aa7f9b8b03a89. Keep phase ordering, including
 // newly ACTIVE rounds waiting one block and newly TALLYING rounds being eligible
-// for the final phase in the same block. The digests are the same with the
-// proxy delegation gate open (-tags proxyenabled): no round here has the proxy
-// flag, so routing changes nothing.
+// for the final phase in the same block. No round here has the proxy flag, so
+// routing changes nothing.
 func TestEndBlockCommittedStateCompatibility(t *testing.T) {
 	expected := map[string][][2]string{
 		"transitions": {

@@ -171,7 +171,6 @@ jobs:
       # of the circuits with the test-only provers, in its own target
       # directory and cache.
       - name: Cache Rust test-provers build
-        if: matrix.gate == 'enabled'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: circuits/target/test-provers
@@ -179,7 +178,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-circuits-test-provers-
       - name: Run proxy delegation end-to-end test
-        if: matrix.gate == 'enabled'
         run: make test-proxy-e2e
 
   test-vc-van-deterministic:

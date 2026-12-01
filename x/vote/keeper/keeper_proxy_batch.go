@@ -15,7 +15,7 @@ import (
 // CheckProxyDelegationBatch runs steps 2 to 5 of the 0x09 ante
 // (docs/proxy-delegation/contracts-v1.md §5.1) in order, with height as the
 // admission height h, without writing state. Every failure reports its
-// registered code (§0). Callers check the dormancy gate and ValidateBasic.
+// registered code (§0). Callers check ValidateBasic.
 func (k *Keeper) CheckProxyDelegationBatch(ctx context.Context, msg *types.MsgProxyDelegationBatch, height uint64) error {
 	roundID := msg.VoteRoundId
 	kvStore := k.OpenKVStore(ctx)

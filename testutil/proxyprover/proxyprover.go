@@ -1,4 +1,4 @@
-//go:build halo2 && redpallas && proxyenabled
+//go:build halo2 && redpallas
 
 // Package proxyprover binds the circuits crate's test-only provers
 // (circuits/src/test_provers.rs) for the proxy delegation end-to-end test.

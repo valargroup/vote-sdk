@@ -106,7 +106,7 @@ type Keeper struct {
 }
 
 // SetCircuitFingerprints publishes the circuit fingerprints ProtocolCapabilities
-// reports once proxy delegation is enabled (contracts-v1 §8). The app calls
+// reports (contracts-v1 §8). The app calls
 // it after verifier warm-up, so a capability query never waits on key
 // generation while holding CometBFT's ABCI lock.
 func (k *Keeper) SetCircuitFingerprints(fingerprints []*types.CircuitFingerprint) {

@@ -19,15 +19,14 @@ import (
 
 	"cosmossdk.io/log"
 
-	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // These tests cover pool shares, proposal_id = 0 with vote_decision = d, at
-// the helper (docs/proxy-delegation/contracts-v1.md §11.8): with the gate
-// open (-tags proxyenabled), the proxy flag is checked with the round choice, the commitment (the
-// DC) next, with an absent leaf a retryable 503, and only then d against
-// next_index, in one registry read.
+// the helper (docs/proxy-delegation/contracts-v1.md §11.8): the proxy flag is
+// checked with the round choice, the commitment (the DC) next, with an absent
+// leaf a retryable 503, and only then d against next_index, in one registry
+// read.
 
 // poolTestNext is next_index in these tests: delegates 1 to 3 exist.
 const poolTestNext = 4
@@ -143,7 +142,6 @@ func requireErrorBody(t *testing.T, w *httptest.ResponseRecorder, status int, co
 // whose delegate is registered is queued like a single-share vote, after one
 // choice read and then one registry read.
 func TestPoolShareAccepted(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	h := newPoolTestHelper(t)
 	h.placeLeaf(types.PoolProposalID, 3)
 	w := h.submit(t, poolPayload(3))
@@ -163,7 +161,6 @@ func TestPoolShareAccepted(t *testing.T) {
 // with the round choice, then the commitment, whose absent leaf is a 503
 // with Retry-After even for an unregistered d, and only then the registry.
 func TestPoolShareRejections(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	for _, c := range []struct {
 		name   string
 		d      uint32
@@ -202,7 +199,6 @@ func TestPoolShareRejections(t *testing.T) {
 // any registry read, and an unavailable or failing registry read is 503 or
 // 500, never delegate_not_found.
 func TestPoolShareOtherFailures(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	t.Run("another commitment at tree_position", func(t *testing.T) {
 		h := newPoolTestHelper(t)
 		h.placeLeaf(types.PoolProposalID, 3)
@@ -228,11 +224,10 @@ func TestPoolShareOtherFailures(t *testing.T) {
 	})
 }
 
-// TestValidatePayloadPoolShares checks validatePayload's proposal-0 branch
-// with the gate open: d needs only to be at least 1, with no option bound,
-// and d = 0 wraps ErrDelegateNotFound after every structural check.
+// TestValidatePayloadPoolShares checks validatePayload's proposal-0 branch: d
+// needs only to be at least 1, with no option bound, and d = 0 wraps
+// ErrDelegateNotFound after every structural check.
 func TestValidatePayloadPoolShares(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	p := poolPayload(types.MaxVoteOptions)
 	require.NoError(t, validatePayload(&p))
 	p = poolPayload(0)

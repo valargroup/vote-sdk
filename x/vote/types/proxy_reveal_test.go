@@ -8,13 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	svtest "github.com/valargroup/vote-sdk/testutil"
-	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // These tests cover MsgRevealShare.ValidateBasic for pool shares
-// (docs/proxy-delegation/contracts-v1.md §5.4) with the gate open, and that
-// the gate leaves vote reveals alone.
+// (docs/proxy-delegation/contracts-v1.md §5.4), and that vote reveals are
+// left alone.
 
 // poolShare returns a well-formed reveal of a pool share for delegate d.
 func poolShare(d uint32) *types.MsgRevealShare {
@@ -24,12 +23,10 @@ func poolShare(d uint32) *types.MsgRevealShare {
 	return msg
 }
 
-// TestRevealShareValidateBasicPoolShares checks that with the gate open a
-// pool share needs vote_decision >= 1 and has no option bound, and keeps the
-// field checks before and after the proposal branch, each failure reporting
-// code 9.
+// TestRevealShareValidateBasicPoolShares checks that a pool share needs
+// vote_decision >= 1 and has no option bound, and keeps the field checks
+// before and after the proposal branch, each failure reporting code 9.
 func TestRevealShareValidateBasicPoolShares(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	for _, d := range []uint32{1, math.MaxUint32} {
 		require.NoError(t, poolShare(d).ValidateBasic(), "d = %d", d)
 	}
@@ -50,8 +47,8 @@ func TestRevealShareValidateBasicPoolShares(t *testing.T) {
 	}
 }
 
-// TestRevealShareValidateBasicVotes checks that the gate leaves a vote
-// reveal's checks, messages and code 1 unchanged.
+// TestRevealShareValidateBasicVotes checks that a vote reveal keeps its
+// checks, messages and code 1.
 func TestRevealShareValidateBasicVotes(t *testing.T) {
 	valid := svtest.ValidRevealShare(proxyTestRoundID, 10, 0x32)
 	require.NoError(t, valid.ValidateBasic())

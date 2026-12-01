@@ -50,9 +50,8 @@ import (
 //	GET /shielded-vote/v1/proxy-delegation-params
 //	GET /shielded-vote/v1/height
 //
-// The last six serve proxy delegation (contracts-v1 §8) and answer 404 while
-// it is dormant. Once it is enabled, "latest" also reports the height its
-// state was read at.
+// The last six serve proxy delegation (contracts-v1 §8). "latest" also
+// reports the height its state was read at.
 func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Context) {
 	qh := &queryHandler{clientCtx: clientCtx}
 	trace := sentry.RouteTracing(true)
@@ -79,12 +78,12 @@ func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Conte
 	router.Handle("/shielded-vote/v1/endorsed-rounds/{id}", trace(http.HandlerFunc(qh.handleEndorsedRounds))).Methods("GET")
 	router.Handle("/shielded-vote/v1/genesis", trace(http.HandlerFunc(qh.handleGenesis))).Methods("GET")
 	router.Handle("/shielded-vote/v1/protocol-capabilities", trace(http.HandlerFunc(qh.handleProtocolCapabilities))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates", trace(requireProxyEnabled(qh.handleProxyDelegates))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(requireProxyEnabled(qh.handleProxyDelegateByAddress))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates/{index}", trace(requireProxyEnabled(qh.handleProxyDelegate))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegate-ballots/{round_id}", trace(requireProxyEnabled(qh.handleDelegateBallots))).Methods("GET")
-	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(requireProxyEnabled(qh.handleProxyDelegationParams))).Methods("GET")
-	router.Handle("/shielded-vote/v1/height", trace(requireProxyEnabled(qh.handleHeight))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates", trace(http.HandlerFunc(qh.handleProxyDelegates))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(http.HandlerFunc(qh.handleProxyDelegateByAddress))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates/{index}", trace(http.HandlerFunc(qh.handleProxyDelegate))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegate-ballots/{round_id}", trace(http.HandlerFunc(qh.handleDelegateBallots))).Methods("GET")
+	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(http.HandlerFunc(qh.handleProxyDelegationParams))).Methods("GET")
+	router.Handle("/shielded-vote/v1/height", trace(http.HandlerFunc(qh.handleHeight))).Methods("GET")
 }
 
 // queryHandler handles query REST endpoints by delegating to the gRPC query
@@ -164,7 +163,7 @@ func (qh *queryHandler) handleCommitmentTreeAtHeight(w http.ResponseWriter, r *h
 }
 
 // handleLatestCommitmentTree serves a round's latest tree state, with
-// block_height once proxy delegation is enabled (latestTreeWithHeight).
+// block_height (latestTreeWithHeight).
 func (qh *queryHandler) handleLatestCommitmentTree(w http.ResponseWriter, r *http.Request) {
 	roundID := parseRoundID(w, r)
 	if roundID == nil {
@@ -180,16 +179,12 @@ func (qh *queryHandler) handleLatestCommitmentTree(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if !types.ProxyDelegationEnabled {
-		writeProtoJSON(w, resp)
-		return
-	}
 	writeProtoJSON(w, latestTreeWithHeight{QueryLatestTreeResponse: resp, BlockHeight: strconv.FormatInt(height, 10)})
 }
 
-// latestTreeWithHeight is the latest-tree body once proxy delegation is
-// enabled: today's body plus block_height, the committed height the state
-// was read at (contracts-v1 §8).
+// latestTreeWithHeight is the latest-tree body: the query's response plus
+// block_height, the committed height the state was read at (contracts-v1
+// §8).
 type latestTreeWithHeight struct {
 	*types.QueryLatestTreeResponse
 	BlockHeight string `json:"block_height"`

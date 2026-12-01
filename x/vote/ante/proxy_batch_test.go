@@ -19,7 +19,7 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// These tests run 0x09 batches through the ante with the dormancy gate open
+// These tests run 0x09 batches through the ante
 // (docs/proxy-delegation/contracts-v1.md §5.1): what the ante adds to
 // keeper.CheckProxyDelegationBatch, whose order the keeper suite covers. That
 // is ValidateBasic first, the signatures and proofs after every state check
@@ -216,7 +216,6 @@ func newProxyVerifiers(sigFailAt int, zkpFail ...string) (*proxySigVerifier, *pr
 // without a registration, pass CheckTx, RecheckTx and FinalizeBlock without
 // writing.
 func (s *ValidateTestSuite) TestProxyBatchAnteAcceptsValidBatch() {
-	proxytest.SkipUnlessEnabled(s.T())
 	s.setupProxyBatchRound(func(*types.VoteRound) {})
 	before := s.proxyBatchWrites()
 	for _, registration := range []bool{false, true} {
@@ -237,7 +236,6 @@ func (s *ValidateTestSuite) TestProxyBatchAnteAcceptsValidBatch() {
 // ante answers the earlier check's registered code in CheckTx and
 // FinalizeBlock. RecheckTx runs steps 1 to 5 and skips steps 6 to 8.
 func (s *ValidateTestSuite) TestProxyBatchAnteCodes() {
-	proxytest.SkipUnlessEnabled(s.T())
 	kv := func() storeSetter { return storeSetter{s} }
 	for _, c := range []struct {
 		name         string
@@ -311,7 +309,6 @@ func (w storeSetter) fillTree(room uint64) {
 // 1 from the ante options, whatever the header height says, including 0
 // just after a restart.
 func (s *ValidateTestSuite) TestProxyBatchAnteAdmissionHeight() {
-	proxytest.SkipUnlessEnabled(s.T())
 	s.setupProxyBatchRound(func(*types.VoteRound) {})
 	msg := proxyAnteBatch(1, false)
 	msg.ExpiryHeight = 101
@@ -358,7 +355,6 @@ func (s *ValidateTestSuite) TestProxyBatchAnteAdmissionHeight() {
 // anchor height, 0 with a registration; and the ZKP1 check comes after
 // every signature and before any ZKP4.
 func (s *ValidateTestSuite) TestProxyBatchAnteRootChain() {
-	proxytest.SkipUnlessEnabled(s.T())
 	s.setupProxyBatchRound(func(*types.VoteRound) {})
 	singleLeafRoot := func(leaf []byte) []byte {
 		root, err := votetree.SingleLeafRoot(leaf)
@@ -407,7 +403,6 @@ func (s *ValidateTestSuite) TestProxyBatchAnteRootChain() {
 // under its r_vpk over D1 computed with the context's chain id, and that a
 // registration's SpendAuth signature is over its TX1 sighash instead.
 func (s *ValidateTestSuite) TestProxyBatchAnteSignsD1() {
-	proxytest.SkipUnlessEnabled(s.T())
 	s.setupProxyBatchRound(func(*types.VoteRound) {})
 	msg := proxyAnteBatch(2, true)
 	msg.Dcs[1].RVpk = svtest.ValidRevealShare(proxyAnteRound, 1, 7).EncShare[:32] // another valid point

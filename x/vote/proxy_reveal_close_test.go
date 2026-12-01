@@ -1,5 +1,3 @@
-//go:build proxyenabled
-
 package vote_test
 
 import (

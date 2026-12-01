@@ -25,8 +25,7 @@ import (
 )
 
 // These tests run the 0x09 handler (docs/proxy-delegation/contracts-v1.md
-// §5.2) with the dormancy gate open, so they run only under -tags
-// proxyenabled.
+// §5.2).
 
 const (
 	// proxyBatchHeight is the suite's block height.
@@ -47,10 +46,8 @@ type ProxyBatchTestSuite struct {
 	msgServer types.MsgServer
 }
 
-// TestProxyBatchTestSuite runs the 0x09 handler suite, which needs the gate
-// open.
+// TestProxyBatchTestSuite runs the 0x09 handler suite.
 func TestProxyBatchTestSuite(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	suite.Run(t, new(ProxyBatchTestSuite))
 }
 

@@ -738,8 +738,7 @@ All byte fields are hex-encoded in the JSON.  Required fields:
 --proxy-delegation creates a proxy delegation round. The chain then executes
 the action only with at least two coordinator approvals, or the coordinator
 threshold if that is higher, so never in the proposing transaction, even at
-threshold 1. Until proxy delegation is enabled, the chain rejects a flagged
-session. The flag is set only on the command line, never in the file.
+threshold 1. The flag is set only on the command line, never in the file.
 
 Example:
   {

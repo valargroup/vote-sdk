@@ -18,7 +18,7 @@ import (
 // reveal's vote_decision (ErrDelegateNotFound). Delegate status and
 // proxy_dc_paused are ignored, so a suspended or retired delegate's pool
 // still fills, and an index registered after the round was created counts.
-// Callers check the dormancy gate, ValidateBasic and ValidateRoundForVoting.
+// Callers check ValidateBasic and ValidateRoundForVoting.
 func (k *Keeper) CheckPoolReveal(ctx context.Context, msg *types.MsgRevealShare) error {
 	kvStore := k.OpenKVStore(ctx)
 	round, err := k.GetVoteRound(kvStore, msg.VoteRoundId)
@@ -39,7 +39,7 @@ func (k *Keeper) CheckPoolReveal(ctx context.Context, msg *types.MsgRevealShare)
 }
 
 // revealPoolShare applies a proposal-0 reveal (contracts-v1 §5.4): it re-runs
-// ValidateBasic with the gate open, the round check and CheckPoolReveal, then
+// ValidateBasic, the round check and CheckPoolReveal, then
 // spends the share nullifier, adds enc_share to Pool[d] at
 // TallyKey(round, 0, d), counts it at ShareCountKey(round, 0, d) and emits
 // reveal_pool_share, never reveal_share. Every failure reports its

@@ -28,8 +28,8 @@ import (
 )
 
 // These tests cover the proxy delegation REST routes
-// (docs/proxy-delegation/contracts-v1.md §8) with the gate open: the batch
-// submission endpoint and the queries.
+// (docs/proxy-delegation/contracts-v1.md §8): the batch submission endpoint
+// and the queries.
 
 const proxyRouteTestChainID = "svote-proxy-route-test"
 
@@ -117,12 +117,11 @@ func cometExpectingTx(t *testing.T, tag byte, want proto.Message, result string)
 	return comet
 }
 
-// TestProxyDelegationBatchRoute checks POST /proxy-delegation-batch with the
-// gate open: canonical decoding, a 0x09 broadcast, and a body that always
-// carries codespace and batch_digest, D1 with expiry_height = 0 under the
-// node's chain id.
+// TestProxyDelegationBatchRoute checks POST /proxy-delegation-batch:
+// canonical decoding, a 0x09 broadcast, and a body that always carries
+// codespace and batch_digest, D1 with expiry_height = 0 under the node's chain
+// id.
 func TestProxyDelegationBatchRoute(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	batch := proxyBatchForRouteTest()
 	digest, err := types.ComputeProxyDelegationBatchDigest(proxyRouteTestChainID, batch)
 	require.NoError(t, err)
@@ -159,7 +158,6 @@ func TestProxyDelegationBatchRoute(t *testing.T) {
 // batch endpoint decodes canonically and run ValidateBasic, answering
 // 400 without a broadcast.
 func TestProxySubmissionRoutesRejectNonCanonicalOrInvalidBodies(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	comet := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("an invalid body was broadcast")
 	}))
@@ -184,10 +182,10 @@ func TestProxySubmissionRoutesRejectNonCanonicalOrInvalidBodies(t *testing.T) {
 	}
 }
 
-// TestProxyQueryRoutes checks the query routes with the gate open: each
-// maps its path and parameters onto its gRPC request, writes the response as
-// snake_case JSON with entry addresses as sv1 strings, and maps NotFound to
-// 404 and InvalidArgument to 400.
+// TestProxyQueryRoutes checks the query routes: each maps its path and
+// parameters onto its gRPC request, writes the response as snake_case JSON
+// with entry addresses as sv1 strings, and maps NotFound to 404 and
+// InvalidArgument to 400.
 func TestProxyQueryRoutes(t *testing.T) {
 	address := proxytest.Bech32(proxytest.Address("alice"))
 	roundID := bytes.Repeat([]byte{0x01}, 32)

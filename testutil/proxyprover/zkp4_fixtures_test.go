@@ -1,4 +1,4 @@
-//go:build halo2 && redpallas && proxyenabled && proxyfixtures
+//go:build halo2 && redpallas && proxyfixtures
 
 package proxyprover_test
 

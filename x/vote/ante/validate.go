@@ -82,7 +82,7 @@ func ValidateVoteTx(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper
 		return validateProxyDelegationBatch(ctx, batch, k, opts, observation)
 	}
 	var pool *types.MsgRevealShare
-	if reveal, ok := msg.(*types.MsgRevealShare); ok && types.ProxyDelegationEnabled && reveal.ProposalId == types.PoolProposalID {
+	if reveal, ok := msg.(*types.MsgRevealShare); ok && reveal.ProposalId == types.PoolProposalID {
 		pool = reveal
 		// A pool share reports the registered code of every failure
 		// (contracts-v1 §0), which the shared checks below hide by
@@ -232,16 +232,11 @@ func admissionHeight(ctx context.Context, opts ValidateOpts) (uint64, error) {
 }
 
 // validateProxyDelegationBatch runs the 0x09 ante (contracts-v1 §5.1) in
-// order: the dormancy gate, ValidateBasic, keeper.CheckProxyDelegationBatch
-// at the admission height, then, except in RecheckTx, every DC's signature
-// over D1, the registration's own checks and the ZKP4 proofs. Every failure
-// reports its registered code (§0).
+// order: ValidateBasic, keeper.CheckProxyDelegationBatch at the admission
+// height, then, except in RecheckTx, every DC's signature over D1, the
+// registration's own checks and the ZKP4 proofs. Every failure reports its
+// registered code (§0).
 func validateProxyDelegationBatch(ctx context.Context, msg *types.MsgProxyDelegationBatch, k *keeper.Keeper, opts ValidateOpts, observation *verificationObservation) error {
-	// Proxy delegation is dormant (§9), so its gate precedes every other
-	// check.
-	if !types.ProxyDelegationEnabled {
-		return types.ErrProxyDelegationDisabled
-	}
 	if err := observation.observe("basic_validation", msg.ValidateBasic); err != nil {
 		return errorsmod.Wrap(err, "basic validation failed")
 	}

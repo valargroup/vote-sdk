@@ -238,7 +238,7 @@ func (s *QueryServerTestSuite) TestProposalTally_EmptyRoundID() {
 }
 
 // storeTallyRound stores a round with pdProposals' two proposals, which
-// ProposalTally needs once proxy delegation is enabled.
+// ProposalTally needs.
 func (s *QueryServerTestSuite) storeTallyRound(roundID []byte) {
 	s.Require().NoError(s.keeper.SetVoteRound(s.keeper.OpenKVStore(s.ctx), &types.VoteRound{VoteRoundId: roundID, Proposals: pdProposals()}))
 }

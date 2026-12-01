@@ -5,7 +5,6 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/valargroup/vote-sdk/testutil/proxytest"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -20,11 +19,10 @@ func testCircuitFingerprints() []*types.CircuitFingerprint {
 }
 
 // TestProtocolCapabilities_ProxyDelegationOn checks capability fields 4 and 5
-// with the gate open (docs/proxy-delegation/contracts-v1.md §8): version 1,
+// (docs/proxy-delegation/contracts-v1.md §8): version 1,
 // and the fingerprints the app published, none before it has. Fields 1-3 are
 // unchanged.
 func (s *QueryServerTestSuite) TestProtocolCapabilities_ProxyDelegationOn() {
-	proxytest.SkipUnlessEnabled(s.T())
 	queries := s.queryServer
 	query := func() *types.QueryProtocolCapabilitiesResponse {
 		resp, err := queries.ProtocolCapabilities(s.ctx, &types.QueryProtocolCapabilitiesRequest{})

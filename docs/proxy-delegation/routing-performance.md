@@ -4,7 +4,7 @@ Routing (contracts-v1 §5.6, `x/vote/keeper/keeper_proxy_routing.go`) runs in th
 
 ## Benchmark
 
-`BenchmarkEndBlockProxyRouting` (`x/vote/proxy_routing_test.go`) times that block on an IAVL store over an in-memory database, for a round of 50 proposals of 8 options with a direct vote in every bucket and delegates that each have a pool and a ballot. Run it with `-tags proxyenabled`; without the tag it fails, since EndBlock never routes. These are medians of `-benchmem -benchtime=3x -count=3` on an Apple M3 Ultra with Go 1.24.3, per transition, measured on 2026-11-16.
+`BenchmarkEndBlockProxyRouting` (`x/vote/proxy_routing_test.go`) times that block on an IAVL store over an in-memory database, for a round of 50 proposals of 8 options with a direct vote in every bucket and delegates that each have a pool and a ballot. These are medians of `-benchmem -benchtime=3x -count=3` on an Apple M3 Ultra with Go 1.24.3, per transition, measured on 2026-11-16.
 
 | Delegates | Time | Allocated | Allocations |
 |---|---|---|---|

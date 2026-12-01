@@ -234,14 +234,13 @@ func (msg *MsgDelegateAndCastVoteBatch) ValidateBasic() error {
 	return nil
 }
 
-// ValidateBasic performs stateless validation for MsgRevealShare. With the
-// gate open it also accepts a pool share: proposal_id 0 with a delegate index
-// of at least 1 as vote_decision and no option bound
-// (docs/proxy-delegation/contracts-v1.md §5.4). A pool share's failures
-// report their registered code (§0).
+// ValidateBasic performs stateless validation for MsgRevealShare. It also
+// accepts a pool share: proposal_id 0 with a delegate index of at least 1 as
+// vote_decision and no option bound (docs/proxy-delegation/contracts-v1.md
+// §5.4). A pool share's failures report their registered code (§0).
 func (msg *MsgRevealShare) ValidateBasic() error {
 	err := msg.validateBasic()
-	if ProxyDelegationEnabled && msg.ProposalId == PoolProposalID {
+	if msg.ProposalId == PoolProposalID {
 		return SurfaceRegisteredCode(err)
 	}
 	return err
@@ -255,7 +254,7 @@ func (msg *MsgRevealShare) validateBasic() error {
 	if len(msg.EncShare) != 64 {
 		return fmt.Errorf("%w: enc_share must be 64 bytes (ElGamal ciphertext), got %d", ErrInvalidField, len(msg.EncShare))
 	}
-	if ProxyDelegationEnabled && msg.ProposalId == PoolProposalID {
+	if msg.ProposalId == PoolProposalID {
 		// Index 0 is never assigned (contracts-v1 §3.2).
 		if msg.VoteDecision == 0 {
 			return fmt.Errorf("%w: a pool share's vote_decision is a delegate index, at least 1", ErrInvalidField)
