@@ -42,17 +42,6 @@ func ProxyDelegationV1Vectors() []byte {
 	return bytes.Clone(proxyDelegationV1VectorsJSON)
 }
 
-//go:embed testdata/proxy_delegation_circuit_v1.json
-var proxyDelegationCircuitV1VectorsJSON []byte
-
-// ProxyDelegationCircuitV1Vectors returns a copy of vote-sdk's subset of the
-// proxy delegation circuit vectors (contracts-v1 §13): the zkp4_instance
-// section the FFI's packing test reads, byte for byte as voting-circuits'
-// test-vectors/proxy_delegation_circuit_v1.json holds it.
-func ProxyDelegationCircuitV1Vectors() []byte {
-	return bytes.Clone(proxyDelegationCircuitV1VectorsJSON)
-}
-
 var delegationTX1EffectsTemplate = func() []byte {
 	var fixture struct {
 		TX1Effects string `json:"tx1_effects"`
