@@ -13,8 +13,8 @@ import (
 )
 
 // These tests cover MsgRevealShare.ValidateBasic for pool shares
-// (docs/proxy-delegation/contracts-v1.md §5.4) with the gate open, and the
-// gate's effect on vote reveals.
+// (docs/proxy-delegation/contracts-v1.md §5.4) with the gate open, and that
+// the gate leaves vote reveals alone.
 
 // poolShare returns a well-formed reveal of a pool share for delegate d.
 func poolShare(d uint32) *types.MsgRevealShare {
@@ -51,8 +51,7 @@ func TestRevealShareValidateBasicPoolShares(t *testing.T) {
 }
 
 // TestRevealShareValidateBasicVotes checks that the gate leaves a vote
-// reveal's checks and messages unchanged: while dormant each failure reports
-// code 1, and with the gate open its registered code.
+// reveal's checks, messages and code 1 unchanged.
 func TestRevealShareValidateBasicVotes(t *testing.T) {
 	valid := svtest.ValidRevealShare(proxyTestRoundID, 10, 0x32)
 	require.NoError(t, valid.ValidateBasic())
@@ -69,10 +68,6 @@ func TestRevealShareValidateBasicVotes(t *testing.T) {
 			c.mutate(msg)
 			err := msg.ValidateBasic()
 			require.EqualError(t, err, c.err)
-			if types.ProxyDelegationEnabled {
-				requireInvalidField(t, err, "")
-				return
-			}
 			require.ErrorIs(t, err, types.ErrInvalidField)
 			_, code, _ := errorsmod.ABCIInfo(err, false)
 			require.Equal(t, uint32(1), code)
