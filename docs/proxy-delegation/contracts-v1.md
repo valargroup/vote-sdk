@@ -446,7 +446,7 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 - For `proposal_id = 0`, the helper checks `vote_decision ≥ 1` and skips today's `vote_decision < 8` bound. It verifies the commitment first, then checks the index.
 - **Client handling.** A wallet reads these answers as it reads any helper answer: a 422 is that helper's definite failure, and a 503 `leaf_not_found` is an unknown outcome that a later re-post reconciles. An unknown outcome counts only at a helper still in the configured fleet.
-- **Hand-off.** zcash_voting's `docs/helper_submission_invariants.md` gives when a DC share is handed off, and how the wallet tracks, tops up and resends a DC's shares from its batch's landing.
+- **Hand-off.** A DC share is handed off once its reveal is confirmed or at least one helper definitely accepted it. An unknown outcome alone doesn't count, and an acceptance from a helper that later leaves the fleet still does. From its batch's landing, background tracking tops each share up to its target, confirms its reveal and resends one no helper reveals. zcash_voting's `docs/helper_submission_invariants.md` gives the details.
 
 ### 11.10 Finding a delegate
 
@@ -600,7 +600,7 @@ The types mean the same across repos:
 - **A choice** is `{delegate_index, percent_bps, handle, address}`, filled from what the user picked: the delegate's index, its share in basis points, and the handle and address the wallet showed for it. A wallet picks 1 to 8 delegates. The choices' shares total at most 10,000, and the rest is kept for the user's own vote.
 - **Delegation is final and once per round.** A second allocation in a round is refused.
 - **Stages.** A delegation is `Preparing`, `Submitting`, `Included`, `HandedOff` or `NotCounted`.
-  - A DC is `HandedOff` once every share is definitely accepted by its helpers (§11.8), even while an immediate share 0 awaits its reveal.
+  - A DC share is handed off once its reveal is confirmed or at least one helper definitely accepted it, as a vote's delivery is judged (§11.8). A DC is `HandedOff` once every share is, even while an immediate share 0 awaits its reveal.
   - After close, only a handed-off DC counts, and its stage stays `HandedOff`; any other is `NotCounted`. A pending share 0 reveal after close doesn't change the stage; it only gates the job's completion.
   - A delegation spanning bundles is `NotCounted` if any of its DCs is, otherwise its least-advanced DC's stage.
 - **The delegate's ballot** shows as `NoBallotYet`, `Submitted`, `Counted` or `NotCounted`.
@@ -620,7 +620,7 @@ The types mean the same across repos:
 | Ballots (weight) | The weight unit: one ballot is 12,500,000 zatoshi (0.125 ZEC). `W` and `w` count these. Distinct from the existing `OptionSummary.ballot_count`, which counts revealed shares |
 | Routing | Adding each counted pool into its delegate ballot's options at the tally transition (§5.6) |
 | Live entry | An entry that is ACTIVE or SUSPENDED (§3.3) |
-| Handed off | Every share of a DC definitely accepted by its helpers (§11.8) |
+| Handed off | A DC share whose reveal is confirmed or that at least one helper definitely accepted, as a vote's delivery is judged; a DC once every share is (§11.8) |
 | Last-moment window | The final `min(40% of the round, 6 h)` before `vote_end_time`; layout 1 is used inside it |
 | Wallet list | One wallet's signed list of curated delegates (§12.3) |
 | Registry cache | The wallet's unproven copy of the whole on-chain registry (§11.10) |
