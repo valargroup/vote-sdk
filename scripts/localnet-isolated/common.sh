@@ -25,11 +25,13 @@ if [ -d "$(dirname "$LOCALNET_DIR")" ]; then
 fi
 LOCALNET_BIN_DIR="$LOCALNET_DIR/bin"
 LOCALNET_SVOTED="$LOCALNET_BIN_DIR/svoted"
-LOCALNET_CREATE_VAL_TX="$LOCALNET_BIN_DIR/create-val-tx"
 LOCALNET_ENV_FILE="$LOCALNET_DIR/localnet.env"
 LOCALNET_MARKER="$LOCALNET_DIR/.svote-localnet-isolated"
 LOCALNET_LOG_DIR="$LOCALNET_DIR/logs"
 LOCALNET_PID_DIR="$LOCALNET_DIR/pids"
+# The one validator's home and pid file.
+LOCALNET_HOME="$LOCALNET_DIR/val1"
+LOCALNET_PID_FILE="$LOCALNET_PID_DIR/val1.pid"
 LOCALNET_DENOM="usvote"
 
 # localnet_log prints one progress line with the localnet prefix.
@@ -63,33 +65,13 @@ localnet_require_safe_dir() {
 }
 
 # localnet_load_env loads the settings init.sh recorded, so start, stop and
-# test act on the chain that exists rather than on the caller's environment.
+# env act on the chain that exists rather than on the caller's environment.
 localnet_load_env() {
     localnet_require_safe_dir
     [ -f "$LOCALNET_ENV_FILE" ] \
         || localnet_die "no localnet at $LOCALNET_DIR; run make localnet-isolated-init first"
     # shellcheck disable=SC1090
     . "$LOCALNET_ENV_FILE"
-}
-
-# localnet_range prints FROM to TO, one per line, and nothing when FROM > TO,
-# where BSD seq would count down.
-localnet_range() {
-    local i="$1"
-    while [ "$i" -le "$2" ]; do
-        echo "$i"
-        i=$((i + 1))
-    done
-}
-
-# localnet_port prints a validator's port: BASE plus (INDEX - 1) strides.
-localnet_port() {
-    echo $(( $1 + ($2 - 1) * LOCALNET_PORT_STRIDE ))
-}
-
-# localnet_home prints the home directory of validator INDEX.
-localnet_home() {
-    echo "$LOCALNET_DIR/val$1"
 }
 
 # localnet_build_tags prints the svoted build tags for the PROXY mode.
@@ -106,46 +88,23 @@ localnet_port_listening() {
     lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
 }
 
-# localnet_validator_ports prints every port validator INDEX listens on.
-localnet_validator_ports() {
-    local base
-    for base in "$LOCALNET_API_PORT" "$LOCALNET_RPC_PORT" "$LOCALNET_P2P_PORT" \
-        "$LOCALNET_ABCI_PORT" "$LOCALNET_PROMETHEUS_PORT" "$LOCALNET_GRPC_PORT" \
-        "$LOCALNET_GRPC_WEB_PORT" "$LOCALNET_PPROF_PORT"; do
-        localnet_port "$base" "$1"
-    done
-}
-
-# localnet_pid_of prints the pid of validator INDEX when the process recorded
-# in its pid file is still our svoted for that home, and fails otherwise. The
+# localnet_pid prints the validator's pid when the process recorded in its
+# pid file is still our svoted for our home, and fails otherwise. The
 # command-line check keeps a recycled pid from ever naming someone else's
 # process.
-localnet_pid_of() {
-    local index="$1"
-    local pid_file="$LOCALNET_PID_DIR/val$index.pid"
+localnet_pid() {
     local pid command
-    [ -f "$pid_file" ] || return 1
-    pid="$(cat "$pid_file")"
+    [ -f "$LOCALNET_PID_FILE" ] || return 1
+    pid="$(cat "$LOCALNET_PID_FILE")"
     case "$pid" in
         '' | *[!0-9]*) return 1 ;;
     esac
     command="$(ps -p "$pid" -o command= 2>/dev/null || true)"
     case "$command" in
-        "$LOCALNET_SVOTED start --home $(localnet_home "$index")"*)
+        "$LOCALNET_SVOTED start --home $LOCALNET_HOME"*)
             echo "$pid"
             return 0
             ;;
     esac
-    return 1
-}
-
-# localnet_any_running reports whether any validator of this localnet runs.
-localnet_any_running() {
-    local i
-    for i in $(localnet_range 1 "$LOCALNET_VALIDATORS"); do
-        if localnet_pid_of "$i" >/dev/null; then
-            return 0
-        fi
-    done
     return 1
 }

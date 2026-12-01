@@ -8,8 +8,7 @@ LOCALNET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$LOCALNET_SCRIPT_DIR/common.sh"
 localnet_load_env
 
-HOME1="$(localnet_home 1)"
-API1="http://127.0.0.1:$(localnet_port "$LOCALNET_API_PORT" 1)"
+API="http://127.0.0.1:$LOCALNET_API_PORT"
 
 # emit prints one shell-quoted export line.
 emit() {
@@ -19,11 +18,11 @@ emit() {
 # The tests run `svoted` from PATH to sign, so ours must come first.
 # shellcheck disable=SC2016  # $PATH must expand when the output is eval'd
 printf 'export PATH=%q:"$PATH"\n' "$LOCALNET_BIN_DIR"
-emit SVOTE_API_URL "$API1"
-emit HELPER_SERVER_URL "$API1"
-emit SVOTE_NODE_URL "tcp://127.0.0.1:$(localnet_port "$LOCALNET_RPC_PORT" 1)"
-emit SVOTE_HOME "$HOME1"
-emit SVOTE_PALLAS_PK_PATH "$HOME1/pallas.pk"
+emit SVOTE_API_URL "$API"
+emit HELPER_SERVER_URL "$API"
+emit SVOTE_NODE_URL "tcp://127.0.0.1:$LOCALNET_RPC_PORT"
+emit SVOTE_HOME "$LOCALNET_HOME"
+emit SVOTE_PALLAS_PK_PATH "$LOCALNET_HOME/pallas.pk"
 emit SVOTE_CHAIN_ID "$LOCALNET_CHAIN_ID"
 emit VM_PRIVKEYS "$(cat "$LOCALNET_DIR/vm_privkeys")"
 emit HELPER_API_TOKEN "$LOCALNET_HELPER_API_TOKEN"

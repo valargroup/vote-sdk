@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Builds svoted into $LOCALNET_DIR/bin and initializes an isolated localnet of
-# LOCALNET_VALIDATORS validators under $LOCALNET_DIR, with every port moved off
-# the defaults. Genesis follows scripts/init.sh (one validator) and
-# scripts/init_multi.sh (several): vote managers from VM_PRIVKEYS, the
-# vote_funding pool, Pallas keys, the per-round EA key path and the helper
-# section. start.sh registers validators 2..N once the chain runs, as CI
-# does.
+# Builds svoted into $LOCALNET_DIR/bin and initializes an isolated
+# one-validator localnet under $LOCALNET_DIR, with every port moved off the
+# defaults. Genesis follows scripts/init.sh: vote managers from VM_PRIVKEYS,
+# the vote_funding pool, the Pallas key, the per-round EA key path and the
+# helper section.
 #
 # Settings are documented in common.sh and docs/localnet-isolated.md.
 
@@ -14,7 +12,6 @@ LOCALNET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$LOCALNET_SCRIPT_DIR/common.sh"
 
 PROXY="${PROXY:-0}"
-LOCALNET_VALIDATORS="${LOCALNET_VALIDATORS:-1}"
 LOCALNET_CHAIN_ID="${LOCALNET_CHAIN_ID:-svote-1}"
 LOCALNET_API_PORT="${LOCALNET_API_PORT:-21317}"
 LOCALNET_RPC_PORT="${LOCALNET_RPC_PORT:-36657}"
@@ -24,7 +21,6 @@ LOCALNET_PROMETHEUS_PORT="${LOCALNET_PROMETHEUS_PORT:-36660}"
 LOCALNET_GRPC_PORT="${LOCALNET_GRPC_PORT:-19090}"
 LOCALNET_GRPC_WEB_PORT="${LOCALNET_GRPC_WEB_PORT:-19091}"
 LOCALNET_PPROF_PORT="${LOCALNET_PPROF_PORT:-16060}"
-LOCALNET_PORT_STRIDE="${LOCALNET_PORT_STRIDE:-100}"
 HELPER_API_TOKEN="${SVOTE_HELPER_API_TOKEN:-}"
 HELPER_EXPOSE_QUEUE_STATUS="${SVOTE_HELPER_EXPOSE_QUEUE_STATUS:-true}"
 HELPER_MAX_CONCURRENT_PROOFS_V3="${SVOTE_HELPER_MAX_CONCURRENT_PROOFS_V3:-2}"
@@ -33,13 +29,8 @@ case "$PROXY" in
     0 | 1) ;;
     *) localnet_die "PROXY must be 0 or 1, got '$PROXY'" ;;
 esac
-case "$LOCALNET_VALIDATORS" in
-    [1-9]) ;;
-    *) localnet_die "LOCALNET_VALIDATORS must be 1 to 9, got '$LOCALNET_VALIDATORS'" ;;
-esac
 for setting in LOCALNET_API_PORT LOCALNET_RPC_PORT LOCALNET_P2P_PORT LOCALNET_ABCI_PORT \
-    LOCALNET_PROMETHEUS_PORT LOCALNET_GRPC_PORT LOCALNET_GRPC_WEB_PORT LOCALNET_PPROF_PORT \
-    LOCALNET_PORT_STRIDE; do
+    LOCALNET_PROMETHEUS_PORT LOCALNET_GRPC_PORT LOCALNET_GRPC_WEB_PORT LOCALNET_PPROF_PORT; do
     value="${!setting}"
     case "$value" in
         '' | *[!0-9]*) localnet_die "$setting must be a number, got '$value'" ;;
@@ -49,7 +40,7 @@ done
 localnet_require_safe_dir
 if [ -f "$LOCALNET_ENV_FILE" ]; then
     # Check with the recorded settings: a running chain may use other ports.
-    if (localnet_load_env && localnet_any_running); then
+    if (localnet_load_env && localnet_pid >/dev/null); then
         localnet_die "the localnet in $LOCALNET_DIR is running; run make localnet-isolated-stop first"
     fi
 fi
@@ -68,9 +59,6 @@ if [ "${LOCALNET_SKIP_BUILD:-0}" = "1" ]; then
     [ -x "$LOCALNET_SVOTED" ] || localnet_die "LOCALNET_SKIP_BUILD=1 but $LOCALNET_SVOTED is missing"
     grep -qx "PROXY=$PROXY" "$BUILD_ENV" 2>/dev/null \
         || localnet_die "bin/ was built for another PROXY mode; rebuild without LOCALNET_SKIP_BUILD"
-    if [ "$LOCALNET_VALIDATORS" -gt 1 ] && [ ! -x "$LOCALNET_CREATE_VAL_TX" ]; then
-        localnet_die "LOCALNET_SKIP_BUILD=1 but $LOCALNET_CREATE_VAL_TX is missing"
-    fi
     localnet_log "reusing $LOCALNET_SVOTED (tags $TAGS)"
 else
     localnet_log "building circuits and svoted (tags $TAGS) into $LOCALNET_BIN_DIR"
@@ -79,18 +67,15 @@ else
     rm -f "$BUILD_ENV"
     make -C "$LOCALNET_REPO_ROOT" --no-print-directory build-ffi \
         BINARY="$LOCALNET_SVOTED" FFI_TAGS="$TAGS" BUILD_TAGS="$TAGS"
-    (cd "$LOCALNET_REPO_ROOT" && go build -o "$LOCALNET_CREATE_VAL_TX" ./scripts/create-val-tx)
     printf 'PROXY=%s\nTAGS=%s\nCOMMIT=%s\n' "$PROXY" "$TAGS" \
         "$(git -C "$LOCALNET_REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)" >"$BUILD_ENV"
 fi
 
 # Every svoted below is ours and runs with a --home under LOCALNET_DIR, so
 # none writes its default config to ~/.svoted. scripts/_genesis_accounts_lib.sh
-# reads BINARY and GENESIS_LIB_HOME, and create-val-tx and the e2e tests find
-# svoted on PATH.
+# reads BINARY and GENESIS_LIB_HOME.
 BINARY="$LOCALNET_SVOTED"
-GENESIS_LIB_HOME="$(localnet_home 1)"
-export PATH="$LOCALNET_BIN_DIR:$PATH"
+GENESIS_LIB_HOME="$LOCALNET_HOME"
 # shellcheck source=scripts/_genesis_accounts_lib.sh
 . "$LOCALNET_REPO_ROOT/scripts/_genesis_accounts_lib.sh"
 # shellcheck source=scripts/_vote_manager_keys_lib.sh
@@ -111,40 +96,25 @@ patch_file() {
     rm -f "$1.bak"
 }
 
-# configure_node moves validator INDEX's listeners onto its ports, points the
-# vote API and helper at this node, and adds the helper and UI sections that
-# scripts/init.sh adds. PEERS is the persistent_peers value.
+# configure_node moves the validator's listeners onto the localnet's ports,
+# points the vote API and helper at this node, and adds the helper and UI
+# sections that scripts/init.sh adds.
 configure_node() {
-    local index="$1"
-    local peers="$2"
-    local home
-    home="$(localnet_home "$index")"
+    local home="$LOCALNET_HOME"
     local config_toml="$home/config/config.toml"
     local app_toml="$home/config/app.toml"
-    local api rpc p2p abci prometheus grpc grpc_web pprof
-    api="$(localnet_port "$LOCALNET_API_PORT" "$index")"
-    rpc="$(localnet_port "$LOCALNET_RPC_PORT" "$index")"
-    p2p="$(localnet_port "$LOCALNET_P2P_PORT" "$index")"
-    abci="$(localnet_port "$LOCALNET_ABCI_PORT" "$index")"
-    prometheus="$(localnet_port "$LOCALNET_PROMETHEUS_PORT" "$index")"
-    grpc="$(localnet_port "$LOCALNET_GRPC_PORT" "$index")"
-    grpc_web="$(localnet_port "$LOCALNET_GRPC_WEB_PORT" "$index")"
-    pprof="$(localnet_port "$LOCALNET_PPROF_PORT" "$index")"
+    local api="$LOCALNET_API_PORT" rpc="$LOCALNET_RPC_PORT" p2p="$LOCALNET_P2P_PORT"
+    local abci="$LOCALNET_ABCI_PORT" prometheus="$LOCALNET_PROMETHEUS_PORT"
+    local grpc="$LOCALNET_GRPC_PORT" grpc_web="$LOCALNET_GRPC_WEB_PORT" pprof="$LOCALNET_PPROF_PORT"
 
-    # CometBFT listeners, bound to loopback. PEX stays off so these nodes only
-    # ever dial each other.
+    # CometBFT listeners, bound to loopback. PEX stays off so the node never
+    # dials anyone.
     patch_file "$config_toml" "s|^laddr = \"tcp://127.0.0.1:26657\"|laddr = \"tcp://127.0.0.1:${rpc}\"|"
     patch_file "$config_toml" "s|^laddr = \"tcp://0.0.0.0:26656\"|laddr = \"tcp://127.0.0.1:${p2p}\"|"
     patch_file "$config_toml" "s|^proxy_app = \"tcp://127.0.0.1:26658\"|proxy_app = \"tcp://127.0.0.1:${abci}\"|"
     patch_file "$config_toml" "s|^prometheus_listen_addr = \":26660\"|prometheus_listen_addr = \"127.0.0.1:${prometheus}\"|"
     patch_file "$config_toml" "s|^pprof_laddr = \"localhost:6060\"|pprof_laddr = \"localhost:${pprof}\"|"
     patch_file "$config_toml" "s|^pex = true|pex = false|"
-    patch_file "$config_toml" "s|^persistent_peers = \".*\"|persistent_peers = \"${peers}\"|"
-    if [ "$LOCALNET_VALIDATORS" -gt 1 ]; then
-        # As scripts/init_multi.sh: every node shares 127.0.0.1.
-        patch_file "$config_toml" 's/^addr_book_strict = true/addr_book_strict = false/'
-        patch_file "$config_toml" 's/^allow_duplicate_ip = false/allow_duplicate_ip = true/'
-    fi
 
     # app.toml as scripts/init.sh writes it, on this node's ports.
     patch_file "$app_toml" 's/^minimum-gas-prices = ""/minimum-gas-prices = "0usvote"/'
@@ -215,11 +185,11 @@ UICFG
     # broadcast into, a chain started from scripts/init.sh.
     if grep -HnE '^[^#]*:(1317|26656|26657|26658|26660|9090|9091|6060)"' \
         "$config_toml" "$app_toml"; then
-        localnet_die "validator $index still has a default port; see the lines above"
+        localnet_die "the validator still has a default port; see the lines above"
     fi
 }
 
-localnet_log "initializing $LOCALNET_VALIDATORS validator(s), chain $LOCALNET_CHAIN_ID, in $LOCALNET_DIR (PROXY=$PROXY)"
+localnet_log "initializing chain $LOCALNET_CHAIN_ID in $LOCALNET_DIR (PROXY=$PROXY)"
 
 if [ -z "${VM_PRIVKEYS:-}" ]; then
     if [ "$PROXY" = "1" ]; then
@@ -236,22 +206,11 @@ export VM_PRIVKEYS
 (umask 077 && printf '%s\n' "$VM_PRIVKEYS" >"$LOCALNET_DIR/vm_privkeys")
 parse_vm_privkeys
 
-if [ "$LOCALNET_VALIDATORS" -gt 1 ]; then
-    # scripts/init_multi.sh's local stakes: val1 holds enough that it and any
-    # one other validator keep more than two thirds of the power.
-    VAL1_STAKE="20000000${LOCALNET_DENOM}"
-else
-    VAL1_STAKE="10000000${LOCALNET_DENOM}"
-fi
-JOINER_BALANCE="10000000${LOCALNET_DENOM}"
+VAL1_STAKE="10000000${LOCALNET_DENOM}"
 
-for i in $(localnet_range 1 "$LOCALNET_VALIDATORS"); do
-    home="$(localnet_home "$i")"
-    run_logged "$BINARY" init "val$i" --chain-id "$LOCALNET_CHAIN_ID" --home "$home"
-    run_logged "$BINARY" keys add validator --keyring-backend test --home "$home"
-done
-
-HOME1="$(localnet_home 1)"
+HOME1="$LOCALNET_HOME"
+run_logged "$BINARY" init val1 --chain-id "$LOCALNET_CHAIN_ID" --home "$HOME1"
+run_logged "$BINARY" keys add validator --keyring-backend test --home "$HOME1"
 GENESIS="$HOME1/config/genesis.json"
 VAL1_ADDR="$("$BINARY" keys show validator -a --keyring-backend test --home "$HOME1")"
 VAL1_VALOPER="$("$BINARY" keys show validator --bech val -a --keyring-backend test --home "$HOME1")"
@@ -268,11 +227,6 @@ done
 
 run_logged "$BINARY" genesis add-genesis-account "$VAL1_ADDR" "$VAL1_STAKE" \
     --keyring-backend test --home "$HOME1"
-for i in $(localnet_range 2 "$LOCALNET_VALIDATORS"); do
-    addr="$("$BINARY" keys show validator -a --keyring-backend test --home "$(localnet_home "$i")")"
-    run_logged "$BINARY" genesis add-genesis-account "$addr" "$JOINER_BALANCE" \
-        --keyring-backend test --home "$HOME1"
-done
 run_logged genesis_add_module_funding_account "$GENESIS" vote_funding "$LOCALNET_DENOM" \
     "1000000000${LOCALNET_DENOM}"
 
@@ -280,8 +234,8 @@ run_logged "$BINARY" genesis gentx validator "$VAL1_STAKE" --chain-id "$LOCALNET
     --keyring-backend test --home "$HOME1"
 run_logged "$BINARY" genesis collect-gentxs --home "$HOME1"
 
-# The genesis validator is bonded at genesis, so its Pallas key is seeded into
-# vote genesis; validators 2..N register theirs through create-val-tx.
+# The validator is bonded at genesis, so its Pallas key is seeded into vote
+# genesis.
 run_logged "$BINARY" pallas-keygen --home "$HOME1"
 PALLAS_PK_B64="$(base64 <"$HOME1/pallas.pk" | tr -d '\n')"
 VOTE_MANAGER_JSON="$(printf '%s\n' "${VOTE_MANAGER_ADDRS[@]}" | jq -R . | jq -s .)"
@@ -299,29 +253,11 @@ jq --argjson vms "$VOTE_MANAGER_JSON" \
     "$GENESIS" >"$GENESIS.tmp" && mv "$GENESIS.tmp" "$GENESIS"
 run_logged "$BINARY" genesis validate-genesis --home "$HOME1"
 
-NODE_IDS=()
-for i in $(localnet_range 1 "$LOCALNET_VALIDATORS"); do
-    NODE_IDS+=("$("$BINARY" comet show-node-id --home "$(localnet_home "$i")")")
-done
-for i in $(localnet_range 1 "$LOCALNET_VALIDATORS"); do
-    home="$(localnet_home "$i")"
-    if [ "$i" -gt 1 ]; then
-        cp "$GENESIS" "$home/config/genesis.json"
-        run_logged "$BINARY" pallas-keygen --home "$home"
-    fi
-    peers=""
-    for j in $(localnet_range 1 "$LOCALNET_VALIDATORS"); do
-        [ "$j" -eq "$i" ] && continue
-        peer="${NODE_IDS[$((j - 1))]}@127.0.0.1:$(localnet_port "$LOCALNET_P2P_PORT" "$j")"
-        peers="${peers:+$peers,}$peer"
-    done
-    configure_node "$i" "$peers"
-done
+configure_node
 
 cat >"$LOCALNET_ENV_FILE" <<ENV
-# Written by scripts/localnet-isolated/init.sh; start, stop, env and test read it.
+# Written by scripts/localnet-isolated/init.sh; start, stop and env read it.
 PROXY=$PROXY
-LOCALNET_VALIDATORS=$LOCALNET_VALIDATORS
 LOCALNET_CHAIN_ID=$LOCALNET_CHAIN_ID
 LOCALNET_API_PORT=$LOCALNET_API_PORT
 LOCALNET_RPC_PORT=$LOCALNET_RPC_PORT
@@ -331,7 +267,6 @@ LOCALNET_PROMETHEUS_PORT=$LOCALNET_PROMETHEUS_PORT
 LOCALNET_GRPC_PORT=$LOCALNET_GRPC_PORT
 LOCALNET_GRPC_WEB_PORT=$LOCALNET_GRPC_WEB_PORT
 LOCALNET_PPROF_PORT=$LOCALNET_PPROF_PORT
-LOCALNET_PORT_STRIDE=$LOCALNET_PORT_STRIDE
 LOCALNET_HELPER_API_TOKEN=$HELPER_API_TOKEN
 ENV
 
