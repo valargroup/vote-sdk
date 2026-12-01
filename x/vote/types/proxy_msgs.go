@@ -30,7 +30,7 @@ func (msg *MsgProxyDelegationBatch) ValidateBasic() error {
 	}
 	if msg.Registration != nil {
 		// MsgDelegateVote's checks wrap with fmt, which hides the code.
-		if err := msg.Registration.validateBasic(); err != nil {
+		if err := msg.Registration.ValidateBasic(); err != nil {
 			return errorsmod.Wrapf(ErrInvalidField, "registration: %v", err)
 		}
 		if !bytes.Equal(msg.Registration.VoteRoundId, msg.VoteRoundId) {

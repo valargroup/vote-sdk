@@ -18,9 +18,8 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   it, with `MsgSetDelegateStatus` (`set-delegate-status retire`). The
   registry is served by index and `sv1` address. With the gate closed
   every new tag, message, payload, query and REST route answers as if it did
-  not exist, and existing failures keep their codes. Clients may now
-  send `X-Svote-Codespace: 1` on `/tx/{hash}` to get `codespace` in the
-  answer; without the header the body is unchanged.
+  not exist. Clients may now send `X-Svote-Codespace: 1` on `/tx/{hash}` to
+  get `codespace` in the answer; without the header the body is unchanged.
 
 - Send less to Sentry. Helper and chain REST events are named by their route
   template, such as `/shielded-vote/v1/share-status/{roundId}/{nullifier}`,

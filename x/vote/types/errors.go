@@ -1,7 +1,6 @@
 package types
 
 import (
-	stderrors "errors"
 	"fmt"
 
 	"cosmossdk.io/errors"
@@ -107,40 +106,3 @@ func (e *CommitmentRootUnavailableError) Error() string {
 func (e *CommitmentRootUnavailableError) Unwrap() error {
 	return ErrInvalidProof
 }
-
-// SurfaceRegisteredCode returns err reporting the ABCI code and codespace of
-// the first registered error in its Go error chain, with err's message and
-// chain unchanged. ABCIInfo follows Cause, not Unwrap, so a registered error
-// wrapped with fmt.Errorf reports code 1 (docs/proxy-delegation/contracts-v1.md
-// §0). An error that already reports a registered code, or holds none, is
-// returned unchanged.
-func SurfaceRegisteredCode(err error) error {
-	if err == nil {
-		return nil
-	}
-	if codespace, _, _ := errors.ABCIInfo(err, false); codespace != errors.UndefinedCodespace {
-		return err
-	}
-	var registered *errors.Error
-	if !stderrors.As(err, &registered) {
-		return err
-	}
-	return &registeredCodeError{err: err, code: registered}
-}
-
-// registeredCodeError is err reporting code's ABCI code; see
-// SurfaceRegisteredCode.
-type registeredCodeError struct {
-	err  error
-	code *errors.Error
-}
-
-// Error returns the wrapped error's message.
-func (e *registeredCodeError) Error() string { return e.err.Error() }
-
-// Unwrap returns the wrapped error, so errors.Is and errors.As see its chain.
-func (e *registeredCodeError) Unwrap() error { return e.err }
-
-// Cause returns the registered error whose code and codespace ABCIInfo
-// reports.
-func (e *registeredCodeError) Cause() error { return e.code }

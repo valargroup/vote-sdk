@@ -21,8 +21,8 @@ Section numbers are stable, so code can cite them as `contracts-v1 §N`. A numbe
 - Wallet list signatures (§12.3) are Ed25519, verified with ZIP-215 rules: CometBFT `crypto/ed25519` in Go, `ed25519-zebra` or `ed25519-consensus` in Rust. The chain verifies no Ed25519 signature.
 
 **Errors surface their registered code.** `cosmossdk.io/errors` derives the ABCI code by following `Cause()`, not Go's `Unwrap()`, so an error wrapped with `fmt.Errorf("%w", ...)` reports code 1 in codespace `undefined`. So:
-- every error reachable from 0x09, the delegate ballot and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare;
-- from activation the vote ante reports the registered code of every vote-transaction failure, including 0x02 to 0x07 and `MsgSubmitTally`. For example a spent nullifier is code 2, and 0x04's missing-root error is code 5. A failed tx's code feeds CometBFT's `LastResultsHash`, so this is gated by `ProxyDelegationEnabled` and changes only at the v1.7.0 halt. While dormant those failures keep code 1;
+- every error reachable from 0x09, the delegate ballot and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare. Where one of them reaches a shared vote helper that wraps with `fmt`, its own path surfaces the code;
+- 0x02 to 0x07 and `MsgSubmitTally` keep the codes they return today, mostly code 1;
 - tests assert the numeric code and codespace of every error in §6, on each path that raises it.
 
 **Codes over REST.** A wallet keys every 0x09 rule on the pair (codespace, code), so `sdk` code 2 (`ErrTxDecode`) is not a spent nullifier, and sends `X-Svote-Codespace: 1` on a batch's `/tx/{hash}` lookups. It reads a delegation or cast rejection on its code alone. Deployed clients parse a submission's `BroadcastResult` and the `/tx/{hash}` body strictly, so `codespace` is added compatibly:
@@ -352,7 +352,7 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 - the new payloads and the round flag;
 - capability fields 4 and 5;
 - the new REST routes and fields (§8);
-- any change to existing validation, including the registered result codes of §0 and the tree bound of §5.1.
+- the tree bound of §5.1.
 
 Standard-transaction decoding is not gated: registering the new Msgs and adding `MsgCreateVotingSession` field 12 lets a dormant binary decode transactions that an older binary rejects, so their result codes and gas differ. The whitelist admits the delegate ballot, whose ante checks and handler answer 69 while dormant. That is safe only because dormant code never runs beside an older binary on a live chain: v1.7.0 activates at a halt between rounds. While dormant, the new handlers reject and the keeper refuses the round flag.
 
