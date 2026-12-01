@@ -587,16 +587,6 @@ int32_t sv_generate_share_reveal(
  */
 int32_t sv_warm_verifier_caches(void);
 
-/*
- * Warm the helper's ZKP #3 prover: the share reveal keys and the prepared
- * commitment tables a long-lived prover can use.
- *
- * Returns:
- *    0  on success.
- *   -6  if key generation fails or panics.
- */
-int32_t sv_warm_share_reveal_prover(void);
-
 /* -----------------------------------------------------------------------
  * Ironwood note commitment tree root extraction
  * ----------------------------------------------------------------------- */

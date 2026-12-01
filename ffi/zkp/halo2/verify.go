@@ -43,9 +43,9 @@ func rustLastError() string {
 
 // WarmVerifierCaches initializes the deterministic Halo2 params and keys of
 // the four circuits the chain verifies, without verifying a proof. It builds
-// no proving tables, which a verifier never uses (see WarmShareRevealProver
-// for the helper's prover). Use this during process readiness warm-up so the
-// first live transaction does not pay the cold-cache cost.
+// no proving tables, which a verifier never uses. Use this during process
+// readiness warm-up so the first live transaction does not pay the
+// cold-cache cost.
 //
 // The Rust side stores these artifacts in OnceLocks, so repeated calls are
 // cheap after the first successful warm-up.

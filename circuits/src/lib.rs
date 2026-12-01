@@ -58,8 +58,8 @@ pub mod vote_proof {
 pub mod share_reveal {
     pub use voting_circuits::share_reveal::{
         create_share_reveal_proof, domain_tag_share_spend, share_nullifier_hash,
-        share_reveal_cached_keys, share_reveal_params, share_reveal_proving_key,
-        warm_share_reveal_keys, Circuit, Instance, K,
+        share_reveal_cached_keys, share_reveal_params, share_reveal_proving_key, Circuit, Instance,
+        K,
     };
 
     pub mod builder {

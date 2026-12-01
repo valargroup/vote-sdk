@@ -1114,8 +1114,7 @@ pub unsafe extern "C" fn sv_circuit_fingerprints(out_ptr: *mut u8, out_len: usiz
 /// transaction stays off the cold-cache path. It goes through the cached-key
 /// accessors that verification itself reads, not the `warm_*_keys` helpers,
 /// which since voting-circuits 0.12.1 also build proving tables a verifier
-/// never uses; the helper's ZKP #3 prover warms its tables with
-/// [`sv_warm_share_reveal_prover`]. Each circuit warms on its own thread, so
+/// never uses. Each circuit warms on its own thread, so
 /// readiness is bounded by the slowest keygen rather than the sum of all four.
 ///
 /// # Returns
@@ -1187,31 +1186,6 @@ pub extern "C" fn sv_warm_verifier_caches() -> i32 {
         Ok(code) => code,
         Err(_) => {
             set_ffi_error("sv_warm_verifier_caches: internal panic");
-            -6
-        }
-    }
-}
-
-/// Warm the helper's ZKP #3 prover: the share reveal keys and the prepared
-/// commitment tables a long-lived prover can use (`warm_share_reveal_keys`).
-/// Only a node that runs the helper calls it.
-///
-/// # Returns
-/// * `0` on success.
-/// * `-6` if key generation fails or panics.
-#[no_mangle]
-pub extern "C" fn sv_warm_share_reveal_prover() -> i32 {
-    match std::panic::catch_unwind(share_reveal::warm_share_reveal_keys) {
-        Ok(Ok(())) => 0,
-        Ok(Err(e)) => {
-            set_ffi_error(format!(
-                "sv_warm_share_reveal_prover: warm-up failed: {:?}",
-                e
-            ));
-            -6
-        }
-        Err(_) => {
-            set_ffi_error("sv_warm_share_reveal_prover: internal panic");
             -6
         }
     }

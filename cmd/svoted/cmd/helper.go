@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"time"
 
 	"cosmossdk.io/log"
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
@@ -21,7 +20,6 @@ import (
 	"github.com/valargroup/vote-sdk/ffi/sharetracking"
 	"github.com/valargroup/vote-sdk/ffi/votecommitment"
 	"github.com/valargroup/vote-sdk/ffi/votetree"
-	"github.com/valargroup/vote-sdk/ffi/zkp/halo2"
 	"github.com/valargroup/vote-sdk/internal/helper"
 	votetypes "github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -110,19 +108,6 @@ func helperPostSetup(
 
 		// Set helper on the app so RegisterAPIRoutes can register HTTP routes.
 		(*svoteApp).SetHelper(h)
-
-		// The node's verifier warm-up builds no proving tables, so this
-		// helper warms its own ZKP #3 prover. A failure only leaves the first
-		// proof on the cold path.
-		g.Go(func() error {
-			start := time.Now()
-			if err := halo2.WarmShareRevealProver(); err != nil {
-				logger.Error("share reveal prover warm-up failed", "duration_ms", time.Since(start).Milliseconds(), "error", err)
-				return nil
-			}
-			logger.Info("share reveal prover warm-up completed", "duration_ms", time.Since(start).Milliseconds())
-			return nil
-		})
 
 		// Start the background processor in the errgroup.
 		// Close the store after the processor exits to avoid
