@@ -1,7 +1,8 @@
 // Package delegateid holds the canonical forms of a proxy delegate's account
 // address and X handle (docs/proxy-delegation/contracts-v1.md §2.5). The
-// chain's validation and the config tooling share it, and it imports nothing
-// from the vote module, so the tooling builds without the circuits library.
+// chain's validation and the admin server share it, and it imports nothing
+// from the vote module, so the admin server builds without the circuits
+// library.
 package delegateid
 
 import (
