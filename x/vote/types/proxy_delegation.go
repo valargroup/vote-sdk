@@ -21,9 +21,9 @@ const ProxyDelegationVersion uint32 = 1
 // TallyKey(round, 0, d) (contracts-v1 §3.2, §5.4, §10).
 const PoolProposalID uint32 = 0
 
-// ProxyMaxTreePosition is the largest leaf index any append may fill once
-// proxy delegation is enabled, since every round's vote commitment tree has
-// depth 24 (contracts-v1 §5.1 step 5).
+// ProxyMaxTreePosition is the largest leaf index a 0x09 batch may fill,
+// since every round's vote commitment tree has depth 24 (contracts-v1 §5.1
+// step 5).
 const ProxyMaxTreePosition uint64 = 1<<24 - 1
 
 // DelegateAddressLen is the length of a delegate's account address.

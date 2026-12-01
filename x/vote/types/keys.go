@@ -79,8 +79,7 @@ const MaxProofSize = 15 * 1024
 
 // MaxTreePosition is the largest valid commitment tree leaf index.
 // The tree uses zero-based uint32 leaf addressing (depth-24 Poseidon Merkle tree),
-// so valid positions are 0..2^32-1. Appends stop at ProxyMaxTreePosition
-// once proxy delegation is enabled.
+// so valid positions are 0..2^32-1.
 const MaxTreePosition = (1 << 32) - 1
 
 // MaxCommitmentLeavesPerResponse caps paginated CommitmentLeaves responses.
