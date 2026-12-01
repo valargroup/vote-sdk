@@ -347,8 +347,7 @@ message MsgApproveCoordinatorActionResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Proxy delegation (docs/proxy-delegation/contracts-v1.md §2). Dormant until
-// ProxyDelegationEnabled is set (§9).
+// Proxy delegation (docs/proxy-delegation/contracts-v1.md §2).
 // ---------------------------------------------------------------------------
 
 // ProxyDelegationAction is one DC of a 0x09 batch.

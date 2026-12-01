@@ -31,9 +31,6 @@ func (k *Keeper) retireProxyDelegate(kvStore store.KVStore, entry *types.ProxyDe
 // that passed ValidateBasic (contracts-v1 §5.3). Delegate ballots are not
 // accepted yet (errDelegateBallotsNotAccepted).
 func (k *Keeper) ValidateSubmitDelegateBallot(context.Context, *types.MsgSubmitDelegateBallot) error {
-	if !types.ProxyDelegationEnabled {
-		return types.ErrProxyDelegationDisabled
-	}
 	return errDelegateBallotsNotAccepted()
 }
 

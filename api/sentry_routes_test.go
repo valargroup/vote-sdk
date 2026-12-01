@@ -19,10 +19,10 @@ import (
 )
 
 // TestSentryEventsCarryRouteTemplates requests every REST route, the proxy
-// delegation routes among them (open under -tags proxyenabled), with one raw
-// delegate index in every path variable, the query and the body. It fails if
-// an event Sentry would receive carries that index, or a request URL other
-// than its route template (plan PRV-6).
+// delegation routes among them, with one raw delegate index in every path
+// variable, the query and the body. It fails if an event Sentry would receive
+// carries that index, or a request URL other than its route template (plan
+// PRV-6).
 func TestSentryEventsCarryRouteTemplates(t *testing.T) {
 	transport := sentrytest.Capture(t)
 	comet := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {

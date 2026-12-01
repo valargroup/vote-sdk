@@ -531,7 +531,6 @@ address is the delegate's sv1 account address, handle its X handle in
 lowercase, and proof-id the id of the X post whose whole text is
 "zcash-vote-delegate v1 <address>". Coordinators check the post by hand before
 approving. The action executes only with at least two coordinator approvals.
-Until proxy delegation is enabled, the chain rejects it as unsupported.
 
 Example:
   svoted tx vote propose-register-delegate sv1... alice 1790000000000000000 --from mykey`,
@@ -569,8 +568,7 @@ func CmdSetProxyDelegationPause() *cobra.Command {
 
 true pauses new proxy delegation batches and false resumes them. The rest of
 the params stays as it is, and delegate registrations and ballots are not
-affected. The action executes only with at least two coordinator approvals.
-Until proxy delegation is enabled, the chain rejects it as unsupported.`,
+affected. The action executes only with at least two coordinator approvals.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			clientCtx, err := client.GetClientTxContext(cmd)
@@ -615,8 +613,7 @@ Flags:
               compromised, 3 legal, 4 coordinator review, 99 other.
 
 Every delegate is updated, or none is. The action executes only with at
-least two coordinator approvals. Until proxy delegation is enabled, the chain
-rejects it as unsupported.
+least two coordinator approvals.
 
 Example:
   svoted tx vote set-delegate-status suspend --delegate 17 --reason 1 --from mykey`,

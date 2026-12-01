@@ -167,9 +167,8 @@ func (ms msgServer) ApproveCoordinatorAction(goCtx context.Context, msg *types.M
 // maybeExecuteCoordinatorAction executes action.Payload when the action has
 // enough current coordinator approvals: the policy threshold, raised to
 // types.MinProxyCoordinatorApprovals for the payloads requiresProxyApprovalFloor
-// names while proxy delegation is enabled. It mutates action in place. The
-// return value is true only when this call executed the payload and marked the
-// action executed.
+// names. It mutates action in place. The return value is true only when this
+// call executed the payload and marked the action executed.
 func (ms msgServer) maybeExecuteCoordinatorAction(goCtx context.Context, action *types.CoordinatorAction) (bool, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	if coordinatorActionExpired(ctx, action) {
@@ -184,7 +183,7 @@ func (ms msgServer) maybeExecuteCoordinatorAction(goCtx context.Context, action 
 	if count < threshold {
 		return false, nil
 	}
-	if types.ProxyDelegationEnabled && count < types.MinProxyCoordinatorApprovals {
+	if count < types.MinProxyCoordinatorApprovals {
 		floored, err := requiresProxyApprovalFloor(action.Payload)
 		if err != nil {
 			return false, err
@@ -243,13 +242,9 @@ func (ms msgServer) currentCoordinatorApprovalCount(goCtx context.Context, appro
 // validateCoordinatorPayload checks that the proposed payload is one of the
 // coordinator controlled actions and that it is valid before an action ID is
 // allocated. For creator based messages, the embedded creator must match the
-// proposer. While types.ProxyDelegationEnabled is false, the proxy delegation
-// payloads are unsupported (contracts-v1 §9). The proxy round flag is refused
-// whatever the gate, since proxy rounds are not supported yet.
+// proposer. The proxy round flag is refused, since proxy rounds are not
+// supported yet.
 func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *anypb.Any, proposer string) error {
-	if !types.ProxyDelegationEnabled && isProxyDelegationPayload(payload) {
-		return errUnsupportedCoordinatorPayload(payload)
-	}
 	switch coordinatorPayloadType(payload) {
 	case coordinatorActionPayloadTypes.createVotingSession:
 		msg := &types.MsgCreateVotingSession{}
@@ -336,18 +331,14 @@ func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *a
 		}
 		return validatePayloadCreator(msg.Creator, proposer)
 	default:
-		return errUnsupportedCoordinatorPayload(payload)
+		return fmt.Errorf("%w: %s", types.ErrUnsupportedCoordinatorAction, payload.GetTypeUrl())
 	}
 }
 
 // executeCoordinatorPayload runs the already approved payload. Callers must
 // perform proposer, expiry, and threshold checks before reaching this helper.
-// While types.ProxyDelegationEnabled is false, the proxy delegation payloads
-// are unsupported and the round flag is refused, as at proposal.
+// The proxy round flag is refused, as at proposal.
 func (ms msgServer) executeCoordinatorPayload(goCtx context.Context, payload *anypb.Any, _ []string) error {
-	if !types.ProxyDelegationEnabled && isProxyDelegationPayload(payload) {
-		return errUnsupportedCoordinatorPayload(payload)
-	}
 	switch coordinatorPayloadType(payload) {
 	case coordinatorActionPayloadTypes.createVotingSession:
 		msg := &types.MsgCreateVotingSession{}
@@ -413,14 +404,8 @@ func (ms msgServer) executeCoordinatorPayload(goCtx context.Context, payload *an
 		}
 		return ms.executeSetDelegateStatus(goCtx, msg)
 	default:
-		return errUnsupportedCoordinatorPayload(payload)
+		return fmt.Errorf("%w: %s", types.ErrUnsupportedCoordinatorAction, payload.GetTypeUrl())
 	}
-}
-
-// errUnsupportedCoordinatorPayload is the answer to a payload type the
-// coordinator flow does not support.
-func errUnsupportedCoordinatorPayload(payload *anypb.Any) error {
-	return fmt.Errorf("%w: %s", types.ErrUnsupportedCoordinatorAction, payload.GetTypeUrl())
 }
 
 // isProxyDelegationPayload reports whether payload is one of the proxy

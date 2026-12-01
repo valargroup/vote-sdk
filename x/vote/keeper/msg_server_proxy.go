@@ -8,14 +8,13 @@ import (
 
 // ProxyDelegationBatch handles MsgProxyDelegationBatch, tag 0x09
 // (docs/proxy-delegation/contracts-v1.md §5.2). Batches are not accepted
-// yet, so it is ErrProxyDelegationDisabled whatever the gate.
+// yet, so it is ErrProxyDelegationDisabled.
 func (ms msgServer) ProxyDelegationBatch(context.Context, *types.MsgProxyDelegationBatch) (*types.MsgProxyDelegationBatchResponse, error) {
 	return nil, types.ErrProxyDelegationDisabled
 }
 
 // SubmitDelegateBallot handles MsgSubmitDelegateBallot (contracts-v1 §5.3).
-// A closed gate is ErrProxyDelegationDisabled, and delegate ballots are not
-// accepted yet.
+// Delegate ballots are not accepted yet.
 func (ms msgServer) SubmitDelegateBallot(goCtx context.Context, msg *types.MsgSubmitDelegateBallot) (*types.MsgSubmitDelegateBallotResponse, error) {
 	if err := ms.k.ValidateSubmitDelegateBallot(goCtx, msg); err != nil {
 		return nil, err

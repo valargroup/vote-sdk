@@ -246,20 +246,6 @@ func (h *Handler) handleRevealShare(w http.ResponseWriter, r *http.Request) {
 	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable)
 }
 
-// requireProxyEnabled answers 404 instead of calling next unless
-// types.ProxyDelegationEnabled is set, so while dormant every proxy
-// delegation route answers as if it did not exist (contracts-v1 §9). The
-// routes are mounted anyway, so the UI's catch-all never answers them.
-func requireProxyEnabled(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !types.ProxyDelegationEnabled {
-			writeError(w, http.StatusNotFound, "proxy delegation is not enabled")
-			return
-		}
-		next(w, r)
-	}
-}
-
 // handleReadiness exposes the process-local crypto warm-up state for operators
 // and load balancers. It deliberately reflects only crypto readiness, not full
 // chain health.

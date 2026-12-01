@@ -11,9 +11,8 @@ import (
 // slot (contracts-v1 §2.1, §10).
 const MaxProxyDelegationDCs = 8
 
-// ProxyDelegationVersion is capability field 4 once proxy delegation is
-// enabled: tag 0x09 with 8 DC slots per registration, and the delegate
-// messages (contracts-v1 §8). It is 0 while dormant.
+// ProxyDelegationVersion is capability field 4: tag 0x09 with 8 DC slots per
+// registration, and the delegate messages (contracts-v1 §8).
 const ProxyDelegationVersion uint32 = 1
 
 // PoolProposalID is the proposal id of a pool share: a 0x04 reveal with it

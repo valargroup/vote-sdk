@@ -13,8 +13,7 @@ import (
 
 // These tests cover the proxy delegation coordinator payloads and their
 // approval floor (docs/proxy-delegation/contracts-v1.md §2.4, §5.5, §6, §7)
-// with the dormancy gate open, through ProposeCoordinatorAction and
-// ApproveCoordinatorAction.
+// through ProposeCoordinatorAction and ApproveCoordinatorAction.
 
 // The vote managers of the payload tests.
 var (
@@ -35,7 +34,7 @@ type coordinatorResult struct {
 	err      error
 }
 
-// propose runs creator's proposal of payload through the enabled handler as
+// propose runs creator's proposal of payload through the handler as
 // FinalizeBlock does: in a cache whose writes reach s.ctx only on success.
 func (s *ProxyRegistryTestSuite) propose(creator string, payload proto.Message) coordinatorResult {
 	cacheCtx, write := s.ctx.CacheContext()

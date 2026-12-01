@@ -23,8 +23,7 @@ import (
 )
 
 // These tests cover the proxy delegate registry
-// (docs/proxy-delegation/contracts-v1.md §3.2, §5.3, §7, §8, §9) with
-// the dormancy gate open, so they run only under -tags proxyenabled.
+// (docs/proxy-delegation/contracts-v1.md §3.2, §5.3, §7, §8, §9).
 
 const (
 	// proxyTestChainID is the suite's chain.
@@ -46,10 +45,8 @@ type ProxyRegistryTestSuite struct {
 	queries   types.QueryServer
 }
 
-// TestProxyRegistryTestSuite runs the registry suite, which needs the gate
-// open.
+// TestProxyRegistryTestSuite runs the registry suite.
 func TestProxyRegistryTestSuite(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	suite.Run(t, new(ProxyRegistryTestSuite))
 }
 

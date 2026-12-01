@@ -25,11 +25,10 @@ func proxyBatchForCodecTest() *types.MsgProxyDelegationBatch {
 	})
 }
 
-// TestProxyDelegationTagsEnabled checks that 0x09 is a vote tag with the gate
-// open and 0x0B is not, and that a batch encodes deterministically, decodes
-// back and refuses an unknown field at any depth.
-func TestProxyDelegationTagsEnabled(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
+// TestProxyDelegationTags checks that 0x09 is a vote tag and 0x0B is not, and
+// that a batch encodes deterministically, decodes back and refuses an unknown
+// field at any depth.
+func TestProxyDelegationTags(t *testing.T) {
 	require.True(t, IsVoteTag(TagProxyDelegationBatch))
 	require.False(t, IsVoteTag(0x0B))
 
@@ -61,7 +60,6 @@ func TestProxyDelegationTagsEnabled(t *testing.T) {
 // the deterministic re-encoding: a body that decodes to the same message
 // through a different encoding is refused.
 func TestProxyDelegationTagsRejectNonCanonicalEncodings(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	batch, err := EncodeVoteTx(proxyBatchForCodecTest())
 	require.NoError(t, err)
 	// vote_comm_tree_anchor_height = 0 written out, though proto3 omits it.

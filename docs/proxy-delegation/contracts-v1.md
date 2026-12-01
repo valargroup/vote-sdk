@@ -2,7 +2,7 @@
 
 This document is the one contract for proxy delegation: the formats that the chain (vote-sdk), the client library (zcash_voting and its `zcash_vote_delegate` crate), the circuits (voting-circuits), Vizor, the admin server and page (vote-sdk) and the config repo build against. Nothing has shipped, so it changes in place, with every repo and vector file updated together.
 
-Every chain rule here is dormant until the v1.7.0 upgrade sets `ProxyDelegationEnabled` (§9).
+The chain rules here take effect at the v1.7.0 upgrade (§9).
 
 Section numbers are stable, so code can cite them as `contracts-v1 §N`. A number that names no section here is not in use.
 
@@ -159,7 +159,7 @@ A unit test in each language asserts that every `SVOTE_` domain in use is prefix
 ### 5.1 0x09 ante
 
 Steps 1 to 5 also run on RecheckTx; signatures and proofs are skipped there, as for 0x06 and 0x07.
-1. Dormant gate.
+1. `ValidateBasic` (§2.5).
 2. The round exists (`ErrRoundNotFound`), then `round.proxy_delegation.enabled` (`ErrProxyDelegationDisabled`).
 3. Nullifiers, all before any expiry, round status or pause check: gov (type 0x00, only when a registration is present), VAN (0x01) and slot (0x03). A spent nullifier returns `ErrDuplicateNullifier` with code 2. So a re-signed retry of a batch that already landed is always answered code 2, even after the round closes. A byte-identical resend can instead meet CometBFT's mempool cache, and the API then answers with that tx's own outcome: code 0 with the original hash once it has committed, or code 0 while it is still pending. The client treats either as landed or accepted.
 4. `h < expiry_height` (`ErrProxyBatchExpired`), then `ValidateRoundForVoting` (round ACTIVE, `blockTime < vote_end_time`; `ErrRoundNotActive`), then `!params.proxy_dc_paused` (`ErrProxyDelegationPaused`).
@@ -184,7 +184,7 @@ Re-run every state check in §5.1's order, with all three nullifier sets checked
 The standard ante runs the ballot's checks in every mode, before the signature checks, so an invalid ballot never reaches a mempool and fails with its registered code. The handler re-runs every check. `proxy_dc_paused` does not affect it.
 
 **`MsgSubmitDelegateBallot`.**
-1. Dormant gate (`ErrProxyDelegationDisabled`).
+1. `ValidateBasic` (§2.5).
 2. The round exists (`ErrRoundNotFound`).
 3. The signer has a live entry `d` (`ErrDelegateNotFound`).
 4. No ballot is stored for `(round, d)` (`ErrDelegateBallotExists`). Any second ballot, identical or not, is rejected. This check comes before anything that can change while the entry stays live, so a re-signed retry of a landed ballot is answered 57, even after close or a later suspension.
@@ -195,7 +195,7 @@ The standard ante runs the ballot's checks in every mode, before the signature c
 
 ### 5.4 0x04 reveal with `proposal_id = 0`
 
-- `MsgRevealShare.ValidateBasic` rejects `proposal_id < 1` and `vote_decision ≥ 8` today, and the proposer's reveal filter and ProcessProposal reuse it, so one p=0 reveal would make a whole block invalid. Behind the dormancy const, ValidateBasic accepts `proposal_id = 0` with `vote_decision ≥ 1` and no option bound.
+- `MsgRevealShare.ValidateBasic` rejects `proposal_id < 1` and `vote_decision ≥ 8` today, and the proposer's reveal filter and ProcessProposal reuse it, so one p=0 reveal would make a whole block invalid. With proxy delegation, ValidateBasic accepts `proposal_id = 0` with `vote_decision ≥ 1` and no option bound.
 - Ante and handler: `round.proxy_delegation.enabled` (`ErrProxyDelegationDisabled`) and `1 ≤ d < next_index` at reveal time (`ErrDelegateNotFound`), where `d = vote_decision`. Delegate status and `proxy_dc_paused` are ignored. Every other check is today's reveal path, with ZKP3 unchanged.
 - Effects: `AddToTally(round, 0, d)`, `IncrementShareCount(round, 0, d)` and a `reveal_pool_share` event, never `reveal_share`. A p=0 reveal counts toward the 256-per-block reveal cap.
 
@@ -263,7 +263,7 @@ New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClien
 | 60 | `ErrRegistryFull` | Register payload: the registry holds 2,000 entries | Permanent |
 | 61 | `ErrDelegateAddressInUse` | Register payload: the address has a live entry | Permanent until the address's live entry is retired |
 | 62 | `ErrHandleTaken` | Register payload | Permanent until the handle's live entry is retired |
-| 69 | `ErrProxyDelegationDisabled` | 0x09, p=0 reveal, ballot; every payload while dormant | 0x09: resend (§11.3). Otherwise stop; the round is not a proxy round |
+| 69 | `ErrProxyDelegationDisabled` | 0x09, p=0 reveal, ballot | 0x09: resend (§11.3). Otherwise stop; the round is not a proxy round |
 
 No 0x09 answer stops the wallet: every rejection, in any codespace, leaves the batch pending, and the wallet resends it until it lands or voting ends (§11.3).
 
@@ -311,7 +311,6 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 - **Delegate ballots.** `MsgSubmitDelegateBallot` is a standard transaction, broadcast through the Cosmos SDK's own route (`POST /cosmos/tx/v1beta1/txs`), not through these.
 - **Entries.** Every route that carries a `ProxyDelegateEntry` renders its `address` as the bech32 `sv1…` string, not base64. The other fields follow §0, so an entry reads `{"index":17,"address":"sv1…","handle":"alice","proof_id":"1790000000000000000","registered_height":123456}`. A 404 for an unknown index reads `delegate N not found`.
 - **Heights.** `/height` is ABCI Info's `last_block_height`, the version a query for the latest state reads. `block_height` on `/latest` is a top-level field beside `tree`; it is at or above `tree.height`, and a snapshot holds every leaf appended at or below it. Both are decimal strings, as the Cosmos SDK's `block_height` and `/tx/{hash}`'s `height` are; message fields keep §0's JSON numbers.
-- **Dormancy.** The proxy routes answer 404 while dormant, `/height` included, and `/latest` answers today's exact bytes, without `block_height`.
 - **A byte-identical resend** is answered from the node's transaction cache before any check runs, with HTTP 200, code 0 and the original tx hash. Clients treat that answer as "already submitted" and settle by the original hash or by proof, never as a new acceptance. The "always answered 2" and "answered 57" rules of §5 hold for a re-signed or different transaction.
 
 These serve the wallet's registry cache (§11.10), the admin page (§11.12), the config repo's re-review alert (§12.3) and explorers.
@@ -337,15 +336,7 @@ Nullifier type 3 is accepted. The address and handle records of live entries (`0
 
 **Upgrade.** v1.7.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1 and params as unpaused.
 
-**Dormancy.** One const, `ProxyDelegationEnabled = false`, gates every new path until the activation commit sets it. The test-only `proxyenabled` build tag opens it, and CI runs the Go suites both ways. Gated:
-- tag 0x09's decode, and the new Msg handlers and the delegate ballot's ante checks;
-- the p=0 branch, including ValidateBasic;
-- routing;
-- the new payloads and the round flag;
-- capability fields 4 and 5;
-- the new REST routes and fields (§8).
-
-Standard-transaction decoding is not gated: registering the new Msgs and adding `MsgCreateVotingSession` field 12 lets a dormant binary decode transactions that an older binary rejects, so their result codes and gas differ. The whitelist admits the delegate ballot, whose ante checks and handler answer 69 while dormant. That is safe only because dormant code never runs beside an older binary on a live chain: v1.7.0 activates at a halt between rounds. While dormant, the new handlers reject and the keeper refuses the round flag.
+**Activation.** The chain has no switch for proxy delegation: every binary that carries these rules runs them. Tag 0x09, the new Msgs, the new payloads and `MsgCreateVotingSession` field 12 make such a binary accept transactions that an older binary rejects, so their result codes and gas differ. That is safe only because the new rules never run beside an older binary on a live chain: v1.7.0 activates at a coordinated halt between rounds, and the vote-sdk PRs that add them (520 to 522) merge together, so no release from `main` carries part of them.
 
 ## 10. ZKP4 interface
 

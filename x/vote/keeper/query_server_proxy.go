@@ -27,9 +27,6 @@ const (
 // in ascending order, at most limit of them, and next_start_after as the
 // last index returned while more remain, else 0.
 func (qs queryServer) ProxyDelegates(goCtx context.Context, req *types.QueryProxyDelegatesRequest) (*types.QueryProxyDelegatesResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, errProxyDelegationQueryDormant()
-	}
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
@@ -55,9 +52,6 @@ func (qs queryServer) ProxyDelegates(goCtx context.Context, req *types.QueryProx
 // ProxyDelegate returns one proxy delegate entry by index (contracts-v1 §8).
 // An unknown index, 0 included, is NotFound.
 func (qs queryServer) ProxyDelegate(goCtx context.Context, req *types.QueryProxyDelegateRequest) (*types.QueryProxyDelegateResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, errProxyDelegationQueryDormant()
-	}
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
@@ -72,9 +66,6 @@ func (qs queryServer) ProxyDelegate(goCtx context.Context, req *types.QueryProxy
 // (contracts-v1 §8). An address that is not a canonical sv address of 20
 // bytes is InvalidArgument, and one without a live entry is NotFound.
 func (qs queryServer) ProxyDelegateByAddress(goCtx context.Context, req *types.QueryProxyDelegateByAddressRequest) (*types.QueryProxyDelegateByAddressResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, errProxyDelegationQueryDormant()
-	}
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
@@ -98,8 +89,7 @@ func (qs queryServer) ProxyDelegateByAddress(goCtx context.Context, req *types.Q
 }
 
 // DelegateBallots pages through a round's delegate ballots (contracts-v1
-// §8). Ballots are not stored yet, so it is gRPC Unimplemented whatever the
-// gate.
+// §8). Ballots are not stored yet, so it is gRPC Unimplemented.
 func (qs queryServer) DelegateBallots(context.Context, *types.QueryDelegateBallotsRequest) (*types.QueryDelegateBallotsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "delegate ballots are not served yet")
 }
@@ -107,9 +97,6 @@ func (qs queryServer) DelegateBallots(context.Context, *types.QueryDelegateBallo
 // ProxyDelegationParams returns the proxy delegation params and the next
 // delegate index (contracts-v1 §8). Unset values read as their defaults (§9).
 func (qs queryServer) ProxyDelegationParams(goCtx context.Context, req *types.QueryProxyDelegationParamsRequest) (*types.QueryProxyDelegationParamsResponse, error) {
-	if !types.ProxyDelegationEnabled {
-		return nil, errProxyDelegationQueryDormant()
-	}
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
@@ -149,10 +136,4 @@ func proxyQueryEntry(k *Keeper, kvStore store.KVStore, delegateIndex uint32) (*t
 		return nil, status.Errorf(codes.Internal, "failed to get delegate %d: %v", delegateIndex, err)
 	}
 	return entry, nil
-}
-
-// errProxyDelegationQueryDormant is each proxy delegation query's answer
-// while the gate is closed: gRPC Unimplemented (contracts-v1 §9).
-func errProxyDelegationQueryDormant() error {
-	return status.Error(codes.Unimplemented, "proxy delegation is not enabled")
 }

@@ -48,8 +48,7 @@ import (
 //	GET /shielded-vote/v1/delegates/by-address/{address}
 //	GET /shielded-vote/v1/proxy-delegation-params
 //
-// The last four serve proxy delegation (contracts-v1 §8) and answer 404 while
-// it is dormant.
+// The last four serve proxy delegation (contracts-v1 §8).
 func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Context) {
 	qh := &queryHandler{clientCtx: clientCtx}
 	trace := sentry.RouteTracing(true)
@@ -76,10 +75,10 @@ func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Conte
 	router.Handle("/shielded-vote/v1/endorsed-rounds/{id}", trace(http.HandlerFunc(qh.handleEndorsedRounds))).Methods("GET")
 	router.Handle("/shielded-vote/v1/genesis", trace(http.HandlerFunc(qh.handleGenesis))).Methods("GET")
 	router.Handle("/shielded-vote/v1/protocol-capabilities", trace(http.HandlerFunc(qh.handleProtocolCapabilities))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates", trace(requireProxyEnabled(qh.handleProxyDelegates))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(requireProxyEnabled(qh.handleProxyDelegateByAddress))).Methods("GET")
-	router.Handle("/shielded-vote/v1/delegates/{index}", trace(requireProxyEnabled(qh.handleProxyDelegate))).Methods("GET")
-	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(requireProxyEnabled(qh.handleProxyDelegationParams))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates", trace(http.HandlerFunc(qh.handleProxyDelegates))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(http.HandlerFunc(qh.handleProxyDelegateByAddress))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates/{index}", trace(http.HandlerFunc(qh.handleProxyDelegate))).Methods("GET")
+	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(http.HandlerFunc(qh.handleProxyDelegationParams))).Methods("GET")
 }
 
 // queryHandler handles query REST endpoints by delegating to the gRPC query

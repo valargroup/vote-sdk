@@ -24,8 +24,7 @@ import (
 )
 
 // These tests cover the proxy delegation REST routes
-// (docs/proxy-delegation/contracts-v1.md §8): 404 while dormant, and with the
-// gate open the registry queries.
+// (docs/proxy-delegation/contracts-v1.md §8): the registry queries.
 
 // fakeQueryNode answers ABCI queries with handle. The client.CometRPC methods
 // the query routes never call stay nil.
@@ -78,45 +77,11 @@ func proxyRouter(cometURL string, handle func(path string, data []byte) (proto.M
 	return router
 }
 
-// TestProxyRoutesDormant checks that every proxy delegation route answers 404
-// while dormant, before readiness, decoding or any broadcast or query.
-func TestProxyRoutesDormant(t *testing.T) {
-	proxytest.SkipUnlessDormant(t)
-	comet := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		t.Error("a dormant route broadcast")
-	}))
-	defer comet.Close()
-
-	handler := NewHandler(HandlerConfig{
-		CometRPCEndpoint: comet.URL,
-		CryptoReadiness:  func() CryptoReadinessStatus { return CryptoReadinessStatus{Status: CryptoReadinessStatusWarming} },
-	})
-	router := mux.NewRouter()
-	handler.RegisterTxRoutes(router)
-	handler.RegisterQueryRoutes(router, client.Context{}.WithClient(&fakeQueryNode{handle: func(path string, _ []byte) (proto.Message, error) {
-		t.Errorf("a dormant route queried %s", path)
-		return nil, status.Error(codes.Internal, "unexpected query")
-	}}))
-
-	for _, req := range []*http.Request{
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates?start_after=1&limit=2", nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/1", nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/delegates/by-address/"+proxytest.Bech32(proxytest.Address("alice")), nil),
-		httptest.NewRequest(http.MethodGet, "/shielded-vote/v1/proxy-delegation-params", nil),
-	} {
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-		require.Equal(t, http.StatusNotFound, rec.Code, "%s %s", req.Method, req.URL)
-		require.JSONEq(t, `{"error":"proxy delegation is not enabled"}`, rec.Body.String())
-	}
-}
-
-// TestProxyQueryRoutes checks the query routes with the gate open: each
-// maps its path and parameters onto its gRPC request, writes the response as
-// snake_case JSON with entry addresses as sv1 strings, and maps NotFound to
-// 404 and InvalidArgument to 400.
+// TestProxyQueryRoutes checks the query routes: each maps its path and
+// parameters onto its gRPC request, writes the response as snake_case JSON
+// with entry addresses as sv1 strings, and maps NotFound to 404 and
+// InvalidArgument to 400.
 func TestProxyQueryRoutes(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	address := proxytest.Bech32(proxytest.Address("alice"))
 	entry := &types.ProxyDelegateEntry{
 		Index:            7,
@@ -187,7 +152,6 @@ func TestProxyQueryRoutes(t *testing.T) {
 // TestProxyQueryRoutesRejectBadParameters checks that malformed path and query
 // parameters are a 400 before any query.
 func TestProxyQueryRoutesRejectBadParameters(t *testing.T) {
-	proxytest.SkipUnlessEnabled(t)
 	router := proxyRouter("", func(path string, _ []byte) (proto.Message, error) {
 		t.Errorf("a malformed request queried %s", path)
 		return nil, status.Error(codes.Internal, "unexpected query")

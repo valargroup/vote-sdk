@@ -85,8 +85,7 @@ who proposes the action, and once the coordinator threshold is met the native
 Three payloads manage proxy delegation: `MsgRegisterDelegate`,
 `MsgSetProxyDelegationPause` and `MsgSetDelegateStatus`. Their fields,
 effects, error codes and events are in `docs/proxy-delegation/contracts-v1.md`
-sections 2.4, 3.3 and 5.5. Until proxy delegation is enabled at the v1.7.0
-upgrade, the chain rejects all three payloads as unsupported.
+sections 2.4, 3.3 and 5.5.
 
 **Approval floor.** These actions need `max(2, threshold)` approvals, so they
 never execute inside the proposing transaction and need at least two vote
