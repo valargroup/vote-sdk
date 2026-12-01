@@ -34,10 +34,10 @@ var delegationTX1FixtureJSON []byte
 //go:embed testdata/proxy_delegation_v1.json
 var proxyDelegationV1VectorsJSON []byte
 
-// ProxyDelegationV1Vectors returns a copy of vote-sdk's subset of the proxy
-// delegation client vector file (docs/proxy-delegation/contracts-v1.md §13):
-// the sections vote-sdk reads, byte for byte as zcash_voting's
-// zcash_vote_delegate/test-vectors/proxy_delegation_v1.json holds them.
+// ProxyDelegationV1Vectors returns a copy of the proxy delegation client
+// vector file (docs/proxy-delegation/contracts-v1.md §13), byte for byte as
+// zcash_voting's zcash_vote_delegate/test-vectors/proxy_delegation_v1.json
+// holds it.
 func ProxyDelegationV1Vectors() []byte {
 	return bytes.Clone(proxyDelegationV1VectorsJSON)
 }

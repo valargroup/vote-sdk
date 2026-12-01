@@ -1,7 +1,7 @@
 {
   "format": "proxy_delegation_v1",
   "contract": "Proxy delegation contracts-v1, section 13",
-  "generator": "zcash_voting: zcash_vote_delegate/tests/vectors/. The inputs were written once and are edited by hand; `make delegate-vectors` recomputes every expected output from its inputs through the crate's public API. Seeded byte inputs are BLAKE2b(personal = \"zvd-vectors-v1__\", label) for a label naming the case and field, and a seeded address is a 20-byte output; dc_secrets clears the top two bits of round_id and van_nullifier, so they are canonical Pallas field encodings. A document is the exact text a wallet fetches. The circuit vector file is generated in voting-circuits.",
+  "generator": "zcash_voting: zcash_vote_delegate/tests/vectors/. The inputs were written once and are edited by hand; `make delegate-vectors` recomputes every expected output from its inputs through the crate's public API. Seeded byte inputs are BLAKE2b(personal = \"zvd-vectors-v1__\", label) for a label naming the case and field, and a seeded address is a 20-byte output. A document is the exact text a wallet fetches. The circuit vector file lives in voting-circuits.",
   "d1": [
     {
       "name": "registration_1_dc",
