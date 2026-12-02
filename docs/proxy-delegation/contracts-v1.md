@@ -288,7 +288,7 @@ The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinat
 
 - **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 2,000 is `InvalidArgument` (HTTP 400). The registry never holds more than 2,000 entries (§5.5), and a round at most one ballot per entry, so a client can fetch either list in one page.
 - **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02`, so it names only a live entry: an address without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
-- **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
+- **Proposal 0.** `ProposalTally` rejects `proposal_id = 0`, so no query exposes a pool. Other ids answer as on main.
 - `QueryProtocolCapabilitiesResponse` appends field 4, `proxy_delegation_version` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots), and field 5, `circuit_fingerprints`, which names `zkp1` to `zkp4`.
 
 **REST (`/shielded-vote/v1/...`).**

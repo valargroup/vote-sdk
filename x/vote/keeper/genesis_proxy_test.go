@@ -80,7 +80,7 @@ func (s *ProxyRegistryTestSuite) TestProxyRegistryGenesisWithoutRegistry() {
 
 // TestInitGenesisRejectsInvalidRegistry checks that the import itself, not
 // only ValidateGenesisState, refuses a registry that breaks an invariant
-// (§9), before it writes anything.
+// (§9), before it writes anything. The types tests cover each invariant.
 func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidRegistry() {
 	entry := func(index uint32, handle string) *types.ProxyDelegateEntry {
 		return &types.ProxyDelegateEntry{
@@ -90,29 +90,102 @@ func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidRegistry() {
 			ProofId: "1790000000000000000",
 		}
 	}
-	valid := func() *types.GenesisState {
-		return &types.GenesisState{
-			Rounds:         []*types.VoteRound{{VoteRoundId: bytes.Repeat([]byte{0xAA}, 32), VoteEndTime: 2_000_000}},
-			ProxyDelegates: []*types.ProxyDelegateEntry{entry(1, "a"), entry(2, "b")},
-		}
+	gs := &types.GenesisState{
+		Rounds:         []*types.VoteRound{{VoteRoundId: bytes.Repeat([]byte{0xAA}, 32), VoteEndTime: 2_000_000}},
+		ProxyDelegates: []*types.ProxyDelegateEntry{entry(1, "a"), entry(2, "b")},
 	}
-	s.Require().NoError(s.keeper.InitGenesis(s.kv(), valid()))
+	s.Require().NoError(s.keeper.InitGenesis(s.kv(), gs))
 
-	for name, mutate := range map[string]func(gs *types.GenesisState){
-		"an index gap":                     func(gs *types.GenesisState) { gs.ProxyDelegates[1].Index = 3 },
-		"an address of 32 bytes":           func(gs *types.GenesisState) { gs.ProxyDelegates[1].Address = make([]byte, 32) },
-		"two live entries for one address": func(gs *types.GenesisState) { gs.ProxyDelegates[1].Address = gs.ProxyDelegates[0].Address },
-		"two live entries for one handle":  func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a" },
-		"a GitHub handle":                  func(gs *types.GenesisState) { gs.ProxyDelegates[1].Handle = "a-b" },
-	} {
-		s.Run(name, func() {
-			s.SetupTest()
-			gs := valid()
-			mutate(gs)
-			s.Require().Error(s.keeper.InitGenesis(s.kv(), gs))
-			s.requireNoRegistryKeys()
-			_, err := s.keeper.GetVoteRound(s.kv(), gs.Rounds[0].VoteRoundId)
-			s.Require().ErrorIs(err, types.ErrRoundNotFound, "nothing is written")
-		})
+	s.SetupTest()
+	gs.ProxyDelegates[1].Handle = "a"
+	s.Require().Error(s.keeper.InitGenesis(s.kv(), gs), "two live entries for one handle")
+	s.requireNoRegistryKeys()
+	_, err := s.keeper.GetVoteRound(s.kv(), gs.Rounds[0].VoteRoundId)
+	s.Require().ErrorIs(err, types.ErrRoundNotFound, "nothing is written")
+}
+
+// proxyGenesis returns the rounds and the proxy delegation fields of gs.
+func proxyGenesis(gs *types.GenesisState) *types.GenesisState {
+	return &types.GenesisState{
+		Rounds:               gs.Rounds,
+		ProxyDelegates:       gs.ProxyDelegates,
+		ProxyDelegateBallots: gs.ProxyDelegateBallots,
+		ProxyParams:          gs.ProxyParams,
 	}
+}
+
+// TestProxyBallotGenesisRoundTrip checks export and import of the ballots and
+// the rounds' field 31 (contracts-v1 §9) through the module's JSON, with an
+// active and a finished proxy round: the export lists the ballots in key
+// order, the import reproduces the raw ballots and the rounds, and the
+// imported store keeps working, so a retried ballot is still 57.
+func (s *ProxyRegistryTestSuite) TestProxyBallotGenesisRoundTrip() {
+	a, b := s.registerNew("alice", "alice"), s.registerNew("bob", "bob")
+	s.setRound(proxyRound(ballotRoundA, proxyTestTime))
+	s.setRound(proxyRound(ballotRoundB, proxyTestTime))
+	plain := proxyRound(bytes.Repeat([]byte{0xB3}, 32), proxyTestTime)
+	plain.ProxyDelegation = nil
+	s.setRound(plain)
+	retry := ballotMsg("bob", ballotRoundA, 1, 2, 3)
+	s.Require().Equal(b, s.mustSubmit(retry))
+	s.Require().Equal(a, s.mustSubmit(ballotMsg("alice", ballotRoundA, 0, 0, 0)))
+	s.mustSubmit(ballotMsg("alice", ballotRoundB, 1, 1, 1))
+	s.updateRound(ballotRoundB, func(r *types.VoteRound) {
+		r.Status, r.ProxyDelegation.PoolsRouted = types.SessionStatus_SESSION_STATUS_FINALIZED, true
+	})
+
+	exported, err := s.keeper.ExportGenesis(s.kv())
+	s.Require().NoError(err)
+	var keys []string
+	for _, ballot := range exported.ProxyDelegateBallots {
+		keys = append(keys, fmt.Sprintf("%x/%d", ballot.VoteRoundId[0], ballot.DelegateIndex))
+	}
+	s.Require().Equal([]string{"b1/1", "b1/2", "b2/1"}, keys, "in key order")
+	s.Require().NoError(types.ValidateProxyRoundGenesis(exported))
+	original := proxytest.Values(s.T(), s.kv(), []byte{0x1B})
+	s.Require().Len(original, 3)
+
+	bz, err := json.Marshal(proxyGenesis(exported))
+	s.Require().NoError(err)
+	var imported types.GenesisState
+	s.Require().NoError(json.Unmarshal(bz, &imported))
+
+	s.SetupTest()
+	s.Require().NoError(s.keeper.InitGenesis(s.kv(), &imported))
+	s.Require().Equal(original, proxytest.Values(s.T(), s.kv(), []byte{0x1B}), "the import rebuilds the same raw ballots")
+	for _, round := range exported.Rounds {
+		got, err := s.keeper.GetVoteRound(s.kv(), round.VoteRoundId)
+		s.Require().NoError(err)
+		s.Require().True(proto.Equal(round, got), "round %x", round.VoteRoundId)
+	}
+	reexported, err := s.keeper.ExportGenesis(s.kv())
+	s.Require().NoError(err)
+	s.Require().True(proto.Equal(proxyGenesis(exported), proxyGenesis(reexported)))
+
+	_, err = s.submit(retry)
+	proxytest.RequireCode(s.T(), err, types.ErrDelegateBallotExists, 57)
+	s.registerNew("carol", "carol")
+	s.mustSubmit(ballotMsg("carol", ballotRoundA, 0, 0, 0))
+}
+
+// TestInitGenesisRejectsInvalidProxyRounds checks that the import itself, not
+// only ValidateGenesisState, refuses rounds and ballots that break a §9 rule,
+// before it writes anything. The types tests cover each rule.
+func (s *ProxyRegistryTestSuite) TestInitGenesisRejectsInvalidProxyRounds() {
+	gs := &types.GenesisState{
+		Rounds: []*types.VoteRound{proxyRound(ballotRoundA, proxyTestTime)},
+		ProxyDelegates: []*types.ProxyDelegateEntry{{
+			Index: 1, Address: proxytest.Address("a"), Handle: "a", ProofId: "1790000000000000000",
+		}},
+		ProxyDelegateBallots: []*types.DelegateBallotRecord{{VoteRoundId: ballotRoundA, DelegateIndex: 1, Options: []uint32{0, 1, 2}}},
+	}
+	s.Require().NoError(s.keeper.InitGenesis(s.kv(), gs))
+
+	s.SetupTest()
+	gs.ProxyDelegateBallots[0].DelegateIndex = 2
+	s.Require().Error(s.keeper.InitGenesis(s.kv(), gs), "a ballot of a missing delegate")
+	s.requireNoRegistryKeys()
+	s.requireNoKeysUnder(types.DelegateBallotPrefix)
+	_, err := s.keeper.GetVoteRound(s.kv(), ballotRoundA)
+	s.Require().ErrorIs(err, types.ErrRoundNotFound, "nothing is written")
 }

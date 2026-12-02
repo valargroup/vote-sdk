@@ -26,12 +26,16 @@ func NewQueryServerImpl(keeper *Keeper) types.QueryServer {
 
 // ProtocolCapabilities advertises additive wire features. Upgrade coordination
 // still controls when operators deploy this binary; clients use this query to
-// avoid attempting the new transaction against an older node.
+// avoid attempting the new transaction against an older node. Field 4 is
+// ProxyDelegationVersion and field 5 the published circuit fingerprints
+// (Keeper.SetCircuitFingerprints; contracts-v1 §8, §11.4).
 func (qs queryServer) ProtocolCapabilities(_ context.Context, _ *types.QueryProtocolCapabilitiesRequest) (*types.QueryProtocolCapabilitiesResponse, error) {
 	return &types.QueryProtocolCapabilitiesResponse{
 		AtomicCastVoteBatch:                   true,
 		AtomicDelegateAndCastVoteBatch:        true,
 		AtomicDelegateAndCastVoteBatchWireTag: 0x07,
+		ProxyDelegationVersion:                types.ProxyDelegationVersion,
+		CircuitFingerprints:                   qs.k.CircuitFingerprints(),
 	}, nil
 }
 
@@ -113,14 +117,19 @@ func (qs queryServer) VoteRound(goCtx context.Context, req *types.QueryVoteRound
 	return &types.QueryVoteRoundResponse{Round: round}, nil
 }
 
-// ProposalTally returns the accumulated tally for a proposal within a vote round.
-// The tally maps each vote decision to the total accumulated vote amount.
+// ProposalTally returns the accumulated tally for a proposal within a vote
+// round. The tally maps each vote decision to the total accumulated vote
+// amount. Proposal 0, where delegate pools accumulate, is InvalidArgument, so
+// no query exposes a pool (contracts-v1 §8, plan OPS-12).
 func (qs queryServer) ProposalTally(goCtx context.Context, req *types.QueryProposalTallyRequest) (*types.QueryProposalTallyResponse, error) {
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
 	if len(req.VoteRoundId) != types.RoundIDLen {
 		return nil, status.Errorf(codes.InvalidArgument, "vote_round_id must be exactly %d bytes, got %d", types.RoundIDLen, len(req.VoteRoundId))
+	}
+	if req.ProposalId == types.PoolProposalID {
+		return nil, status.Error(codes.InvalidArgument, "proposal_id 0 holds delegate pools")
 	}
 
 	ctx := sdk.UnwrapSDKContext(goCtx)

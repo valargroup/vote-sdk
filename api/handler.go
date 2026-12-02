@@ -85,6 +85,11 @@ type HandlerConfig struct {
 	// CryptoReadiness reports ready, so the key is already generated. If nil,
 	// a client's reported fingerprint is validated for format but not compared.
 	DelegationKeyFingerprint DelegationKeyFingerprintProvider
+
+	// ChainID is the node's chain id, which a 0x09 batch_digest binds
+	// (contracts-v1 §4.1). It must be BaseApp's (from --chain-id or the
+	// genesis file), the one the ante verifies D1 under.
+	ChainID string
 }
 
 // Handler provides JSON REST endpoints for vote transaction submission
@@ -94,6 +99,7 @@ type Handler struct {
 	client          *http.Client
 	snapshot        SnapshotConfig
 	cryptoReadiness func() CryptoReadinessStatus
+	chainID         string
 
 	delegationKeyFingerprint DelegationKeyFingerprintProvider
 }
@@ -117,6 +123,7 @@ func NewHandler(cfg HandlerConfig) *Handler {
 		client:          client,
 		snapshot:        cfg.Snapshot,
 		cryptoReadiness: cfg.CryptoReadiness,
+		chainID:         cfg.ChainID,
 
 		delegationKeyFingerprint: cfg.DelegationKeyFingerprint,
 	}
@@ -154,6 +161,7 @@ func (s CryptoReadinessStatus) ready() bool {
 //	POST /shielded-vote/v1/cast-vote-batch        → MsgCastVoteBatch
 //	POST /shielded-vote/v1/delegate-and-cast-vote-batch → MsgDelegateAndCastVoteBatch
 //	POST /shielded-vote/v1/reveal-share           → MsgRevealShare
+//	POST /shielded-vote/v1/proxy-delegation-batch → MsgProxyDelegationBatch
 //
 // MsgSubmitTally is proposer-only (auto-injected via PrepareProposal) and
 // has no REST endpoint.
@@ -174,6 +182,7 @@ func (h *Handler) RegisterTxRoutes(router *mux.Router) {
 	router.Handle("/shielded-vote/v1/cast-vote-batch", trace(http.HandlerFunc(h.handleCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/delegate-and-cast-vote-batch", trace(http.HandlerFunc(h.handleDelegateAndCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/reveal-share", trace(http.HandlerFunc(h.handleRevealShare))).Methods("POST")
+	router.Handle("/shielded-vote/v1/proxy-delegation-batch", trace(http.HandlerFunc(h.handleProxyDelegationBatch))).Methods("POST")
 
 	router.Handle("/shielded-vote/v1/snapshot-data/{height}", trace(http.HandlerFunc(h.handleSnapshotData))).Methods("GET")
 
@@ -241,6 +250,19 @@ func (h *Handler) handleRevealShare(w http.ResponseWriter, r *http.Request) {
 	}
 	msg := &types.MsgRevealShare{}
 	if !h.decodeAndValidate(w, r, msg) {
+		return
+	}
+	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable)
+}
+
+// handleProxyDelegationBatch submits a 0x09 batch (contracts-v1 §8). Its body
+// always carries codespace and batch_digest.
+func (h *Handler) handleProxyDelegationBatch(w http.ResponseWriter, r *http.Request) {
+	if !h.ensureCryptoReady(w) {
+		return
+	}
+	msg := &types.MsgProxyDelegationBatch{}
+	if !h.decodeAndValidateCanonicalJSON(w, r, msg) {
 		return
 	}
 	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable)
@@ -483,10 +505,21 @@ type BroadcastResult struct {
 	codespace string
 }
 
+// proxyBatchResult is a 0x09 submission's answer: BroadcastResult with its
+// codespace, which every 0x09 answer carries (contracts-v1 §0).
+type proxyBatchResult struct {
+	TxHash      string `json:"tx_hash"`
+	Code        uint32 `json:"code"`
+	Codespace   string `json:"codespace"`
+	Log         string `json:"log,omitempty"`
+	BatchDigest string `json:"batch_digest,omitempty"`
+}
+
 // broadcastVoteTx encodes a vote message, broadcasts it to the local CometBFT
 // node, and translates the result into the REST response contract. Ambiguous
 // transport failures are reconciled by cometBroadcastTxSyncWithRetry before an
-// HTTP 502 is returned to the client.
+// HTTP 502 is returned to the client. A proxy delegation batch's body also
+// carries codespace (proxyBatchResult).
 //
 // clientKey labels the delegation circuit key the client reported on a
 // delegation route (clientDelegationKeyNotApplicable elsewhere). When such a
@@ -502,6 +535,26 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 			"msg_type": fmt.Sprintf("%T", msg),
 		})
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("encode failed: %v", err))
+		return
+	}
+
+	// A batch's answers carry its batch_digest. A 0x09 digest is D1 with
+	// expiry_height = 0 under the node's chain id (contracts-v1 §4.1); it is
+	// computed first so a batch is never sent without one.
+	batchDigest := batchDigestHex(msg)
+	proxyBatch, isProxyBatch := msg.(*types.MsgProxyDelegationBatch)
+	if isProxyBatch {
+		var digest []byte
+		digest, err = types.ComputeProxyDelegationBatchDigest(h.chainID, proxyBatch)
+		batchDigest = hex.EncodeToString(digest)
+	}
+	if err != nil {
+		sentry.CaptureErr(err, map[string]string{
+			"handler":  "broadcastVoteTx",
+			"stage":    "batch_digest",
+			"msg_type": fmt.Sprintf("%T", msg),
+		})
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("batch digest failed: %v", err))
 		return
 	}
 
@@ -521,7 +574,11 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 		writeError(w, http.StatusBadGateway, fmt.Sprintf("broadcast failed: %v", err))
 		return
 	}
-	result.BatchDigest = batchDigestHex(msg)
+	result.BatchDigest = batchDigest
+	var body any = result
+	if isProxyBatch {
+		body = proxyBatchResult{TxHash: result.TxHash, Code: result.Code, Codespace: result.codespace, Log: result.Log, BatchDigest: result.BatchDigest}
+	}
 
 	if result.Code != 0 {
 		log.Printf("[shielded-vote-api] CheckTx rejected (code %d): %s", result.Code, result.Log)
@@ -535,10 +592,10 @@ func (h *Handler) broadcastVoteTx(ctx context.Context, w http.ResponseWriter, ms
 				cause:     types.ErrInvalidProof.Wrap("delegation rejected by the chain"),
 			})
 		}
-		writeJSON(w, http.StatusUnprocessableEntity, result)
+		writeJSON(w, http.StatusUnprocessableEntity, body)
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	writeJSON(w, http.StatusOK, body)
 }
 
 // cometBroadcastTxSyncWithRetry broadcasts txBytes with bounded retries for

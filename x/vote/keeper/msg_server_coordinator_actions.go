@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	errorsmod "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -242,8 +241,7 @@ func (ms msgServer) currentCoordinatorApprovalCount(goCtx context.Context, appro
 // validateCoordinatorPayload checks that the proposed payload is one of the
 // coordinator controlled actions and that it is valid before an action ID is
 // allocated. For creator based messages, the embedded creator must match the
-// proposer. The proxy round flag is refused, since proxy rounds are not
-// supported yet.
+// proposer.
 func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *anypb.Any, proposer string) error {
 	switch coordinatorPayloadType(payload) {
 	case coordinatorActionPayloadTypes.createVotingSession:
@@ -253,9 +251,6 @@ func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *a
 		}
 		if err := msg.ValidateBasic(); err != nil {
 			return err
-		}
-		if msg.ProxyDelegation {
-			return errProxyRoundFlag()
 		}
 		return validatePayloadCreator(msg.Creator, proposer)
 	case coordinatorActionPayloadTypes.updateVoteManagers:
@@ -337,16 +332,12 @@ func (ms msgServer) validateCoordinatorPayload(goCtx context.Context, payload *a
 
 // executeCoordinatorPayload runs the already approved payload. Callers must
 // perform proposer, expiry, and threshold checks before reaching this helper.
-// The proxy round flag is refused, as at proposal.
 func (ms msgServer) executeCoordinatorPayload(goCtx context.Context, payload *anypb.Any, _ []string) error {
 	switch coordinatorPayloadType(payload) {
 	case coordinatorActionPayloadTypes.createVotingSession:
 		msg := &types.MsgCreateVotingSession{}
 		if err := unmarshalAnyPayload(payload, msg); err != nil {
 			return err
-		}
-		if msg.ProxyDelegation {
-			return errProxyRoundFlag()
 		}
 		_, err := ms.executeCreateVotingSession(goCtx, msg)
 		return err
@@ -422,15 +413,20 @@ func isProxyDelegationPayload(payload *anypb.Any) bool {
 }
 
 // requiresProxyApprovalFloor reports whether payload is under the approval
-// floor of contracts-v1 §5.5: a proxy delegation payload.
+// floor of contracts-v1 §5.5: a proxy delegation payload, or a
+// MsgCreateVotingSession that sets proxy_delegation.
 func requiresProxyApprovalFloor(payload *anypb.Any) (bool, error) {
-	return isProxyDelegationPayload(payload), nil
-}
-
-// errProxyRoundFlag refuses a MsgCreateVotingSession that sets
-// proxy_delegation, which is not supported yet.
-func errProxyRoundFlag() error {
-	return errorsmod.Wrap(types.ErrProxyDelegationDisabled, "proxy_delegation round flag")
+	if isProxyDelegationPayload(payload) {
+		return true, nil
+	}
+	if coordinatorPayloadType(payload) != coordinatorActionPayloadTypes.createVotingSession {
+		return false, nil
+	}
+	msg := &types.MsgCreateVotingSession{}
+	if err := unmarshalAnyPayload(payload, msg); err != nil {
+		return false, err
+	}
+	return msg.ProxyDelegation, nil
 }
 
 // validatePayloadCreator binds a coordinator proposal to the signer that

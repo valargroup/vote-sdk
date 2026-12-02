@@ -3,21 +3,25 @@ package keeper
 import (
 	"context"
 
+	sdk "github.com/cosmos/cosmos-sdk/types"
+
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
 // ProxyDelegationBatch handles MsgProxyDelegationBatch, tag 0x09
-// (docs/proxy-delegation/contracts-v1.md §5.2). Batches are not accepted
-// yet, so it is ErrProxyDelegationDisabled.
-func (ms msgServer) ProxyDelegationBatch(context.Context, *types.MsgProxyDelegationBatch) (*types.MsgProxyDelegationBatchResponse, error) {
-	return nil, types.ErrProxyDelegationDisabled
+// (docs/proxy-delegation/contracts-v1.md §5.2). It applies the batch with
+// executeProxyDelegationBatch.
+func (ms msgServer) ProxyDelegationBatch(goCtx context.Context, msg *types.MsgProxyDelegationBatch) (*types.MsgProxyDelegationBatchResponse, error) {
+	return ms.k.executeProxyDelegationBatch(sdk.UnwrapSDKContext(goCtx), msg)
 }
 
 // SubmitDelegateBallot handles MsgSubmitDelegateBallot (contracts-v1 §5.3).
-// Delegate ballots are not accepted yet.
+// It re-runs every ballot check, stores the ballot and returns the signer's
+// delegate index.
 func (ms msgServer) SubmitDelegateBallot(goCtx context.Context, msg *types.MsgSubmitDelegateBallot) (*types.MsgSubmitDelegateBallotResponse, error) {
-	if err := ms.k.ValidateSubmitDelegateBallot(goCtx, msg); err != nil {
+	delegateIndex, err := ms.k.submitDelegateBallot(sdk.UnwrapSDKContext(goCtx), msg)
+	if err != nil {
 		return nil, err
 	}
-	return nil, errDelegateBallotsNotAccepted()
+	return &types.MsgSubmitDelegateBallotResponse{DelegateIndex: delegateIndex}, nil
 }

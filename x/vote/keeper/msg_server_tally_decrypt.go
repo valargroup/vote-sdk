@@ -18,8 +18,13 @@ import (
 
 // RevealShare handles MsgRevealShare (ZKP #3).
 // Records the share nullifier, accumulates the vote amount into the tally,
-// and emits an event.
+// and emits an event. A proposal-0 reveal is a pool share and takes
+// revealPoolShare instead.
 func (ms msgServer) RevealShare(goCtx context.Context, msg *types.MsgRevealShare) (*types.MsgRevealShareResponse, error) {
+	if msg.ProposalId == types.PoolProposalID {
+		return ms.k.revealPoolShare(sdk.UnwrapSDKContext(goCtx), msg)
+	}
+
 	// Defense-in-depth: reject shares if the round is not ACTIVE.
 	// The ante handler already enforces this, but duplicating here guards
 	// against internal callers that bypass ante validation.

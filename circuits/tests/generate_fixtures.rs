@@ -14,6 +14,7 @@
 //!
 //! Delegation fixture (ZKP #1) is no longer generated here; the Rust E2E tests
 //! build the delegation bundle inline via e2e_tests::setup::build_delegation_bundle_for_test.
+//! `make proxy-fixtures` writes the ZKP #4 fixtures with the Go test prover.
 
 use std::fs;
 use std::path::Path;

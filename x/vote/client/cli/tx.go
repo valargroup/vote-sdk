@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -54,6 +55,8 @@ func GetTxCmd() *cobra.Command {
 		CmdProposeRegisterDelegate(),
 		CmdSetProxyDelegationPause(),
 		CmdSetDelegateStatus(),
+		// The proxy delegation ballot a delegate signs (contracts-v1 §2.2).
+		CmdSubmitDelegateBallot(),
 	)
 
 	return cmd
@@ -667,12 +670,53 @@ Example:
 	return cmd
 }
 
+// CmdSubmitDelegateBallot broadcasts MsgSubmitDelegateBallot, the signing
+// account's delegate ballot in a round.
+func CmdSubmitDelegateBallot() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "submit-delegate-ballot [round-id-hex] [options-csv]",
+		Short: "Submit the signing account's delegate ballot in a proxy round",
+		Long: `Broadcast a MsgSubmitDelegateBallot signed by --from, which must be the account
+of an ACTIVE delegate entry. options-csv holds one option index per proposal,
+in proposal order. A ballot is final: a second one in the round is refused.
+
+Example:
+  svoted tx vote submit-delegate-ballot <round-id-hex> 0,2,1 --from mykey`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			roundID, err := hex.DecodeString(args[0])
+			if err != nil {
+				return fmt.Errorf("round-id-hex: invalid hex: %w", err)
+			}
+			msg := &types.MsgSubmitDelegateBallot{Creator: clientCtx.GetFromAddress().String(), VoteRoundId: roundID}
+			for _, field := range strings.Split(args[1], ",") {
+				option, err := strconv.ParseUint(field, 10, 32)
+				if err != nil {
+					return fmt.Errorf("options-csv: %q is not an option index: %w", field, err)
+				}
+				msg.Options = append(msg.Options, uint32(option))
+			}
+			if err := msg.ValidateBasic(); err != nil {
+				return err
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
 // CmdCreateVotingSession proposes a MsgCreateVotingSession coordinator action.
 // Accepts a JSON file because the message carries a structured proposal list
 // and large binary blobs.
 func CmdCreateVotingSession() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "create-voting-session [msg-json-file]",
+		Use:   "create-voting-session [msg-json-file] [--proxy-delegation]",
 		Short: "Create a new voting session through coordinator approval",
 		Long: `Propose a MsgCreateVotingSession coordinator action from a JSON description file.
 
@@ -690,6 +734,11 @@ All byte fields are hex-encoded in the JSON.  Required fields:
                                  (string), and options (2-8 elements with index
                                  (0-based uint32), label (ASCII string), and
                                  optional description (string))
+
+--proxy-delegation creates a proxy delegation round. The chain then executes
+the action only with at least two coordinator approvals, or the coordinator
+threshold if that is higher, so never in the proposing transaction, even at
+threshold 1. The flag is set only on the command line, never in the file.
 
 Example:
   {
@@ -725,6 +774,10 @@ Example:
 			if err != nil {
 				return fmt.Errorf("reading msg file: %w", err)
 			}
+			proxyDelegation, err := cmd.Flags().GetBool(flagProxyDelegation)
+			if err != nil {
+				return err
+			}
 
 			var input struct {
 				SnapshotHeight    uint64 `json:"snapshot_height"`
@@ -747,9 +800,15 @@ Example:
 						Description string `json:"description"`
 					} `json:"options"`
 				} `json:"proposals"`
+				ProxyDelegation *bool `json:"proxy_delegation"`
 			}
 			if err := json.Unmarshal(data, &input); err != nil {
 				return fmt.Errorf("parsing msg JSON: %w", err)
+			}
+			// The flag is set only on the command line, so it can't be
+			// left off by mistake.
+			if input.ProxyDelegation != nil {
+				return fmt.Errorf("the msg file sets proxy_delegation; set it with --%s instead", flagProxyDelegation)
 			}
 
 			decodeHex := func(field, s string) ([]byte, error) {
@@ -808,15 +867,21 @@ Example:
 				Proposals:         proposals,
 				Description:       input.Description,
 				Title:             input.Title,
+				ProxyDelegation:   proxyDelegation,
 			}
 
 			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)
 		},
 	}
 
+	cmd.Flags().Bool(flagProxyDelegation, false, "Create a proxy delegation round; it executes only with at least two coordinator approvals")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }
+
+// flagProxyDelegation is create-voting-session's flag that sets
+// MsgCreateVotingSession.proxy_delegation (contracts-v1 §2.3).
+const flagProxyDelegation = "proxy-delegation"
 
 // CmdSubmitTally broadcasts MsgSubmitTally.
 // Called by a vote manager after off-chain tally computation.

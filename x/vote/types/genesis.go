@@ -69,7 +69,7 @@ func ValidateAndNormalizeVoteManagerPolicy(addrs []string, threshold uint32) ([]
 }
 
 // ValidateGenesisState performs structural validation of the vote module
-// genesis state, the proxy delegate registry included
+// genesis state. It accepts nullifier type 3, the DC slot nullifiers
 // (docs/proxy-delegation/contracts-v1.md §9).
 func ValidateGenesisState(gs *GenesisState) error {
 	if gs == nil {
@@ -92,10 +92,10 @@ func ValidateGenesisState(gs *GenesisState) error {
 		seenRounds[key] = struct{}{}
 	}
 
-	// Validate nullifiers: type in {0,1,2}, round_id is 32 bytes, nullifier is non-empty.
+	// Validate nullifiers: type in {0,1,2,3}, round_id is 32 bytes, nullifier is non-empty.
 	for i, entry := range gs.Nullifiers {
-		if entry.NullifierType > 2 {
-			return fmt.Errorf("nullifiers[%d].nullifier_type is %d, expected 0-2", i, entry.NullifierType)
+		if entry.NullifierType > uint32(NullifierTypeProxySlot) {
+			return fmt.Errorf("nullifiers[%d].nullifier_type is %d, expected 0-%d", i, entry.NullifierType, NullifierTypeProxySlot)
 		}
 		if len(entry.RoundId) != RoundIDLen {
 			return fmt.Errorf("nullifiers[%d].round_id is %d bytes, expected %d", i, len(entry.RoundId), RoundIDLen)
@@ -239,5 +239,8 @@ func ValidateGenesisState(gs *GenesisState) error {
 		}
 	}
 
-	return ValidateProxyRegistryGenesis(gs)
+	if err := ValidateProxyRegistryGenesis(gs); err != nil {
+		return err
+	}
+	return ValidateProxyRoundGenesis(gs)
 }

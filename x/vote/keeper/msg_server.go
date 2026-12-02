@@ -32,7 +32,8 @@ func NewMsgServerImpl(keeper *Keeper) types.MsgServer {
 // proposals_hash_hi, vote_end_time, nullifier_imt_root, nc_root) via FFI, stores
 // the VoteRound in PENDING status with a ceremony validator snapshot, and emits
 // an event. The round transitions to ACTIVE when its per-round ceremony
-// confirms.
+// confirms. A round with the proxy_delegation flag also gets VoteRound field
+// 31.
 func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types.MsgCreateVotingSession) (*types.MsgCreateVotingSessionResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
@@ -120,6 +121,11 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		CeremonyValidators:   ceremonyValidators,
 		CeremonyPhaseStart:   uint64(ctx.BlockTime().Unix()),
 		CeremonyPhaseTimeout: types.DefaultContributionTimeout,
+	}
+	// Field 31 is outside the round-id preimage, so the flag leaves the id
+	// as it is (contracts-v1 §3.1, §5.5).
+	if msg.ProxyDelegation {
+		round.ProxyDelegation = &types.ProxyDelegationRoundState{Enabled: true}
 	}
 
 	AppendCeremonyLog(round, uint64(ctx.BlockHeight()),
