@@ -92,16 +92,22 @@ func TestStoreEvictExpiredPending(t *testing.T) {
 	if err := s.UpsertPendingRegistration(r); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.UpsertPendingDelegate(PendingDelegate{Address: "sv1gone", Handle: "h", ProofURL: "u", ProofID: "1", RequestedAt: past, ExpiresAt: past + 1}); err != nil {
+		t.Fatal(err)
+	}
 	n, err := s.EvictExpiredPending()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("want 1 evicted, got %d", n)
+	if n != 2 {
+		t.Fatalf("want 2 evicted, got %d", n)
 	}
 	list, _ := s.ListPendingRegistrations()
 	if len(list) != 0 {
 		t.Fatalf("want empty list, got %d", len(list))
+	}
+	if delegates, _ := s.ListPendingDelegates(); len(delegates) != 0 {
+		t.Fatalf("want no pending delegates, got %d", len(delegates))
 	}
 }
 

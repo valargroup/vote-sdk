@@ -1,9 +1,14 @@
 import type { CoordinatorAction } from "./chain";
+import { delegateMarker, xPostUrl } from "../utils/delegate";
 
 export interface CoordinatorActionDetail {
   label: string;
   value: string;
   mono?: boolean;
+  /** Shown as a warning: the approver must not miss it. */
+  warning?: boolean;
+  /** Renders the value as a link to this URL. */
+  href?: string;
 }
 
 export interface CoordinatorActionDescription {
@@ -15,12 +20,44 @@ export interface CoordinatorActionDescription {
   };
   jsonDecoded: boolean;
   error?: string;
+  /**
+   * The fewest current coordinator approvals the chain executes this action
+   * with, whatever the policy threshold: PROXY_APPROVAL_FLOOR for a proxy
+   * delegation payload or a flagged MsgCreateVotingSession, else 0.
+   */
+  approvalFloor: number;
 }
 
 interface DecodedCoordinatorActionPayload {
   rows: CoordinatorActionDetail[];
   value: Record<string, unknown>;
+  approvalFloor?: number;
 }
+
+/**
+ * The chain executes the three proxy delegation payloads, and a
+ * MsgCreateVotingSession with proxy_delegation set, only with at least
+ * max(2, threshold) distinct current coordinator approvals, so never inside
+ * the proposing transaction (contracts-v1 §5.5; MinProxyCoordinatorApprovals
+ * in x/vote/types).
+ */
+export const PROXY_APPROVAL_FLOOR = 2;
+
+/** Actions of MsgSetDelegateStatus (contracts-v1 §2.4), by what each does to a delegate. */
+const STATUS_ACTIONS: Record<number, { title: string; effect: string }> = {
+  1: { title: "Suspend delegates", effect: "suspend" },
+  2: { title: "Lift suspensions", effect: "lift the suspension" },
+  3: { title: "Retire delegates for good", effect: "retire" },
+};
+
+/** Reason codes of MsgSetDelegateStatus (contracts-v1 §2.4). */
+const STATUS_REASONS: Record<number, string> = {
+  1: "impersonation",
+  2: "key lost or compromised",
+  3: "legal",
+  4: "coordinator review",
+  99: "other",
+};
 
 interface ProtoField {
   number: number;
@@ -142,9 +179,14 @@ function expectWire(field: ProtoField, expected: number, name: string) {
   }
 }
 
-function detail(label: string, value: string | number | boolean | undefined, mono = false): CoordinatorActionDetail {
+function detail(
+  label: string,
+  value: string | number | boolean | undefined,
+  mono = false,
+  warning = false,
+): CoordinatorActionDetail {
   const rendered = value === undefined || value === "" ? "(empty)" : String(value);
-  return { label, value: rendered, mono };
+  return { label, value: rendered, mono, warning };
 }
 
 function payloadTypeName(typeURL: string): string {
@@ -459,6 +501,7 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
   let description = "";
   let title = "";
   let discussionURL = "";
+  let proxyDelegation = false;
   while (!reader.eof()) {
     const field = reader.readField();
     if (!field) break;
@@ -507,6 +550,10 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
         expectWire(field, 2, "discussion_url");
         discussionURL = reader.readString();
         break;
+      case 12:
+        expectWire(field, 0, "proxy_delegation");
+        proxyDelegation = reader.readVarint() !== 0;
+        break;
       default:
         reader.skip(field.wireType);
     }
@@ -515,6 +562,14 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
     rows: [
       detail("Creator", creator, true),
       detail("Title", title),
+      detail(
+        "Proxy delegation",
+        proxyDelegation
+          ? `Yes. A proxy delegation round executes only with at least ${PROXY_APPROVAL_FLOOR} coordinator approvals.`
+          : "No",
+        false,
+        proxyDelegation,
+      ),
       detail("Description", description),
       detail("Discussion URL", discussionURL),
       detail("Snapshot height", snapshotHeight),
@@ -548,7 +603,152 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
       snapshot_blockhash: snapshotBlockhash,
       nullifier_imt_root: nullifierImtRoot,
       nc_root: ncRoot,
+      proxy_delegation: proxyDelegation,
     },
+    approvalFloor: proxyDelegation ? PROXY_APPROVAL_FLOOR : 0,
+  };
+}
+
+/**
+ * Decodes MsgRegisterDelegate, which registers a delegate's account address
+ * for an X handle after coordinators read the post carrying its marker.
+ */
+function decodeRegisterDelegate(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
+  let creator = "";
+  let address = "";
+  let handle = "";
+  let proofID = "";
+  while (!reader.eof()) {
+    const field = reader.readField();
+    if (!field) break;
+    switch (field.number) {
+      case 1:
+        expectWire(field, 2, "creator");
+        creator = reader.readString();
+        break;
+      case 2:
+        expectWire(field, 2, "address");
+        address = reader.readString();
+        break;
+      case 3:
+        expectWire(field, 2, "handle");
+        handle = reader.readString();
+        break;
+      case 4:
+        expectWire(field, 2, "proof_id");
+        proofID = reader.readString();
+        break;
+      default:
+        reader.skip(field.wireType);
+    }
+  }
+  const post = xPostUrl(handle, proofID);
+  return {
+    rows: [
+      detail("Creator", creator, true),
+      detail("Delegate address", address, true),
+      detail("X handle", `@${handle}`),
+      { ...detail("X post", post, true), href: post },
+      detail("Post must read", delegateMarker(address), true),
+    ],
+    value: { creator, address, handle, proof_id: proofID },
+    approvalFloor: PROXY_APPROVAL_FLOOR,
+  };
+}
+
+/** Decodes MsgSetProxyDelegationPause (contracts-v1 §2.4), which pauses or resumes new proxy delegation batches. */
+function decodeSetProxyDelegationPause(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
+  let creator = "";
+  let paused = false;
+  while (!reader.eof()) {
+    const field = reader.readField();
+    if (!field) break;
+    switch (field.number) {
+      case 1:
+        expectWire(field, 2, "creator");
+        creator = reader.readString();
+        break;
+      case 2:
+        expectWire(field, 0, "paused");
+        paused = reader.readVarint() !== 0;
+        break;
+      default:
+        reader.skip(field.wireType);
+    }
+  }
+  return {
+    rows: [
+      detail("Creator", creator, true),
+      detail(
+        "Action",
+        paused ? "Pause new proxy delegations" : "Resume new proxy delegations",
+      ),
+      detail("Not affected", "Delegate registrations and ballots"),
+    ],
+    value: { creator, paused },
+    approvalFloor: PROXY_APPROVAL_FLOOR,
+  };
+}
+
+/**
+ * Decodes MsgSetDelegateStatus (contracts-v1 §2.4, §5.5): one action,
+ * suspend, lift or retire, applied to every listed delegate or to none.
+ */
+function decodeSetDelegateStatus(bytes: Uint8Array): DecodedCoordinatorActionPayload {
+  const reader = new ProtoReader(bytes);
+  let creator = "";
+  const delegateIndexes: number[] = [];
+  let action = 0;
+  let reason = 0;
+  while (!reader.eof()) {
+    const field = reader.readField();
+    if (!field) break;
+    switch (field.number) {
+      case 1:
+        expectWire(field, 2, "creator");
+        creator = reader.readString();
+        break;
+      case 2:
+        // A repeated uint32 is packed by default, and may also come one
+        // varint per field.
+        if (field.wireType === 2) {
+          const packed = new ProtoReader(reader.readBytes());
+          while (!packed.eof()) delegateIndexes.push(packed.readVarint());
+        } else {
+          expectWire(field, 0, "delegate_indexes");
+          delegateIndexes.push(reader.readVarint());
+        }
+        break;
+      case 3:
+        expectWire(field, 0, "action");
+        action = reader.readVarint();
+        break;
+      case 4:
+        expectWire(field, 0, "reason");
+        reason = reader.readVarint();
+        break;
+      default:
+        reader.skip(field.wireType);
+    }
+  }
+  const known = STATUS_ACTIONS[action];
+  return {
+    rows: [
+      detail("Creator", creator, true),
+      // Retiring cannot be undone, so it is flagged.
+      detail("Action", known ? known.title : `${action} (unknown action)`, false, action === 3),
+      detail(
+        "Delegates",
+        delegateIndexes.map((index) => `delegate ${index}: ${known ? known.effect : "unknown action"}`).join("\n"),
+        true,
+      ),
+      detail("Reason", `${reason} (${STATUS_REASONS[reason] ?? "unknown reason code"})`),
+      detail("Applies", "Every delegate, or none if one fails"),
+    ],
+    value: { creator, delegate_indexes: delegateIndexes, action, reason },
+    approvalFloor: PROXY_APPROVAL_FLOOR,
   };
 }
 
@@ -564,6 +764,7 @@ function decodedDescription(
       value: payload.value,
     },
     jsonDecoded: true,
+    approvalFloor: payload.approvalFloor ?? 0,
   };
 }
 
@@ -584,6 +785,7 @@ export function describeCoordinatorActionPayload(action: CoordinatorAction): Coo
       rows: [detail("Payload", "missing")],
       json: rawPayloadJson(action),
       jsonDecoded: false,
+      approvalFloor: 0,
     };
   }
 
@@ -603,6 +805,12 @@ export function describeCoordinatorActionPayload(action: CoordinatorAction): Coo
         return decodedDescription(typeURL, decodeSetEndorser(bytes));
       case "svote.v1.MsgAuthorizedSend":
         return decodedDescription(typeURL, decodeAuthorizedSend(bytes));
+      case "svote.v1.MsgRegisterDelegate":
+        return decodedDescription(typeURL, decodeRegisterDelegate(bytes));
+      case "svote.v1.MsgSetProxyDelegationPause":
+        return decodedDescription(typeURL, decodeSetProxyDelegationPause(bytes));
+      case "svote.v1.MsgSetDelegateStatus":
+        return decodedDescription(typeURL, decodeSetDelegateStatus(bytes));
       default:
         return {
           canApprove: false,
@@ -610,6 +818,7 @@ export function describeCoordinatorActionPayload(action: CoordinatorAction): Coo
           rows: [detail("Payload type", typeURL, true)],
           json: rawPayloadJson(action),
           jsonDecoded: false,
+          approvalFloor: 0,
         };
     }
   } catch (err) {
@@ -619,6 +828,7 @@ export function describeCoordinatorActionPayload(action: CoordinatorAction): Coo
       rows: [detail("Payload type", typeURL, true)],
       json: rawPayloadJson(action),
       jsonDecoded: false,
+      approvalFloor: 0,
     };
   }
 }

@@ -9,7 +9,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Store is a SQLite-backed store for pending validator registrations.
+// Store is a SQLite-backed store for pending validator registrations and
+// pending delegate registrations.
 type Store struct {
 	db *sql.DB
 	mu sync.Mutex
@@ -56,6 +57,17 @@ func migrate(db *sql.DB) error {
 			);
 
 			CREATE INDEX IF NOT EXISTS idx_pending_expires ON pending_registrations (expires_at);
+
+			CREATE TABLE IF NOT EXISTS pending_delegates (
+				address      TEXT PRIMARY KEY,
+				handle       TEXT NOT NULL,
+				proof_url    TEXT NOT NULL,
+				proof_id     TEXT NOT NULL,
+				requested_at INTEGER NOT NULL,
+				expires_at   INTEGER NOT NULL
+			);
+
+			CREATE INDEX IF NOT EXISTS idx_pending_delegates_expires ON pending_delegates (expires_at);
 	`)
 	return err
 }
@@ -170,15 +182,74 @@ func (s *Store) RemovePendingRegistration(operatorAddress string) (bool, error) 
 	return n > 0, err
 }
 
-// EvictExpiredPending deletes rows whose expires_at is in the past.
+// EvictExpiredPending deletes pending validator and delegate rows whose
+// expires_at is in the past, and returns how many it deleted.
 func (s *Store) EvictExpiredPending() (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	now := time.Now().Unix()
-	res, err := s.db.Exec("DELETE FROM pending_registrations WHERE expires_at <= ?", now)
-	if err != nil {
-		return 0, err
+	var total int64
+	for _, table := range []string{"pending_registrations", "pending_delegates"} {
+		res, err := s.db.Exec("DELETE FROM "+table+" WHERE expires_at <= ?", now)
+		if err != nil {
+			return total, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return total, err
+		}
+		total += n
 	}
-	return res.RowsAffected()
+	return total, nil
+}
+
+// ListPendingDelegates returns non-expired pending delegate requests, oldest
+// first.
+func (s *Store) ListPendingDelegates() ([]PendingDelegate, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	rows, err := s.db.Query(
+		`SELECT address, handle, proof_url, proof_id, requested_at, expires_at
+		 FROM pending_delegates WHERE expires_at > ? ORDER BY requested_at`,
+		time.Now().Unix(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []PendingDelegate
+	for rows.Next() {
+		var d PendingDelegate
+		if err := rows.Scan(&d.Address, &d.Handle, &d.ProofURL, &d.ProofID, &d.RequestedAt, &d.ExpiresAt); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// UpsertPendingDelegate writes d as its address's only pending request,
+// replacing any earlier one in full.
+func (s *Store) UpsertPendingDelegate(d PendingDelegate) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	_, err := s.db.Exec(
+		`INSERT OR REPLACE INTO pending_delegates (address, handle, proof_url, proof_id, requested_at, expires_at)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+		d.Address, d.Handle, d.ProofURL, d.ProofID, d.RequestedAt, d.ExpiresAt,
+	)
+	return err
+}
+
+// RemovePendingDelegate deletes the pending request of address, if any.
+func (s *Store) RemovePendingDelegate(address string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	_, err := s.db.Exec("DELETE FROM pending_delegates WHERE address = ?", address)
+	return err
 }

@@ -198,7 +198,9 @@ The admin server re-serves a cached copy of the
 at `GET /api/voting-config` for tooling that wants the same payload from a
 chain host (refreshed in-process every minute). It also stores **pending
 validator join requests** in SQLite (`POST /api/register-validator`,
-`GET /api/pending-validators`).
+`GET /api/pending-validators`), and pending proxy delegate registration
+requests that coordinators review on the admin UI
+(`POST /api/register-delegate`, `GET /api/pending-delegates`).
 
 The CDN — not the admin — is the canonical discovery path. iOS wallets,
 `join.sh`, and the helper module all fetch
@@ -233,9 +235,9 @@ fetches PIR manifests through the matching CDN hostname
 exposes `zcash_network`, resolved from `SVOTE_ZCASH_NETWORK`, which selects the
 `snapshots/<network>/<height>/manifest.json` directory.
 
-Pending join rows expire after **7 days**; expired rows are removed by a background sweeper that runs every **hour** (both are fixed in code, not `app.toml` keys).
+Pending join and delegate rows expire after **7 days**; expired rows are removed by a background sweeper that runs every **hour** (both are fixed in code, not `app.toml` keys).
 
-Endpoints: `POST /api/register-validator`, `GET /api/pending-validators`, plus `GET /api/voting-config` (cached CDN snapshot, not the canonical client path — see above). When `SVOTE_CONFIG_PR_GITHUB_TOKEN` is set in the service environment, `POST /api/config-prs` creates a branch, commits `dynamic-voting-config.json`, and opens a PR against `valargroup/token-holder-voting-config:main`. The request must include a valid ADR-036 wallet signature from an address that is currently in the chain vote-manager set. The signed intent must include an IMT verification acknowledgment for each round. Older dashboard clients must refresh. See [IMT verification](imt-verification.md) for the request contract. The GitHub token only needs Contents write and Pull requests write permissions on that repo.
+Endpoints: `POST /api/register-validator`, `GET /api/pending-validators`, `POST /api/register-delegate`, `GET /api/pending-delegates`, plus `GET /api/voting-config` (cached CDN snapshot, not the canonical client path — see above). When `SVOTE_CONFIG_PR_GITHUB_TOKEN` is set in the service environment, `POST /api/config-prs` creates a branch, commits `dynamic-voting-config.json`, and opens a PR against `valargroup/token-holder-voting-config:main`. The request must include a valid ADR-036 wallet signature from an address that is currently in the chain vote-manager set. The signed intent must include an IMT verification acknowledgment for each round. Older dashboard clients must refresh. See [IMT verification](imt-verification.md) for the request contract. The GitHub token only needs Contents write and Pull requests write permissions on that repo.
 
 > Older configs may include an `[admin].watchdog_interval` key — that field
 > is ignored. Fleet health probing of `vote_servers` and `pir_endpoints`

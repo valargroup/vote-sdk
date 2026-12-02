@@ -99,6 +99,11 @@ the delegate's address (contracts-v1 section 11.5) and belong to the handle
 being registered. The chain checks neither. Refuse a handle that impersonates
 another person or project, since nothing else checks for that.
 
+In the admin UI, the round publish dialog's "Proxy delegation round" checkbox
+sets the flag, and the Delegate queue page lists registration requests with
+their X posts and proposes `MsgRegisterDelegate` for one a coordinator has
+checked.
+
 ## Actions Outside Coordinator Multisig
 
 These remain outside the coordinator action flow:

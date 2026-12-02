@@ -355,6 +355,62 @@ const MsgClearRoundEndorsementProto = {
   },
 };
 
+// ── Proxy delegate ballot ───────────────────────────────────────
+//
+// message MsgSubmitDelegateBallot { string creator = 1; bytes vote_round_id = 2; repeated uint32 options = 3; }
+// It is signed by the delegate's own account, the address of its live
+// registry entry, which the chain resolves (proxy delegation contracts-v1).
+export interface SubmitDelegateBallotValue {
+  creator: string;
+  voteRoundId: Uint8Array;
+  /** options[i] is the chosen option index on proposal i + 1. */
+  options: number[];
+}
+
+const MsgSubmitDelegateBallotProto = {
+  encode(message: SubmitDelegateBallotValue, writer: ProtoWriter = ProtoWriter.create()): ProtoWriter {
+    if (message.creator !== "") writer.uint32(10).string(message.creator);
+    if (message.voteRoundId.length) writer.uint32(18).bytes(message.voteRoundId);
+    // Packed, as proto3 writes a repeated scalar; option 0 is a value like any other.
+    if (message.options.length) {
+      const packed = ProtoWriter.create();
+      for (const option of message.options) packed.uint32(option);
+      writer.uint32(26).bytes(packed.finish());
+    }
+    return writer;
+  },
+  decode(): SubmitDelegateBallotValue {
+    throw new Error("decode not implemented");
+  },
+  fromPartial(object: Partial<SubmitDelegateBallotValue>): SubmitDelegateBallotValue {
+    return {
+      creator: object.creator ?? "",
+      voteRoundId: object.voteRoundId ?? new Uint8Array(),
+      options: object.options ?? [],
+    };
+  },
+};
+
+/** Encodes a MsgSubmitDelegateBallot transaction message. */
+export function encodeSubmitDelegateBallot(value: SubmitDelegateBallotValue): Uint8Array {
+  return MsgSubmitDelegateBallotProto.encode(value).finish();
+}
+
+// message MsgRegisterDelegate { string creator = 1; string address = 2; string handle = 3; string proof_id = 4; }
+/**
+ * Encodes a MsgRegisterDelegate coordinator payload, which two coordinators
+ * approve after reading the delegate's X post: its sv1 account address,
+ * canonical X handle and the canonical id of the post carrying its marker.
+ */
+export function encodeRegisterDelegatePayload(value: { creator: string; address: string; handle: string; proofId: string }): Uint8Array {
+  const writer = ProtoWriter.create();
+  if (value.creator !== "") writer.uint32(10).string(value.creator);
+  if (value.address !== "") writer.uint32(18).string(value.address);
+  if (value.handle !== "") writer.uint32(26).string(value.handle);
+  if (value.proofId !== "") writer.uint32(34).string(value.proofId);
+  return writer.finish();
+}
+
 // ── Protobuf type: MsgCreateVotingSession ───────────────────────
 
 // message VoteOption { uint32 index = 1; string label = 2; string description = 3; }
@@ -406,6 +462,8 @@ export interface CreateVotingSessionValue {
   description: string;
   title: string;
   discussionURL: string;
+  /** Field 12: a proxy delegation round, which raises the approval floor (contracts-v1 §2.3, §5.5). */
+  proxyDelegation: boolean;
 }
 
 // message MsgCreateVotingSession { ... } — see sdk/proto/svote/v1/tx.proto
@@ -427,6 +485,7 @@ const MsgCreateVotingSessionProto = {
     if (m.description !== "")          writer.uint32(74).string(m.description);          // 9 string
     if (m.title !== "")                writer.uint32(82).string(m.title);                // 10 string
     if (m.discussionURL !== "")        writer.uint32(90).string(m.discussionURL);        // 11 string
+    if (m.proxyDelegation)             writer.uint32(96).uint32(1);                      // 12 bool
     return writer;
   },
   decode(): CreateVotingSessionValue {
@@ -445,9 +504,15 @@ const MsgCreateVotingSessionProto = {
       description: object.description ?? "",
       title: object.title ?? "",
       discussionURL: object.discussionURL ?? "",
+      proxyDelegation: object.proxyDelegation ?? false,
     };
   },
 };
+
+/** Encodes a MsgCreateVotingSession coordinator payload. */
+export function encodeCreateVotingSessionPayload(value: CreateVotingSessionValue): Uint8Array {
+  return encodePayload(MsgCreateVotingSessionProto, value);
+}
 
 // ── Protobuf type: MsgUnjail (cosmos.slashing.v1beta1) ──────────
 
@@ -517,6 +582,8 @@ function createRegistry(): Registry {
   registry.register("/svote.v1.MsgEndorseRound", MsgEndorseRoundProto as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   registry.register("/svote.v1.MsgClearRoundEndorsement", MsgClearRoundEndorsementProto as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  registry.register("/svote.v1.MsgSubmitDelegateBallot", MsgSubmitDelegateBallotProto as any);
   return registry;
 }
 
@@ -570,6 +637,7 @@ async function broadcastTxRest(
   return {
     tx_hash: txResp.txhash ?? "",
     code: txResp.code ?? -1,
+    codespace: txResp.codespace ?? "",
     log: txResp.raw_log ?? "",
   };
 }
@@ -599,6 +667,7 @@ async function confirmTx(
         return {
           tx_hash: txHash,
           code,
+          codespace: txResp.codespace ?? "",
           log: txResp.raw_log ?? `Transaction failed during block execution (code ${code})`,
         };
       }
@@ -932,6 +1001,46 @@ export async function clearRoundEndorsement(
 }
 
 /**
+ * Sign and broadcast the connected delegate's ballot for a proxy round. A
+ * ballot is final: the chain refuses a second one for the same round.
+ */
+export async function submitDelegateBallot(
+  apiBase: string,
+  signer: OfflineDirectSigner,
+  roundIdHex: string,
+  options: number[],
+  assertContext?: (address: string, chainId: string) => void,
+): Promise<BroadcastResult> {
+  const [account] = await signer.getAccounts();
+  return signAndBroadcast({
+    apiBase,
+    signer,
+    assertContext,
+    messages: [
+      {
+        typeUrl: "/svote.v1.MsgSubmitDelegateBallot",
+        value: { creator: account.address, voteRoundId: hexToBytes(roundIdHex), options },
+      },
+    ],
+  });
+}
+
+/** Propose a MsgRegisterDelegate coordinator action for a delegate whose X post a coordinator checked. */
+export async function proposeRegisterDelegate(
+  apiBase: string,
+  signer: OfflineDirectSigner,
+  delegate: { address: string; handle: string; proofId: string },
+): Promise<BroadcastResult> {
+  const [account] = await signer.getAccounts();
+  return proposeCoordinatorPayload(
+    apiBase,
+    signer,
+    "/svote.v1.MsgRegisterDelegate",
+    encodeRegisterDelegatePayload({ creator: account.address, ...delegate }),
+  );
+}
+
+/**
  * Propose a MsgCreateVotingSession coordinator action.
  *
  * Fetches real nc_root and nullifier_imt_root from the chain's snapshot-data
@@ -955,6 +1064,8 @@ export async function createVotingSession(
       zipNumber?: string;
       forumURL?: string;
     }>;
+    /** Creates a proxy delegation round; see CreateVotingSessionValue.proxyDelegation. */
+    proxyDelegation?: boolean;
   },
 ): Promise<BroadcastResult> {
   params.proposals.forEach((proposal, index) => {
@@ -973,7 +1084,7 @@ export async function createVotingSession(
     apiBase,
     signer,
     "/svote.v1.MsgCreateVotingSession",
-    encodePayload(MsgCreateVotingSessionProto, {
+    encodeCreateVotingSessionPayload({
       creator: account.address,
       snapshotHeight: params.snapshotHeight,
       snapshotBlockhash: snapshot.snapshotBlockhash,
@@ -985,7 +1096,8 @@ export async function createVotingSession(
       description: params.description,
       title: params.title,
       discussionURL: params.discussionURL,
-    } satisfies CreateVotingSessionValue),
+      proxyDelegation: params.proxyDelegation ?? false,
+    }),
   );
 }
 

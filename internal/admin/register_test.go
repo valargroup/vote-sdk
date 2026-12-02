@@ -20,21 +20,26 @@ import (
 // derived operator bech32, signature, and pubkey (base64).
 func newSignedRegisterParts(t *testing.T, url, moniker string, timestamp int64) (operator, signatureB64, pubKeyB64 string) {
 	t.Helper()
+	return signRegisterWire(t, func(operator string) any {
+		return registerPayloadWire{OperatorAddress: operator, URL: url, Moniker: moniker, Timestamp: timestamp}
+	})
+}
+
+// signRegisterWire generates a fresh keypair and signs, with ADR-036, the
+// join or delegate request wire that wire builds for the key's address.
+// Returns the address, signature, and pubkey (base64).
+func signRegisterWire(t *testing.T, wire func(address string) any) (address, signatureB64, pubKeyB64 string) {
+	t.Helper()
 
 	priv := secp256k1.GenPrivKey()
 	pub := priv.PubKey().(*secp256k1.PubKey)
 	pubBytes := pub.Bytes()
-	operator, err := pubKeyToAddress(pubBytes)
+	address, err := pubKeyToAddress(pubBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	payloadBytes, err := marshalRegisterPayloadWire(registerPayloadWire{
-		OperatorAddress: operator,
-		URL:             url,
-		Moniker:         moniker,
-		Timestamp:       timestamp,
-	})
+	payloadBytes, err := marshalRegisterPayloadWire(wire(address))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,12 +48,12 @@ func newSignedRegisterParts(t *testing.T, url, moniker string, timestamp int64) 
 	// hand priv.Sign the raw amino doc and let it SHA-256 internally. Pre-
 	// hashing here would cause the verifier to double-hash and false-pass —
 	// which masked the bug that broke `join.sh` for every external operator.
-	signDoc := makeSignArbitraryDoc(operator, string(payloadBytes))
+	signDoc := makeSignArbitraryDoc(address, string(payloadBytes))
 	sig, err := priv.Sign(signDoc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return operator, base64.StdEncoding.EncodeToString(sig), base64.StdEncoding.EncodeToString(pubBytes)
+	return address, base64.StdEncoding.EncodeToString(sig), base64.StdEncoding.EncodeToString(pubBytes)
 }
 
 func TestMarshalRegisterPayloadWireMatchesJoinScriptJSON(t *testing.T) {

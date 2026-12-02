@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CoordinatorAction } from "./chain";
-import { describeCoordinatorActionPayload } from "./coordinatorActions";
+import { describeCoordinatorActionPayload, PROXY_APPROVAL_FLOOR } from "./coordinatorActions";
 
 const encoder = new TextEncoder();
 
@@ -150,9 +150,11 @@ describe("describeCoordinatorActionPayload", () => {
         snapshot_blockhash: "aabb",
         nullifier_imt_root: "0102",
         nc_root: "0304",
+        proxy_delegation: false,
       },
     });
     expect(description.jsonDecoded).toBe(true);
+    expect(description.approvalFloor).toBe(0);
   });
 
   it("preserves exact 64-bit values above Number.MAX_SAFE_INTEGER", () => {
@@ -247,5 +249,65 @@ describe("describeCoordinatorActionPayload", () => {
       value: expect.any(String),
     });
     expect(description.jsonDecoded).toBe(false);
+    expect(description.approvalFloor).toBe(0);
+  });
+
+  it("decodes a delegate registration with the post it names", () => {
+    const address = "sv1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc546l6ah";
+    const description = describeCoordinatorActionPayload(action("svote.v1.MsgRegisterDelegate", concat([
+      stringField(1, "svote1creator"),
+      stringField(2, address),
+      stringField(3, "alice"),
+      stringField(4, "1790000000000000000"),
+    ])));
+
+    expect(description.canApprove).toBe(true);
+    expect(description.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
+    expect(description.json.value).toEqual({ creator: "svote1creator", address, handle: "alice", proof_id: "1790000000000000000" });
+    const post = description.rows.find((row) => row.label === "X post");
+    expect(post?.href).toBe("https://x.com/alice/status/1790000000000000000");
+    expect(valueFor(description, "Post must read")).toBe(`zcash-vote-delegate v1 ${address}`);
+  });
+
+  it("decodes a proxy delegation pause", () => {
+    const pause = describeCoordinatorActionPayload(action("svote.v1.MsgSetProxyDelegationPause", concat([
+      stringField(1, "svote1creator"),
+      varintField(2, 1),
+    ])));
+    expect(pause.canApprove).toBe(true);
+    expect(pause.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
+    expect(pause.json.value).toEqual({ creator: "svote1creator", paused: true });
+  });
+
+  it("decodes a status action and every delegate it names, packed or not", () => {
+    const suspend = describeCoordinatorActionPayload(action("svote.v1.MsgSetDelegateStatus", concat([
+      stringField(1, "svote1creator"),
+      bytesField(2, concat([varint(17), varint(300)])),
+      varintField(3, 1),
+      varintField(4, 2),
+    ])));
+    expect(suspend.canApprove).toBe(true);
+    expect(suspend.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
+    expect(suspend.json.value).toEqual({ creator: "svote1creator", delegate_indexes: [17, 300], action: 1, reason: 2 });
+
+    // Unpacked indexes, one varint per field, decode the same.
+    const retire = describeCoordinatorActionPayload(action("svote.v1.MsgSetDelegateStatus", concat([
+      varintField(2, 17),
+      varintField(2, 300),
+      varintField(3, 3),
+      varintField(4, 5),
+    ])));
+    expect(valueFor(retire, "Delegates")).toBe("delegate 17: retire\ndelegate 300: retire");
+  });
+
+  it("holds a create-session proxy flag to the approval floor", () => {
+    const description = describeCoordinatorActionPayload(action("svote.v1.MsgCreateVotingSession", concat([
+      stringField(1, "svote1creator"),
+      stringField(10, "Proxy round"),
+      varintField(12, 1),
+    ])));
+    expect(description.canApprove).toBe(true);
+    expect(description.approvalFloor).toBe(PROXY_APPROVAL_FLOOR);
+    expect(description.json.value).toMatchObject({ title: "Proxy round", proxy_delegation: true });
   });
 });

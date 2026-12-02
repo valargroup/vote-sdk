@@ -8,6 +8,15 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- Add proxy delegation's delegate registration to the admin server and UI.
+  On the admin UI's Delegate page any Keplr account asks to be registered for
+  its X handle through the admin server's new pending delegate queue
+  (`POST /api/register-delegate`), then ballots on proxy rounds.
+  Coordinators check each post on the Delegate queue page and propose the
+  registration. The admin UI also decodes the proxy coordinator payloads for
+  approvers and offers a proxy delegation round when the chain reports the
+  capability.
+
 - Add proxy delegation itself: 0x09 batches that move a VAN's weight into
   delegation commitments with ZKP4 proofs, proposal-0 reveals that fill each
   delegate's pool, delegate ballots signed by the delegate's account

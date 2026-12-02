@@ -9,6 +9,7 @@ A browser-based tool for creating, editing, and publishing shielded voting round
 - **On-chain publishing** — sign and broadcast `MsgCreateVotingSession` / `MsgUpdateVoteManagers` transactions via Keplr
 - **JSON import and export** — share a round payload, then import it as a new editable draft
 - **Local persistence** — rounds auto-save to localStorage as drafts
+- **Proxy delegates** — a Delegate page where any Keplr account asks to be registered as a delegate and ballots on proxy rounds, and a Delegate queue where coordinators propose registrations
 
 ## Tech Stack
 
