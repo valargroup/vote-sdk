@@ -440,9 +440,9 @@ DC shares use the existing share-submission endpoint and `VoteShareWire` with `p
 
 **Registry cache.** The wallet downloads the whole registry from an RPC node in one `GET /shielded-vote/v1/delegates?limit=2000` page (§8), refusing an answer that reports a next page, and caches it per chain. Downloading all of it means the server never learns which delegate the user looks at. The cache is not proven: it drives display and lookup, and the commit proves what it relies on (§11.11). The wallet chooses when to refresh it.
 
-**Browse.** Browse shows the delegates the wallet features (§12.3), in the wallet's order, each from its cached entry with the row's name and reviewed status (§11.11). A suspended or retired entry stays, flagged by its status. A row whose entry the cache lacks, or whose entry holds another handle or address, is left out.
+**Browse.** Browse lists every ACTIVE entry in the registry cache, ordered by canonical handle. Suspended and retired entries are left out. Each row shows the handle, the fingerprint of the entry's address and an identicon. Two vote managers check each delegate before it is registered (§2.4), so a new delegate shows up in every wallet without an app release.
 
-**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon. If a featured row names the entry (§11.11), the result also shows that row's name and reviewed status. Otherwise it shows "Not reviewed" with no name.
+**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon.
 
 **Paste or scan.** Typed, pasted or scanned text names the delegate of the first whitespace-separated word in it that is a canonical `sv1…` address (§11.2). So the text can be the address alone, a QR code holding it, or a whole copied post. "Whitespace" is Unicode White_Space, which Rust's `char::is_whitespace` and Go's `unicode.IsSpace` share. Text without such a word names no delegate. The address matches its live entry, or its newest retired entry when it has none. The wallet never fetches a post.
 
@@ -461,11 +461,9 @@ A choice carries what the user picked: `{delegate_index, percent_bps, handle, ad
 | `Retired` | The proven entry is RETIRED |
 | `Ok` | The proven entry is ACTIVE with exactly the choice's `address` and `handle` |
 
-Commit refuses unless every verdict is `Ok`. The check takes only the choices, the proofs and the wallet's featured rows, which only label the listings (§15.1).
+Commit refuses unless every verdict is `Ok`. The check takes only the choices and the proofs (§15.1).
 
-**Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry. Reviewed status is recomputed from the proven values.
-
-**Reviewed.** A featured row names the entry at its index while that entry holds the row's `handle` and `address`. A delegate shows as reviewed only while a featured row names its entry and the entry is ACTIVE. Otherwise it shows as not reviewed. Browse and search compute this from the registry cache; confirm computes it from the proven entry. Reviewed status is a label. On its own it never blocks or allows a commit.
+**Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry.
 
 ### 11.12 Admin page delegate area
 
@@ -473,12 +471,6 @@ Vizor has no delegate mode. A delegate uses the admin page with its Keplr accoun
 - **Register.** The page shows the marker line for the account's address (§11.5) to post on X, then sends `POST /api/register-delegate` with the chain ID, the handle, the post URL and a timestamp, signed with ADR-036 `signArbitrary` by the address, as the validator join request is. The admin server checks the signature, the request's shape, that the chain ID is its node's own and that the URL's handle is the requested one, then queues the request for coordinators, who read the post and propose `MsgRegisterDelegate` (§2.4).
 - **Ballot.** The page sends `MsgSubmitDelegateBallot` (§2.2) signed in Keplr. A delegate who wants to stop asks the coordinators to retire its entry (§3.3).
 - **Status.** The page reads the account's entry with `GET /delegates/by-address/{sv1…}` (§8). A CheckTx code of 0 means only that the transaction was accepted. Code 57 counts as success only when the round's ballot list shows the stored ballot.
-
-## 12. Wallet data
-
-### 12.3 Featured delegates
-
-Each wallet ships the delegates it features, per network, as its own app data: rows of index, handle, `sv1…` address and display name. They are not part of the wire contract, and changing them takes an app release. A row names the entry at its index only while that entry holds the row's handle and address (§11.11), so a row never puts its name on another delegate. Featured rows only label and order what a wallet shows. A commit relies on the proven entry alone.
 
 ## 13. Golden vectors
 
@@ -532,7 +524,5 @@ The types mean the same across repos:
 | Live entry | An entry that is ACTIVE or SUSPENDED (§3.3) |
 | Handed off | A DC share whose reveal is confirmed or that at least one helper definitely accepted, as a vote's delivery is judged; a DC once every share is (§11.8) |
 | Last-moment window | The final `min(40% of the round, 6 h)` before `vote_end_time`; layout 1 is used inside it |
-| Featured delegates | The delegates a wallet features per network, shipped as its app data (§12.3) |
 | Registry cache | The wallet's unproven copy of the whole on-chain registry (§11.10) |
-| Reviewed | An ACTIVE delegate whose entry a featured row names (§11.11) |
 | Delegate address | An entry's 20-byte account address, shown as `sv1…` (§11.2) |
