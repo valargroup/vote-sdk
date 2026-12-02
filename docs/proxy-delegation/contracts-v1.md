@@ -461,7 +461,7 @@ A choice carries what the user picked: `{delegate_index, percent_bps, handle, ad
 | `Retired` | The proven entry is RETIRED |
 | `Ok` | The proven entry is ACTIVE with exactly the choice's `address` and `handle` |
 
-Commit refuses unless every verdict is `Ok`. The check takes only the choices and the proofs (§15.1).
+Commit runs this check itself, on its own choices and the proofs the wallet passes, and refuses unless every verdict is `Ok`. A refused commit writes nothing. The check takes only the choices and the proofs (§15.1).
 
 **Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry.
 
