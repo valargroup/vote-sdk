@@ -8,6 +8,17 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- Add the proxy delegation wire types and delegate registry. The contract is
+  [docs/proxy-delegation/contracts-v1.md](docs/proxy-delegation/contracts-v1.md).
+  A delegate is a vote chain account: two coordinators register it with its X
+  handle through the new `MsgRegisterDelegate` action
+  (`svoted tx vote propose-register-delegate`), and only coordinators retire
+  it, with `MsgSetDelegateStatus` (`set-delegate-status retire`). The
+  registry is served by index and `sv1` address. Clients may now send
+  `X-Svote-Codespace: 1` on `/tx/{hash}` to get `codespace` in the answer;
+  without the header the body is unchanged. Validators activate proxy
+  delegation with the `v1.8.0` upgrade at a halt between rounds.
+
 - Send less to Sentry. Helper and chain REST events are named by their route
   template, such as `/shielded-vote/v1/share-status/{roundId}/{nullifier}`,
   never the raw path, and every event drops request bodies, query strings and

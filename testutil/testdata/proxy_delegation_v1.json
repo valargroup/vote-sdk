@@ -1,0 +1,531 @@
+{
+  "format": "proxy_delegation_v1",
+  "contract": "Proxy delegation contracts-v1, section 13",
+  "generator": "zcash_voting: zcash_vote_delegate/tests/vectors/. The inputs were written once and are edited by hand; `make delegate-vectors` recomputes every expected output from its inputs through the crate's public API. Seeded byte inputs are BLAKE2b(personal = \"zvd-vectors-v1__\", label) for a label naming the case and field, and a seeded address is a 20-byte output. The circuit vector file lives in voting-circuits.",
+  "d1": [
+    {
+      "name": "registration_1_dc",
+      "inputs": {
+        "chain_id": "zvote-1",
+        "vote_round_id": "7e3e02f6b784001dec0bb6f6a2be3044517124132a3d5f091c3bccd7267c6c54",
+        "vote_comm_tree_anchor_height": 0,
+        "expiry_height": 2000500,
+        "registration_van_cmx": "6413eb3225d48a04c7e1c0dea4d82d93b6a75b8748f2413b7649b1ab3c90cc0e",
+        "dcs": [
+          {
+            "r_vpk": "aa08f01552bed6c16de9ab7ff8426bdb134aaa9d94041a0f5a1ef58af9057120",
+            "van_nullifier": "8ebf90873e120ef65c60e114618e8ce3dc388c3972bae56c485622acf54e281b",
+            "vote_authority_note_new": "7749eb1a820123c9592b9ae2365a869ba37a7ea7d8da952869e80b952b5c37cf",
+            "proxy_delegation_commitment": "52be2821b0da50f0a1e5fe619f7e1400b00cef301f9eb604a7aa0ddba73b4882",
+            "dc_slot_nullifier": "11cd76829bef09b6141411893a8add39aae1d76d19189dfef6a1124c09031219"
+          }
+        ]
+      },
+      "expected": {
+        "d1": "ec837f64cf67516081ae23cbc6156a77d376bc49e5768a69d621a0a9a035560c",
+        "batch_digest": "fb52e33775e8b504fa746778cbe6d15a356865e3e6c65323f1da81cedc5f9067"
+      }
+    },
+    {
+      "name": "anchor_8_dcs",
+      "inputs": {
+        "chain_id": "zvote-1",
+        "vote_round_id": "41f05ae8a0129b4cd265af7679ba00e5b3b1eeabec9361535a0aadda0337294f",
+        "vote_comm_tree_anchor_height": 1999988,
+        "expiry_height": 2000500,
+        "registration_van_cmx": null,
+        "dcs": [
+          {
+            "r_vpk": "e57afce68a2913dce0d4f93ad4a60a437ed18341ff786793c4a30f168be35841",
+            "van_nullifier": "556cd23a929400fec40b47b49f8d8969ff832238f344a7bad74a14e247f3975c",
+            "vote_authority_note_new": "e3aab8ad293ac9c1ebaeb44e313687a7961595a7c3dacb91ef881980009b5775",
+            "proxy_delegation_commitment": "f69195249cd48a2fb124dbceea7ecc192060a28410b1569a04db109a58a3aceb",
+            "dc_slot_nullifier": "22e80756242beb8334a1aec853b3d29a7213a0f9c722d9d7c8f18f2c907a16e1"
+          },
+          {
+            "r_vpk": "d3308e96241f095de7f3933eb40f5e709ce7d708678cc6e3f296d2bf048f6192",
+            "van_nullifier": "52b7f292fdde5698a4463ed017e818147595e4b1752f65a46c531e4d1250c374",
+            "vote_authority_note_new": "0938d57c4115bf13cfb08725830f6af413ea4c6c924455fc891ebc41f889c334",
+            "proxy_delegation_commitment": "b0dbf55033a16b5c50b3095663f86d3f9cfbe52c42d28db17d5422fd111d8af1",
+            "dc_slot_nullifier": "f8bd4a7f2443cc323261ef02881d34bfbb6e01fc5ba98ea6fcfefd66541f03b5"
+          },
+          {
+            "r_vpk": "bd8ec3ce74167e7f32e5e343117c4734c33e890bcf377812810de26e252c6f39",
+            "van_nullifier": "63be377c973d679f0e94c7ea72f9d7f2e2129f67164548f9c6bc0b177503d503",
+            "vote_authority_note_new": "ecb77f1f3099b1b310d9477db068bf97fac55a76d79a80c130a08f8ef8c1b152",
+            "proxy_delegation_commitment": "be64a3b850d25d48613a6f8056cb9bd5c23fb060e7ab46945d23c628ff22e875",
+            "dc_slot_nullifier": "e17cad698f4cbb7601b802b5d663949571ef73f6c4fb842f7011caa1ef702f63"
+          },
+          {
+            "r_vpk": "16a6102c834a02cd30a1f8ba8dcca10e6d9c6f86c60020001d1b6e5524dd1cc5",
+            "van_nullifier": "37d8997dc1bee5c8da6d03de41699c1b66a18df97ad1184de5d33e86c7b29c5e",
+            "vote_authority_note_new": "543c3805da518d1a22a3807d5651329eaf33e9f3b3fe120003f1a05cf2602645",
+            "proxy_delegation_commitment": "6d8300fe6560679810313e95492c551502172fe30cb2bb846dc59451f59241cb",
+            "dc_slot_nullifier": "bc80ec594a42b43ddd4cf27bfe00d2323d14d7eee0224cc5b0f72d8a1e9c7da0"
+          },
+          {
+            "r_vpk": "5af78128854fb96e4ef353de77ed9e2ad027da901defb2ac69a07ddc4c765304",
+            "van_nullifier": "205423986665a3357721f975624b1dd8a32e49ec72f3d878c6974f72c1577a1a",
+            "vote_authority_note_new": "5bc69bc5e2453e0ca1ecdb1ff4ad249ffa6928f5d3904e5b7343c30683af8472",
+            "proxy_delegation_commitment": "bfb4f185d0134c17813634598162e730708919dba050909fc14a64ea5d7b04a1",
+            "dc_slot_nullifier": "ea25976459b276ffbf9019c387fb7d489347d106ba9bd89f38df9050df313b39"
+          },
+          {
+            "r_vpk": "7f23987696b0ab084278bdaa88620740e639f6010de210244ee7ee78f47f93fd",
+            "van_nullifier": "4f1b04f2226e5088a90ea4b4ebacd457b88c29aefc8e7853354a551b20e3e7f3",
+            "vote_authority_note_new": "f01df358ec4983dadbd5a10370eef77ba3ce412366e4ef645c04680ac7c1768f",
+            "proxy_delegation_commitment": "4e28f51dde5125d23688cba693835e0cf31304800deba3299030a5832391851f",
+            "dc_slot_nullifier": "50a0975fe43bee2d1a8fe6b739044792e5df327de093bf0d55e978f59562dfb4"
+          },
+          {
+            "r_vpk": "32ef1ad1d813e3751f0cd64da3d9bd8f5a238476b213ede7378fe286c9e2f144",
+            "van_nullifier": "f93500e189326b62eda757b276a4ee63a5a284260a90de96fa781f0098ea3b87",
+            "vote_authority_note_new": "07bbec65d2dd2b410e095f72bea53618013bf6506732cf9bed0830792a325503",
+            "proxy_delegation_commitment": "f675a8cde9d77f075e1406ed6876d8c4de8cd6d5bb86211b1ee65a458bf87f8e",
+            "dc_slot_nullifier": "0bbb49d0f0a8da0a9670b54e268aa69a7e292196da186a3142fdb53a1d5f3b85"
+          },
+          {
+            "r_vpk": "d45edb236a0a94583610488015c70ac3bea6b216752a5a31811ddd40d89daea7",
+            "van_nullifier": "041b69c907c14a893bbad7c4de9dbc7c773f7975b71e37104541998e25e9ff1c",
+            "vote_authority_note_new": "9ed33e8c38e228f050e54f60722d0103b8f7c1e83f4694ebce69602014f4b07e",
+            "proxy_delegation_commitment": "fbc4eaafe5838dae9c2a846e65fd22425666c3129d34412eb09e87b1ba79b46c",
+            "dc_slot_nullifier": "60e30ddd3b271ead7125f995b8875ca839d2e8a0ed922ec3ec0a17712b2ff11f"
+          }
+        ]
+      },
+      "expected": {
+        "d1": "fe244d35b9a514ca7f91cbdcb411e10689718faec1f24d1f1771c040b0a2320d",
+        "batch_digest": "ded17a8d464c43e2d5b044b44d87c7fa9360156d14ec7ad5ab659b0dd80f5cef"
+      }
+    }
+  ],
+  "handle": [
+    {
+      "name": "lowercase_letters",
+      "inputs": {
+        "handle": "alice"
+      },
+      "expected": {
+        "canonical": true
+      }
+    },
+    {
+      "name": "digits_and_underscores",
+      "inputs": {
+        "handle": "_a1_b2_"
+      },
+      "expected": {
+        "canonical": true
+      }
+    },
+    {
+      "name": "15_bytes",
+      "inputs": {
+        "handle": "abcdefghijklmno"
+      },
+      "expected": {
+        "canonical": true
+      }
+    },
+    {
+      "name": "16_bytes",
+      "inputs": {
+        "handle": "abcdefghijklmnop"
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "empty",
+      "inputs": {
+        "handle": ""
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "uppercase",
+      "inputs": {
+        "handle": "Alice"
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "hyphen",
+      "inputs": {
+        "handle": "alice-dev"
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "non_ascii",
+      "inputs": {
+        "handle": "alicé"
+      },
+      "expected": {
+        "canonical": false
+      }
+    }
+  ],
+  "proof_id": [
+    {
+      "name": "post_id",
+      "inputs": {
+        "proof_id": "1790000000000000000"
+      },
+      "expected": {
+        "canonical": true
+      }
+    },
+    {
+      "name": "one_digit",
+      "inputs": {
+        "proof_id": "7"
+      },
+      "expected": {
+        "canonical": true
+      }
+    },
+    {
+      "name": "20_digits",
+      "inputs": {
+        "proof_id": "18446744073709551616"
+      },
+      "expected": {
+        "canonical": true
+      }
+    },
+    {
+      "name": "21_digits",
+      "inputs": {
+        "proof_id": "184467440737095516160"
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "leading_zero",
+      "inputs": {
+        "proof_id": "0179"
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "empty",
+      "inputs": {
+        "proof_id": ""
+      },
+      "expected": {
+        "canonical": false
+      }
+    },
+    {
+      "name": "hex_digit",
+      "inputs": {
+        "proof_id": "179a"
+      },
+      "expected": {
+        "canonical": false
+      }
+    }
+  ],
+  "domains": {
+    "existing": [
+      "SVOTE_CAST_VOTE_SIGHASH_V0",
+      "SVOTE_CAST_VOTE_BATCH_SIGHASH_V1",
+      "SVOTE_DELEGATE_AND_CAST_VOTE_BATCH_SIGHASH_V1"
+    ],
+    "proxy_delegation": [
+      "SVOTE_PROXY_DELEGATION_BATCH_SIGHASH_V1"
+    ],
+    "prefix_free": true
+  },
+  "kv_keys": [
+    {
+      "name": "entry_first_index",
+      "inputs": {
+        "kind": "entry",
+        "delegate_index": 1
+      },
+      "expected": {
+        "key": "1a0100000001"
+      }
+    },
+    {
+      "name": "entry_17",
+      "inputs": {
+        "kind": "entry",
+        "delegate_index": 17
+      },
+      "expected": {
+        "key": "1a0100000011"
+      }
+    },
+    {
+      "name": "entry_largest_index",
+      "inputs": {
+        "kind": "entry",
+        "delegate_index": 1073741824
+      },
+      "expected": {
+        "key": "1a0140000000"
+      }
+    }
+  ],
+  "entry": [
+    {
+      "name": "active_entry",
+      "inputs": {
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a133137393030303030303030303030303030303040c0c407"
+      },
+      "expected": {
+        "entry": {
+          "index": 17,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "alice",
+          "proof_id": "1790000000000000000",
+          "status": 0,
+          "status_reason": 0,
+          "registered_height": 123456
+        }
+      }
+    },
+    {
+      "name": "suspended",
+      "inputs": {
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a13313739303030303030303030303030303030303001380140c0c407"
+      },
+      "expected": {
+        "entry": {
+          "index": 17,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "alice",
+          "proof_id": "1790000000000000000",
+          "status": 1,
+          "status_reason": 1,
+          "registered_height": 123456
+        }
+      }
+    },
+    {
+      "name": "retired_by_its_address",
+      "inputs": {
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030303030300240c0c407"
+      },
+      "expected": {
+        "entry": {
+          "index": 17,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "alice",
+          "proof_id": "1790000000000000000",
+          "status": 2,
+          "status_reason": 0,
+          "registered_height": 123456
+        }
+      }
+    },
+    {
+      "name": "retired_by_coordinators",
+      "inputs": {
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a13313739303030303030303030303030303030303002380240c0c407"
+      },
+      "expected": {
+        "entry": {
+          "index": 17,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "alice",
+          "proof_id": "1790000000000000000",
+          "status": 2,
+          "status_reason": 2,
+          "registered_height": 123456
+        }
+      }
+    },
+    {
+      "name": "largest_values",
+      "inputs": {
+        "value": "08ffffffff0f12149b3985d80f72fb4755938c12442168814cf85c2a220f6161616161616161616161616161612a143939393939393939393939393939393939393939300238ffffffff0f40ffffffffffffffffff01"
+      },
+      "expected": {
+        "entry": {
+          "index": 4294967295,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "aaaaaaaaaaaaaaa",
+          "proof_id": "99999999999999999999",
+          "status": 2,
+          "status_reason": 4294967295,
+          "registered_height": 18446744073709551615
+        }
+      }
+    },
+    {
+      "name": "genesis_entry_at_height_zero",
+      "inputs": {
+        "value": "081112149b3985d80f72fb4755938c12442168814cf85c2a2205616c6963652a1331373930303030303030303030303030303030"
+      },
+      "expected": {
+        "entry": {
+          "index": 17,
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "handle": "alice",
+          "proof_id": "1790000000000000000",
+          "status": 0,
+          "status_reason": 0,
+          "registered_height": 0
+        }
+      }
+    }
+  ],
+  "delegate_address": {
+    "encoding": [
+      {
+        "name": "first_index",
+        "inputs": {
+          "bytes": "9b3985d80f72fb4755938c12442168814cf85c2a"
+        },
+        "expected": {
+          "address": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2",
+          "fingerprint": "nvuc-tkq0-wta5-w4vn"
+        }
+      },
+      {
+        "name": "entry_17",
+        "inputs": {
+          "bytes": "c83068fde4bce4c296d475c8a2217f4fa7324b01"
+        },
+        "expected": {
+          "address": "sv1eqcx3l0yhnjv99k5why2ygtlf7nnyjcpcgwq05",
+          "fingerprint": "eqcx-3l0y-hnjv-99k5"
+        }
+      },
+      {
+        "name": "zero_bytes_largest_index",
+        "inputs": {
+          "bytes": "0000000000000000000000000000000000000000"
+        },
+        "expected": {
+          "address": "sv1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqemnmuk",
+          "fingerprint": "qqqq-qqqq-qqqq-qqqq"
+        }
+      }
+    ],
+    "decode": [
+      {
+        "name": "canonical",
+        "inputs": {
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2"
+        },
+        "expected": {
+          "bytes": "9b3985d80f72fb4755938c12442168814cf85c2a",
+          "error": null
+        }
+      },
+      {
+        "name": "uppercase",
+        "inputs": {
+          "text": "SV1NVUCTKQ0WTA5W4VN3SFYGGTGS9X0SHP2F22YP2"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "NonCanonical"
+        }
+      },
+      {
+        "name": "mixed_case",
+        "inputs": {
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yP2"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "NotBech32"
+        }
+      },
+      {
+        "name": "surrounding_whitespace",
+        "inputs": {
+          "text": " sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2f22yp2\n"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "NotBech32"
+        }
+      },
+      {
+        "name": "bech32m_checksum",
+        "inputs": {
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2uk6gyg"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "NotBech32"
+        }
+      },
+      {
+        "name": "other_hrp",
+        "inputs": {
+          "text": "cosmos1nvuctkq0wta5w4vn3sfyggtgs9x0shp2rjeq6p"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "WrongHrp"
+        }
+      },
+      {
+        "name": "19_bytes",
+        "inputs": {
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shqg4jyac"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "WrongLength"
+        }
+      },
+      {
+        "name": "extra_data_character",
+        "inputs": {
+          "text": "sv1nvuctkq0wta5w4vn3sfyggtgs9x0shp2qfg5cgw"
+        },
+        "expected": {
+          "bytes": null,
+          "error": "NonCanonical"
+        }
+      },
+      {
+        "name": "empty",
+        "inputs": {
+          "text": ""
+        },
+        "expected": {
+          "bytes": null,
+          "error": "NotBech32"
+        }
+      }
+    ]
+  },
+  "errors": [
+    {
+      "name": "ErrDuplicateNullifier",
+      "code": 2,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrProxyDelegationPaused",
+      "code": 51,
+      "codespace": "vote"
+    },
+    {
+      "name": "ErrProxyBatchExpired",
+      "code": 52,
+      "codespace": "vote"
+    }
+  ]
+}

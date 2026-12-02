@@ -23,6 +23,9 @@ func init() {
 	gogoproto.RegisterType((*MsgCastVote)(nil), "svote.v1.MsgCastVote")
 	gogoproto.RegisterType((*MsgDelegateVote)(nil), "svote.v1.MsgDelegateVote")
 	gogoproto.RegisterType((*MsgCastVoteBatch)(nil), "svote.v1.MsgCastVoteBatch")
+
+	// Proxy delegation (docs/proxy-delegation/contracts-v1.md §1).
+	gogoproto.RegisterType((*ProxyDelegationAction)(nil), "svote.v1.ProxyDelegationAction")
 }
 
 // RegisterInterfaces registers public vote transaction messages and coordinator
@@ -55,5 +58,10 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 		&MsgClearRoundEndorsement{},
 		&MsgProposeCoordinatorAction{},
 		&MsgApproveCoordinatorAction{},
+		&MsgProxyDelegationBatch{},
+		&MsgSubmitDelegateBallot{},
+		&MsgRegisterDelegate{},
+		&MsgSetProxyDelegationPause{},
+		&MsgSetDelegateStatus{},
 	)
 }

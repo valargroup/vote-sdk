@@ -209,6 +209,7 @@ func buildStandardAnteHandler(options ante.HandlerOptions, voteKeeper *votekeepe
 		NewMessageWhitelistDecorator(DefaultAllowedMessages()),
 		ante.NewExtensionOptionsDecorator(options.ExtensionOptionChecker),
 		ante.NewValidateBasicDecorator(),
+		NewDelegateMsgDecorator(voteKeeper),
 		ante.NewTxTimeoutHeightDecorator(),
 		ante.NewValidateMemoDecorator(options.AccountKeeper),
 		ante.NewConsumeGasForTxSizeDecorator(options.AccountKeeper),
@@ -240,6 +241,8 @@ func buildStandardAnteHandler(options ante.HandlerOptions, voteKeeper *votekeepe
 func isVoteModuleMsg(msg sdk.Msg) bool {
 	switch msg.(type) {
 	case *types.MsgDelegateVote, *types.MsgCastVote, *types.MsgCastVoteBatch, *types.MsgDelegateAndCastVoteBatch, *types.MsgRevealShare:
+		return true
+	case *types.MsgProxyDelegationBatch:
 		return true
 	case *types.MsgContributeDKG, *types.MsgAckExecutiveAuthorityKey, *types.MsgSubmitPartialDecryption, *types.MsgSubmitTally:
 		return true

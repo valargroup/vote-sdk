@@ -27,7 +27,9 @@ The policy is only valid when:
 - `threshold` is less than or equal to the number of coordinator addresses.
 
 With `threshold = 1`, the same action flow is still used. The proposal simply
-executes immediately because the proposer counts as the first approval.
+executes immediately because the proposer counts as the first approval. The
+proxy delegation actions are the exception: they have an approval floor (see
+[Proxy Delegation Actions](#proxy-delegation-actions)).
 
 ## How An Action Works
 
@@ -63,7 +65,9 @@ These actions must go through the coordinator action flow:
 - cancel a software upgrade,
 - set, rotate, or clear an endorser mapping,
 - send funds from the shared `vote_funding` module account, including funding
-  validator setup.
+  validator setup,
+- register proxy delegates, pause or resume proxy delegation, and suspend,
+  reinstate or retire delegates.
 
 These coordinator-owned actions are payloads, not public `Msg` RPCs. The
 external transaction path is `propose coordinator action` and `approve
@@ -75,6 +79,23 @@ coordinator action`.
 chosen source account or denom. The payload creator must match the coordinator
 who proposes the action, and once the coordinator threshold is met the native
 `usvote` funds are sent from the `vote_funding` module account to the recipient.
+
+## Proxy Delegation Actions
+
+Three payloads manage proxy delegation: `MsgRegisterDelegate`,
+`MsgSetProxyDelegationPause` and `MsgSetDelegateStatus`. Their fields,
+effects, error codes and events are in `docs/proxy-delegation/contracts-v1.md`
+sections 2.4, 3.3 and 5.5.
+
+**Approval floor.** These actions need `max(2, threshold)` approvals, so they
+never execute inside the proposing transaction and need at least two vote
+managers in the coordinator policy.
+
+**Registering a delegate.** Before proposing or approving
+`MsgRegisterDelegate`, read the delegate's X post: it must be the marker for
+the delegate's address (contracts-v1 section 11.5) and belong to the handle
+being registered. The chain checks neither. Refuse a handle that impersonates
+another person or project, since nothing else checks for that.
 
 ## Actions Outside Coordinator Multisig
 
@@ -109,6 +130,9 @@ The CLI commands for coordinator-owned actions create coordinator proposals:
 - `svoted tx vote schedule-upgrade ...`
 - `svoted tx vote cancel-upgrade`
 - `svoted tx vote set-endorser ...`
+- `svoted tx vote propose-register-delegate <address> <handle> <post-id>`
+- `svoted tx vote set-proxy-delegation-pause <true|false>`
+- `svoted tx vote set-delegate-status <suspend|lift|retire> ...`
 
 To approve a pending action from the CLI:
 

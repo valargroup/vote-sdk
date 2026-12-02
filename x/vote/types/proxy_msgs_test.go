@@ -1,0 +1,136 @@
+package types_test
+
+import (
+	"bytes"
+	"testing"
+
+	errorsmod "cosmossdk.io/errors"
+	"github.com/stretchr/testify/require"
+
+	svtest "github.com/valargroup/vote-sdk/testutil"
+	"github.com/valargroup/vote-sdk/testutil/proxytest"
+	"github.com/valargroup/vote-sdk/x/vote/types"
+)
+
+// proxyTestRoundID is the round of the proxy delegation message fixtures.
+var proxyTestRoundID = bytes.Repeat([]byte{0x01}, 32)
+
+// validProxyBatch returns a valid two-DC batch, anchored to height 42 or,
+// with registration, carrying a ZKP1 registration at anchor 0.
+func validProxyBatch(registration bool) *types.MsgProxyDelegationBatch {
+	var delegation *types.MsgDelegateVote
+	if registration {
+		delegation = svtest.ValidDelegation(proxyTestRoundID, 0x30)
+	}
+	return proxytest.Batch(proxyTestRoundID, 42, 1_000, 2, delegation)
+}
+
+// requireInvalidField fails unless err is ErrInvalidField whose message
+// contains want, and the registered code 9 in codespace vote surfaces through
+// the wrapping (contracts-v1 §0).
+func requireInvalidField(t *testing.T, err error, want string) {
+	t.Helper()
+	require.ErrorIs(t, err, types.ErrInvalidField)
+	require.ErrorContains(t, err, want)
+	codespace, code, _ := errorsmod.ABCIInfo(err, false)
+	require.Equal(t, types.ModuleName, codespace)
+	require.Equal(t, uint32(9), code)
+}
+
+func TestMsgProxyDelegationBatchValidateBasic(t *testing.T) {
+	require.NoError(t, validProxyBatch(false).ValidateBasic())
+	require.NoError(t, validProxyBatch(true).ValidateBasic())
+
+	full := validProxyBatch(false)
+	full.Dcs = nil
+	for i := range types.MaxProxyDelegationDCs {
+		full.Dcs = append(full.Dcs, proxytest.DC(uint64(0x10+i)))
+	}
+	require.NoError(t, full.ValidateBasic(), "eight DCs fill every slot")
+
+	tests := []struct {
+		name         string
+		registration bool
+		mutate       func(*types.MsgProxyDelegationBatch)
+		want         string
+	}{
+		{"short round id", false, func(m *types.MsgProxyDelegationBatch) { m.VoteRoundId = m.VoteRoundId[:31] }, "vote_round_id must be 32 bytes"},
+		{"no dcs", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs = nil }, "dcs count must be between 1 and 8, got 0"},
+		{"nine dcs", false, func(m *types.MsgProxyDelegationBatch) {
+			for i := 2; i < 9; i++ {
+				m.Dcs = append(m.Dcs, proxytest.DC(uint64(0x10+i)))
+			}
+		}, "got 9"},
+		{"zero expiry", false, func(m *types.MsgProxyDelegationBatch) { m.ExpiryHeight = 0 }, "expiry_height cannot be zero"},
+		{"anchor zero without registration", false, func(m *types.MsgProxyDelegationBatch) { m.VoteCommTreeAnchorHeight = 0 }, "if and only if"},
+		{"registration with anchor", true, func(m *types.MsgProxyDelegationBatch) { m.VoteCommTreeAnchorHeight = 42 }, "if and only if"},
+		{"invalid registration", true, func(m *types.MsgProxyDelegationBatch) { m.Registration.Rk = nil }, "registration: invalid message field: rk must be 32 bytes"},
+		{"registration in another round", true, func(m *types.MsgProxyDelegationBatch) {
+			m.Registration = svtest.ValidDelegation(bytes.Repeat([]byte{0x02}, 32), 0x30)
+		}, "registration has a different vote_round_id"},
+		{"short van nullifier", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs[0].VanNullifier = m.Dcs[0].VanNullifier[:31] }, "dcs[0]: van_nullifier must be 32 bytes"},
+		{"identity r_vpk", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs[1].RVpk = make([]byte, 32) }, "dcs[1]: r_vpk must not be the identity point"},
+		{"oversized proof", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs[0].Proof = make([]byte, types.MaxProofSize+1) }, "got 15361"},
+		{"short signature", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs[0].VoteAuthSig = m.Dcs[0].VoteAuthSig[:63] }, "vote_auth_sig must be 64 bytes"},
+		{"repeated van nullifier", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs[1].VanNullifier = m.Dcs[0].VanNullifier }, "dcs[1] repeats a van_nullifier"},
+		{"repeated slot nullifier", false, func(m *types.MsgProxyDelegationBatch) { m.Dcs[1].DcSlotNullifier = m.Dcs[0].DcSlotNullifier }, "dcs[1] repeats a dc_slot_nullifier"},
+		{"repeated dc", false, func(m *types.MsgProxyDelegationBatch) {
+			m.Dcs[1].ProxyDelegationCommitment = m.Dcs[0].ProxyDelegationCommitment
+		}, "dcs[1] repeats a proxy_delegation_commitment"},
+		{"final van equals a dc", false, func(m *types.MsgProxyDelegationBatch) {
+			m.Dcs[1].VoteAuthorityNoteNew = m.Dcs[0].ProxyDelegationCommitment
+		}, "the final vote_authority_note_new equals a proxy_delegation_commitment"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := validProxyBatch(tc.registration)
+			tc.mutate(msg)
+			requireInvalidField(t, msg.ValidateBasic(), tc.want)
+		})
+	}
+
+	// Only the final successor VAN becomes a leaf, so an intermediate one
+	// may equal a DC.
+	msg := validProxyBatch(false)
+	msg.Dcs[0].VoteAuthorityNoteNew = msg.Dcs[1].ProxyDelegationCommitment
+	require.NoError(t, msg.ValidateBasic())
+}
+
+// TestDelegateBallotValidateBasic checks the §2.5 rules of the delegate
+// ballot, every failure code 9.
+func TestDelegateBallotValidateBasic(t *testing.T) {
+	creator := proxytest.Bech32(proxytest.Address("alice"))
+	ballot := func() *types.MsgSubmitDelegateBallot {
+		return &types.MsgSubmitDelegateBallot{Creator: creator, VoteRoundId: append([]byte(nil), proxyTestRoundID...), Options: []uint32{0, 1}}
+	}
+	require.NoError(t, ballot().ValidateBasic())
+	full := ballot()
+	full.Options = make([]uint32, types.MaxProposals)
+	require.NoError(t, full.ValidateBasic())
+
+	for _, c := range []struct {
+		name   string
+		mutate func(*types.MsgSubmitDelegateBallot)
+		want   string
+	}{
+		{"bad creator", func(m *types.MsgSubmitDelegateBallot) { m.Creator = "alice" }, "creator"},
+		{"short round id", func(m *types.MsgSubmitDelegateBallot) { m.VoteRoundId = m.VoteRoundId[:31] }, "vote_round_id must be 32 bytes"},
+		{"no options", func(m *types.MsgSubmitDelegateBallot) { m.Options = nil }, "options count must be between 1 and 50, got 0"},
+		{"too many options", func(m *types.MsgSubmitDelegateBallot) { m.Options = make([]uint32, types.MaxProposals+1) }, "got 51"},
+	} {
+		t.Run("ballot/"+c.name, func(t *testing.T) {
+			msg := ballot()
+			c.mutate(msg)
+			requireInvalidField(t, msg.ValidateBasic(), c.want)
+		})
+	}
+}
+
+// TestProxyDelegationBatchAsVoteMessage pins the VoteMessage answers that
+// keep a 0x09 batch out of the generic nullifier checks (contracts-v1 §5.1).
+func TestProxyDelegationBatchAsVoteMessage(t *testing.T) {
+	batch := validProxyBatch(true)
+	require.Equal(t, batch.VoteRoundId, batch.GetVoteRoundId())
+	require.Nil(t, batch.GetNullifiers())
+	require.False(t, batch.AcceptsTallyingRound())
+}

@@ -14,8 +14,9 @@ import (
 
 // Vote transaction type tags. The first byte of the wire format identifies
 // the message type. Tags 0x02–0x07 are vote-round transactions that use
-// ZKP/RedPallas authentication. Tags 0x08, 0x0D, and 0x0E are ceremony/tally
-// tags auto-injected by PrepareProposal that also use the custom wire format.
+// ZKP/RedPallas authentication, and 0x09 carries proxy delegation batches.
+// Tags 0x08, 0x0D, and 0x0E are ceremony/tally tags auto-injected by
+// PrepareProposal that also use the custom wire format.
 //
 // Coordinator proposals/approvals, validator setup, and endorser actions use
 // the standard Cosmos SDK Tx envelope. Coordinator-owned payloads such as
@@ -32,6 +33,11 @@ const (
 	TagCastVoteBatch            byte = 0x06
 	TagDelegateAndCastVoteBatch byte = 0x07
 
+	// TagProxyDelegationBatch carries MsgProxyDelegationBatch
+	// (docs/proxy-delegation/contracts-v1.md §1). Tags 0x0B and 0x0C stay
+	// unassigned.
+	TagProxyDelegationBatch byte = 0x09
+
 	// Auto-injected by PrepareProposal; never client-signed.
 	TagAckExecutiveAuthorityKey byte = 0x08
 
@@ -46,16 +52,17 @@ const (
 )
 
 // IsCustomTag returns true if b is a valid custom transaction type tag
-// (vote-round 0x02–0x07 or ceremony 0x08/0x0D/0x0E). Other ceremony
+// (a vote tag, see IsVoteTag, or ceremony 0x08/0x0D/0x0E). Other ceremony
 // messages use standard Cosmos SDK transactions.
 func IsCustomTag(b byte) bool {
 	return IsVoteTag(b) || IsCeremonyTag(b)
 }
 
-// IsVoteTag returns true if b is a vote-round transaction type tag (0x02–0x07).
+// IsVoteTag returns true if b is a vote-round transaction type tag (0x02–0x07
+// or 0x09).
 // MsgCreateVotingSession is submitted through coordinator action approval.
 func IsVoteTag(b byte) bool {
-	return b >= TagDelegateVote && b <= TagDelegateAndCastVoteBatch
+	return b >= TagDelegateVote && b <= TagDelegateAndCastVoteBatch || b == TagProxyDelegationBatch
 }
 
 // IsCeremonyTag returns true if b is an auto-injected ceremony/tally
@@ -83,6 +90,8 @@ func TagForMessage(msg types.VoteMessage) (byte, error) {
 		return TagRevealShare, nil
 	case *types.MsgSubmitTally:
 		return TagSubmitTally, nil
+	case *types.MsgProxyDelegationBatch:
+		return TagProxyDelegationBatch, nil
 	default:
 		return 0, fmt.Errorf("unknown vote message type: %T", msg)
 	}
@@ -110,7 +119,8 @@ func EncodeVoteTx(msg types.VoteMessage) ([]byte, error) {
 
 // DecodeVoteTx decodes raw wire-format bytes into a tag and VoteMessage.
 // Returns an error if the bytes are too short, the tag is invalid, or
-// protobuf decoding fails.
+// protobuf decoding fails. Tags 0x06, 0x07 and 0x09 also require the
+// canonical encoding (see requiresCanonicalEncoding).
 func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	if len(raw) < 2 {
 		return 0, nil, fmt.Errorf("vote tx too short: %d bytes", len(raw))
@@ -133,6 +143,8 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 		msg = &types.MsgRevealShare{}
 	case TagSubmitTally:
 		msg = &types.MsgSubmitTally{}
+	case TagProxyDelegationBatch:
+		msg = &types.MsgProxyDelegationBatch{}
 	default:
 		return 0, nil, fmt.Errorf("invalid vote tx tag: 0x%02x", tag)
 	}
@@ -140,7 +152,7 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	if err := proto.Unmarshal(body, msg); err != nil {
 		return 0, nil, fmt.Errorf("protobuf unmarshal failed for tag 0x%02x: %w", tag, err)
 	}
-	if tag == TagCastVoteBatch || tag == TagDelegateAndCastVoteBatch {
+	if requiresCanonicalEncoding(tag) {
 		if err := rejectUnknownProtoFields(msg.ProtoReflect()); err != nil {
 			return 0, nil, fmt.Errorf("non-canonical atomic vote message: %w", err)
 		}
@@ -159,6 +171,17 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	}
 
 	return tag, voteMsg, nil
+}
+
+// requiresCanonicalEncoding reports whether tag's body must have no unknown
+// fields at any depth and equal its deterministic re-encoding: the atomic
+// batch tags, and 0x09, which contracts-v1 §1 treats like them.
+func requiresCanonicalEncoding(tag byte) bool {
+	switch tag {
+	case TagCastVoteBatch, TagDelegateAndCastVoteBatch, TagProxyDelegationBatch:
+		return true
+	}
+	return false
 }
 
 func rejectUnknownProtoFields(msg protoreflect.Message) error {

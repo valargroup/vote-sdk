@@ -63,6 +63,7 @@ func init() {
 			ProvideContributeDKGSigner,
 			ProvideAckExecutiveAuthorityKeySigner,
 			ProvideCreateValidatorWithPallasKeySigner,
+			ProvideProxyDelegationBatchSigner,
 		),
 	)
 }
@@ -224,6 +225,17 @@ func ProvideCreateValidatorWithPallasKeySigner() signing.CustomGetSigner {
 	return signing.CustomGetSigner{
 		MsgType: protoreflect.FullName("svote.v1.MsgCreateValidatorWithPallasKey"),
 		Fn:      createValidatorWithPallasKeySignerFn,
+	}
+}
+
+// ProvideProxyDelegationBatchSigner registers the no-op Cosmos signer for
+// MsgProxyDelegationBatch (tag 0x09), which each DC's RedPallas signature
+// over D1 authenticates. Startup validation needs it
+// (docs/proxy-delegation/contracts-v1.md §1).
+func ProvideProxyDelegationBatchSigner() signing.CustomGetSigner {
+	return signing.CustomGetSigner{
+		MsgType: protoreflect.FullName("svote.v1.MsgProxyDelegationBatch"),
+		Fn:      noopSignerFn,
 	}
 }
 

@@ -1,0 +1,528 @@
+# Proxy delegation contract
+
+This document is the one contract for proxy delegation: the formats that the chain (vote-sdk), the client library (zcash_voting and its `zcash_vote_delegate` crate), the circuits (voting-circuits), Vizor, and the admin server and page (vote-sdk) build against. Nothing has shipped, so it changes in place, with every repo and vector file updated together.
+
+The chain rules here take effect at the v1.8.0 upgrade (§9).
+
+Section numbers are stable, so code can cite them as `contracts-v1 §N`. A number that names no section here is not in use.
+
+## 0. Conventions
+
+**Digest encoding.** Every digest in §4 is unkeyed BLAKE2b-256 over a raw ASCII domain (no length prefix, no NUL), then `lp8(chain_id)`, then fields:
+- `write32(b)`: exactly 32 bytes. Any other length is refused before hashing.
+- `writeU32As32(v)`, `writeU64As32(v)`: the integer in little-endian in the first 4 or 8 bytes of a zeroed 32-byte slot.
+- `u8(v)`: one raw byte.
+- `lp8(s)`: one length byte, then the bytes; `len(s) ≤ 255`.
+
+**Other encodings.**
+- KV keys use big-endian integers.
+- Times are unix seconds (`uint64`) taken from block time.
+- Hex is lowercase, except `tx_hash`, which is uppercase. Base64 is standard with padding.
+
+**Errors surface their registered code.** `cosmossdk.io/errors` derives the ABCI code by following `Cause()`, not Go's `Unwrap()`, so an error wrapped with `fmt.Errorf("%w", ...)` reports code 1 in codespace `undefined`. So:
+- every error reachable from 0x09, the delegate ballot and payloads, and p=0 reveals returns its registered code, wrapped with `errorsmod.Wrap`/`Wrapf` or returned bare. Where one of them reaches a shared vote helper that wraps with `fmt`, its own path surfaces the code;
+- 0x02 to 0x07 and `MsgSubmitTally` keep the codes they return today, mostly code 1;
+- tests assert the numeric code and codespace of every error in §6, on each path that raises it.
+
+**Codes over REST.** A wallet keys every 0x09 rule on the pair (codespace, code), so `sdk` code 2 (`ErrTxDecode`) is not a spent nullifier, and sends `X-Svote-Codespace: 1` on a batch's `/tx/{hash}` lookups. It reads a delegation or cast rejection on its code alone. Deployed clients parse a submission's `BroadcastResult` and the `/tx/{hash}` body strictly, so `codespace` is added compatibly:
+- `POST /proxy-delegation-batch` always includes `codespace`;
+- `/tx/{hash}` includes it only when the request carries the header `X-Svote-Codespace: 1`;
+- the other submission endpoints answer as before, without it.
+
+**No `oneof` in REST-borne messages.** The REST layer decodes request JSON with `encoding/json` into the generated structs, which cannot fill a `oneof` interface field.
+
+**JSON.** REST bodies use snake_case keys, `[]byte` as base64, `uint64` as JSON numbers, and omit zero values. The submission endpoints of §8 decode canonically: unknown fields and trailing values are rejected.
+
+**Error names** such as `WrongHrp` or `NonCanonical` are bare names. Each implementation maps them to its own error type, and the vectors (§13) use them.
+
+## 1. Transaction tags
+
+| Tag | Message | Notes |
+|---|---|---|
+| 0x09 | `MsgProxyDelegationBatch` | DC batches (§2.1) |
+| 0x04 | `MsgRevealShare` | Unchanged proto; gains the proposal-0 branch (§5.4) |
+| 0x0B, 0x0C | none | Stay unassigned |
+
+The new tag is encoded and decoded as 0x06 and 0x07 are: deterministic marshal, recursive rejection of unknown fields, and byte equality with the deterministic re-marshal.
+
+The delegate ballot (§2.2) has no tag. It is a standard Cosmos SDK message, sent in a normal transaction signed in `SIGN_MODE_DIRECT` with zero fees, like `MsgEndorseRound`. The standard ante's message whitelist admits it.
+
+## 2. Messages (`proto/svote/v1/tx.proto`)
+
+The schema declares every message below, with each field's size and meaning in its comments. This section gives what the schema cannot.
+
+### 2.1 0x09 `MsgProxyDelegationBatch`
+
+A batch (`MsgProxyDelegationBatch`) carries 1 to 8 DCs (`ProxyDelegationAction`), each with its ZKP4 proof and a RedPallas signature under its `r_vpk` over D1 (§4.1). Its optional `registration` is today's ZKP1 `MsgDelegateVote`, unchanged, and `vote_comm_tree_anchor_height` is 0 if and only if it is set. The chain rejects the batch at or after `expiry_height`. The response's `batch_digest` is D1 with `expiry_height = 0`.
+
+### 2.2 Delegate ballot
+
+A delegate is an account on the vote chain. Its entry's address (§3.1) signs `MsgSubmitDelegateBallot` as `creator`, its `cosmos.msg.v1.signer`. The ballot names no index: the chain finds the signer's live entry through its address record (§3.2), and the response names that entry's `delegate_index`. `options[i]` is the choice on proposal `i + 1`.
+
+### 2.3 Round creation
+
+`MsgCreateVotingSession` gains `bool proxy_delegation = 12;`. It is already a coordinator payload; setting the flag raises its approval floor (§5.5).
+
+### 2.4 Coordinator payloads
+
+Each is a payload-only message (no Msg RPC), registered like the existing ones (§5.5), whose `creator` is the proposing coordinator:
+- `MsgRegisterDelegate` names an account's `address`, its X `handle` and the `proof_id` of its marker post (§2.5);
+- `MsgSetProxyDelegationPause` sets `paused`;
+- `MsgSetDelegateStatus` applies `action` 1 suspend, 2 lift or 3 retire to its `delegate_indexes`, with `reason` 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review or 99 other.
+
+Coordinators read the delegate's marker post on X (§11.5) before proposing or approving `MsgRegisterDelegate`, which needs two approvals (§5.5). `docs/vote-coordinator-actions.md` gives what they check.
+
+### 2.5 ValidateBasic
+
+**Canonical forms.** A handle, a proof id and an address each have one accepted form on the wire and in state. Clients lowercase what the user types before using it. X is the only provider.
+
+| Field | Rule |
+|---|---|
+| `handle` | The X account name: 1 to 15 bytes of `[a-z0-9_]` |
+| `proof_id` | The X post id: 1 to 20 decimal digits, no leading zero |
+| `address` | Classic bech32 (BIP-173, not bech32m) with HRP `sv` over exactly 20 bytes, in its canonical lowercase form |
+
+**Stateless checks.** Every failure is `ErrInvalidField` (9) unless §6 says otherwise.
+
+| Message | Stateless checks |
+|---|---|
+| `MsgProxyDelegationBatch` | `vote_round_id` 32 bytes; `1 ≤ len(dcs) ≤ 8`; every `r_vpk` non-zero, as `MsgCastVote` requires; `registration` set if and only if `vote_comm_tree_anchor_height == 0`, and then `registration.ValidateBasic()` with the same round; `expiry_height > 0`; every 32-byte field exactly 32; `proof` 1..`MaxProofSize`; `vote_auth_sig` 64; within the message, `van_nullifier` values unique, `dc_slot_nullifier` values unique, and the set {every DC, the final `vote_authority_note_new`} unique |
+| `MsgSubmitDelegateBallot` | A bech32 `creator`; `vote_round_id` 32; `1 ≤ len(options) ≤ MaxProposals` |
+| `MsgRegisterDelegate` | A bech32 `creator`; `address`, `handle` and `proof_id` canonical |
+| `MsgSetProxyDelegationPause` | A bech32 `creator` |
+| `MsgSetDelegateStatus` | 1..64 `delegate_indexes`, each `≥ 1`, none repeated; `action ∈ {1, 2, 3}`; `reason ∈ {1, 2, 3, 4, 99}` |
+
+## 3. State
+
+### 3.1 Types (`proto/svote/v1/types.proto`)
+
+- `ProxyDelegationRoundState` is `VoteRound` field 31, written only for rounds created with the proxy flag. It is outside the round-id preimage. Field 2 is reserved.
+- `ProxyDelegateEntry` is a registry entry. Its `address` is the entry's 20-byte account address, for life. `status` is 0 ACTIVE, 1 SUSPENDED or 2 RETIRED, and `status_reason` is the coordinator's reason code, 0 while ACTIVE. Field 3 is reserved.
+- `DelegateBallotRecord` is a stored ballot, with one option per proposal, in proposal order.
+- `ProxyDelegationParams` holds `proxy_dc_paused`. Fields 1 to 3 are reserved.
+
+### 3.2 KV layout
+
+| Key | Value |
+|---|---|
+| `0x1A 0x01 u32be(d)` | `ProxyDelegateEntry`, deterministic protobuf |
+| `0x1A 0x02 address(20)` | `u32be(d)` of the live entry for that address. Written at register, deleted at retire |
+| `0x1A 0x03 handle` | `u32be(d)` of the live entry for that handle. Written at register, deleted at retire |
+| `0x1A 0x04` | `next_index` as `u32be`; absent reads as 1 (§9); index 0 is never assigned |
+| `0x1A 0x06` | `ProxyDelegationParams`; absent reads as the zero value (unpaused) |
+| `0x1B round(32) u32be(d)` | `DelegateBallotRecord`; at most one per `(round, d)`, never overwritten |
+| `TallyKey(round, 0, d)` | `Pool[d]`, the existing 64-byte El Gamal ciphertext slot |
+| `ShareCountKey(round, 0, d)` | Pool share count, existing `u64be` slot |
+| `NullifierKey(0x03, round, nf)` | DC slot nullifiers: `NullifierTypeProxySlot = 0x03` |
+
+Under 0x1A, sub-prefix 0x05 and those from 0x07 are unused, as are 0x1C to 0x1F.
+
+### 3.3 Entry status and live records
+
+- An entry keeps its address and its index for life. Entries are never deleted.
+- A **live** entry is ACTIVE or SUSPENDED. RETIRED is final.
+- A handle has at most one live entry, and so does an address. While one has a live entry, it cannot be registered again, so a hijacked X account cannot add an entry.
+- Only coordinators retire an entry (`MsgSetDelegateStatus`, action 3), naming its index. Coordinators cannot move an entry to another address. To stop, rename on X or change accounts, a delegate asks the coordinators to retire the entry, then registers again if it wants to. The new entry has a new index.
+- A delegate who lost the account's key asks for the same, with reason 2, and registers again with a new account.
+- Only an ACTIVE entry can ballot. A ballot already accepted stands whatever happens to the entry later. So pools delegated to an entry that retires during a round count only if its ballot was already accepted.
+
+## 4. Digests
+
+D1 is signed with RedPallas under each DC's `r_vpk`.
+
+### 4.1 D1, the 0x09 batch sighash
+
+```
+D1 = BLAKE2b-256("SVOTE_PROXY_DELEGATION_BATCH_SIGHASH_V1" || lp8(chain_id)
+       || write32(vote_round_id)
+       || writeU64As32(vote_comm_tree_anchor_height)
+       || writeU64As32(expiry_height)
+       || u8(has_registration)                       // 1 if registration is set, else 0
+       || [write32(registration.van_cmx)]            // only when has_registration = 1
+       || writeU32As32(n)
+       || for i in 0..n:
+            writeU32As32(i) || write32(r_vpk_i) || write32(van_nullifier_i)
+            || write32(vote_authority_note_new_i) || write32(dc_i) || write32(dc_slot_nullifier_i))
+```
+
+`batch_digest` is D1 computed with `expiry_height = 0`. It is what the REST response echoes, what the event carries, and what zcash_voting uses as the batch identity, so every re-signed attempt of one batch shares it. Proofs and signatures are excluded, as in the 0x06 and 0x07 digests.
+
+### 4.3 Domain separation
+
+A unit test in each language asserts that every `SVOTE_` domain in use is prefix-free: the three existing ones (`SVOTE_CAST_VOTE_SIGHASH_V0`, `SVOTE_CAST_VOTE_BATCH_SIGHASH_V1`, `SVOTE_DELEGATE_AND_CAST_VOTE_BATCH_SIGHASH_V1`) and D1's.
+
+## 5. Validation and execution
+
+### 5.1 0x09 ante
+
+Steps 1 to 5 also run on RecheckTx; signatures and proofs are skipped there, as for 0x06 and 0x07.
+1. `ValidateBasic` (§2.5).
+2. The round exists (`ErrRoundNotFound`), then `round.proxy_delegation.enabled` (`ErrProxyDelegationDisabled`).
+3. Nullifiers, all before any expiry, round status or pause check: gov (type 0x00, only when a registration is present), VAN (0x01) and slot (0x03). A spent nullifier returns `ErrDuplicateNullifier` with code 2. So a re-signed retry of a batch that already landed is always answered code 2, even after the round closes. A byte-identical resend can instead meet CometBFT's mempool cache, and the API then answers with that tx's own outcome: code 0 with the original hash once it has committed, or code 0 while it is still pending. The client treats either as landed or accepted.
+4. `h < expiry_height` (`ErrProxyBatchExpired`), then `ValidateRoundForVoting` (round ACTIVE, `blockTime < vote_end_time`; `ErrRoundNotActive`), then `!params.proxy_dc_paused` (`ErrProxyDelegationPaused`).
+   - In FinalizeBlock, `h` is the block's height.
+   - In CheckTx and RecheckTx, `h` is the store's last committed height plus 1, never the context header's height, which reads 0 just after a restart.
+   - So an `ErrProxyBatchExpired` answer proves the batch never landed and never can: the node has applied every block it could have landed in, and its nullifiers are unspent.
+   - Codes 2 and 52 come before the round status, so a resend of a batch that already landed gets code 2, and a resend of an expired attempt gets 52, even after the round closes (§11.3). An unspent batch that has not expired gets `ErrRoundNotActive` once the round closes, and spends nothing.
+5. Room in the round's tree for the batch's `1 + n` leaves, none past leaf index 2^24 − 1, since every round's tree has depth 24 (`ErrCommitmentTreeFull`). Other tags append as on main.
+6. Every DC's `vote_auth_sig` over D1, all checked before any proof (`ErrInvalidSignature`).
+7. The registration's own checks, as in 0x07 (its SpendAuth signature over the TX1 sighash and ZKP1).
+8. ZKP4 proofs (`ErrInvalidProof`). `root0 = SingleLeafRoot(van_cmx)` if a registration is present, else `GetCommitmentRootAtHeight(anchor)`, which must be non-nil (`ErrInvalidAnchorHeight`). Each later root is `SingleLeafRoot(prev.vote_authority_note_new)`. Every DC's instance uses the batch's `vote_comm_tree_anchor_height` as its anchor-height input, so 0 when a registration is present, as 0x07's casts carry 0.
+
+### 5.2 0x09 handler
+
+Re-run every state check in §5.1's order, with all three nullifier sets checked before any write; signatures and proofs are not re-verified, because the FinalizeBlock ante has verified them. Then:
+- set every nullifier;
+- append the final `vote_authority_note_new`, then each DC in message order, never intermediate VANs or `van_cmx`;
+- emit `proxy_delegation_batch` (§7).
+
+### 5.3 Delegate ballot
+
+The standard ante runs the ballot's checks in every mode, before the signature checks, so an invalid ballot never reaches a mempool and fails with its registered code. The handler re-runs every check. `proxy_dc_paused` does not affect it.
+
+**`MsgSubmitDelegateBallot`.**
+1. `ValidateBasic` (§2.5).
+2. The round exists (`ErrRoundNotFound`).
+3. The signer has a live entry `d` (`ErrDelegateNotFound`).
+4. No ballot is stored for `(round, d)` (`ErrDelegateBallotExists`). Any second ballot, identical or not, is rejected. This check comes before anything that can change while the entry stays live, so a re-signed retry of a landed ballot is answered 57, even after close or a later suspension.
+5. The round is ACTIVE with `blockTime < vote_end_time` (`ErrRoundNotActive`), and `round.proxy_delegation.enabled` (`ErrProxyDelegationDisabled`). Like `ValidateRoundForVoting`, CheckTx and RecheckTx skip the `vote_end_time` comparison while the header time is unset after a restart; FinalizeBlock always enforces it.
+6. Entry `d` is ACTIVE (`ErrDelegateSuspended`). The round's creation time plays no part.
+7. `len(options) = len(round.Proposals)` and every `options[i] < num_options(i + 1)` (`ErrInvalidBallot`).
+8. Write `0x1B round d` and emit `delegate_ballot`.
+
+### 5.4 0x04 reveal with `proposal_id = 0`
+
+- `MsgRevealShare.ValidateBasic` rejects `proposal_id < 1` and `vote_decision ≥ 8` today, and the proposer's reveal filter and ProcessProposal reuse it, so one p=0 reveal would make a whole block invalid. With proxy delegation, ValidateBasic accepts `proposal_id = 0` with `vote_decision ≥ 1` and no option bound.
+- Ante and handler: `round.proxy_delegation.enabled` (`ErrProxyDelegationDisabled`) and `1 ≤ d < next_index` at reveal time (`ErrDelegateNotFound`), where `d = vote_decision`. Delegate status and `proxy_dc_paused` are ignored. Every other check is today's reveal path, with ZKP3 unchanged.
+- Effects: `AddToTally(round, 0, d)`, `IncrementShareCount(round, 0, d)` and a `reveal_pool_share` event, never `reveal_share`. A p=0 reveal counts toward the 256-per-block reveal cap.
+
+### 5.5 Coordinator payloads and approvals
+
+- **Registration.** Each of the three payload types is registered like the existing ones: a payload type name, cases in the payload validation and execution switches, a `ValidateBasic`, `RegisterImplementations` and the CLI.
+- **Approval floor.** The three proxy payloads, and a `MsgCreateVotingSession` with `proxy_delegation = true`, execute only with at least `max(2, threshold)` distinct current vote-manager approvals. So a proxy payload never executes inside its proposing tx, even at threshold 1.
+- **Effects.**
+  - `MsgRegisterDelegate`, at the approval that reaches the floor, in order:
+    1. `next_index ≤ 2000` (`ErrRegistryFull`), because routing (§5.6) is measured up to that size (`routing-performance.md`). Registration is open to coordinators from activation.
+    2. No live entry for the handle (`ErrHandleTaken`).
+    3. No live entry for the address (`ErrDelegateAddressInUse`).
+    4. Write the entry `{index: next_index, address, handle, proof_id, status: ACTIVE, registered_height}`, `0x1A 0x02 address → index` and `0x1A 0x03 handle → index`, increment `next_index`, create the address's auth account if it does not exist (as the endorser action does), and emit `delegate_registered`.
+  - `MsgSetProxyDelegationPause` sets only `proxy_dc_paused`.
+  - `MsgSetDelegateStatus` applies its action to every listed entry, or to none if one fails:
+    - **suspend**: ACTIVE or SUSPENDED becomes SUSPENDED with the payload's reason. RETIRED is `ErrDelegateRetired`.
+    - **lift**: SUSPENDED becomes ACTIVE with reason 0. ACTIVE is a no-op. RETIRED is `ErrDelegateRetired`.
+    - **retire**: ACTIVE or SUSPENDED becomes RETIRED with the payload's reason, and both live records are deleted. RETIRED is a no-op.
+    - An unknown index is `ErrDelegateNotFound`.
+  - `MsgCreateVotingSession` with the flag writes `VoteRound.proxy_delegation = {enabled: true, pools_routed: false}`.
+
+### 5.6 Routing at the tally transition
+
+Routing runs in EndBlock, in the iteration that sets ACTIVE to TALLYING, before `SetVoteRound`:
+
+```
+if !round.proxy_delegation.enabled or round.proxy_delegation.pools_routed: return
+for each ballot b under 0x1B || round, in ascending d:
+    pool := GetTally(round, 0, d); if pool is nil: continue
+    // a decode failure, or a stored ballot without exactly one option per proposal, is state corruption: halt
+    for p in 1..n: sums[(p, b.options[p - 1])] += pool
+for (p, o) in sums, ascending by p then o:
+    combined := GetTally(round, p, o) + sums[(p, o)]
+    rho := ScalarPallas.Hash("svote-route-rerand-v1" || round(32) || u32be(p) || u32be(o) || MarshalCiphertext(combined))
+    if rho == 0: halt                                // EncryptWithRandomness rejects 0
+    final := combined + EncryptWithRandomness(ea_pk, 0, rho)
+    if final.C1 or final.C2 is the identity: halt   // probability about 2^-250
+    Set(TallyKey(round, p, o), final)
+set pools_routed; emit proxy_pools_routed
+```
+
+`ScalarPallas.Hash` is curvey's hash-to-scalar, as `crypto/elgamal` uses it. An absent `GetTally(round, p, o)` counts as the identity ciphertext. Routing derives one `rho` per bucket and halts on a degenerate one; there is no retry. Buckets are written only after all are computed, so a failed run writes nothing. Proposal 0 never enters partial decryption, completeness, `ValidateEntryBounds` or `MsgSubmitTally`.
+
+## 6. Errors
+
+New errors are registered in codespace `vote` from code 51. Code 50 is `ErrClientCircuitKeyMismatch`, which the vote API returns for a delegation proved with another circuit key. Codes 15, 20 and 44 were used before proxy delegation and are not reused; 56, 59 and 63 to 68 are unused and not reused. Existing codes keep their meaning.
+
+| Code | Error | Raised by | Client handling |
+|---|---|---|---|
+| 2 | `ErrDuplicateNullifier` (existing) | 0x09 nullifier check | Landed, or the registration landed alone: run exact-tree recovery, which looks for the registration's standalone VAN leaf first (§11.3). If it finds neither, resend |
+| 3 | `ErrRoundNotFound` (existing) | 0x09, ballot | 0x09: resend (§11.3). Ballot: stop |
+| 4 | `ErrRoundNotActive` (existing) | 0x09, ballot | 0x09: resend (§11.3). Ballot: stop; at or after `vote_end_time` this is `VoteEnded` |
+| 5 | `ErrInvalidProof` (existing) | 0x09 | Resend (§11.3); a client bug |
+| 6 | `ErrInvalidSignature` (existing) | 0x09 | Resend (§11.3) |
+| 7 | `ErrInvalidAnchorHeight` (existing) | 0x09 | Resend (§11.3); may come from a node that is behind |
+| 9 | `ErrInvalidField` (existing) | ValidateBasic | 0x09: resend (§11.3). Otherwise stop retries |
+| 11 | `ErrCommitmentTreeFull` (existing) | 0x09 | Resend (§11.3) |
+| 51 | `ErrProxyDelegationPaused` | 0x09 | Resend until the pause lifts, re-signing once the expiry has passed |
+| 52 | `ErrProxyBatchExpired` | 0x09 | Proof that the batch never landed. Re-sign D1 and resend (§11.3) |
+| 53 | `ErrDelegateNotFound` | Ballot from an address with no live entry, p=0 reveal, status payload | Permanent |
+| 54 | `ErrDelegateSuspended` | Ballot | Retry after coordinators lift the suspension (§5.5), until vote end |
+| 55 | `ErrDelegateRetired` | Status payload | Permanent |
+| 57 | `ErrDelegateBallotExists` | Ballot | Success if the stored ballot equals the one submitted |
+| 58 | `ErrInvalidBallot` | Ballot | Permanent (wrong option count or an option out of range) |
+| 60 | `ErrRegistryFull` | Register payload: the registry holds 2,000 entries | Permanent |
+| 61 | `ErrDelegateAddressInUse` | Register payload: the address has a live entry | Permanent until the address's live entry is retired |
+| 62 | `ErrHandleTaken` | Register payload | Permanent until the handle's live entry is retired |
+| 69 | `ErrProxyDelegationDisabled` | 0x09, p=0 reveal, ballot | 0x09: resend (§11.3). Otherwise stop; the round is not a proxy round |
+
+No 0x09 answer stops the wallet: every rejection, in any codespace, leaves the batch pending, and the wallet resends it until it lands or voting ends (§11.3).
+
+Stateless payload failures: every stateless failure of `MsgRegisterDelegate`, `MsgSetProxyDelegationPause` and `MsgSetDelegateStatus` is 9.
+
+## 7. Events
+
+Attribute values follow the existing conventions: lowercase hex for bytes, decimal for integers, comma-joined lists without spaces, one event per message. Existing attribute keys are reused where they exist.
+
+| Event | Attributes |
+|---|---|
+| `proxy_delegation_batch` | `vote_round_id`, `batch_digest`, `has_registration` (`true`/`false`), `nullifier_count` (the gov-nullifier count, as 0x07 emits it), `final_van_leaf_index`, `dc_leaf_indices`, `van_nullifiers`, `dc_count` |
+| `delegate_registered` | `delegate_index`, `address` (bech32), `handle`, `proof_id` |
+| `delegate_ballot` | `vote_round_id`, `delegate_index`, `options` |
+| `reveal_pool_share` | `vote_round_id`, `delegate_index`, `share_nullifier` |
+| `proxy_pools_routed` | `vote_round_id`, `ballots` (count), `routed_pools` (count) |
+| `delegate_status` | One event per listed delegate, no-ops included: `delegate_index`, `action`, `reason` |
+| `proxy_delegation_pause` | `paused` |
+
+The coordinator flow's own events (`propose_`, `approve_` and `execute_coordinator_action`) wrap `delegate_registered` and the last two, as for every payload. A watcher that tracks retirement reads `delegate_status` with action 3.
+
+## 8. Queries and REST
+
+**gRPC (`proto/svote/v1/query.proto`).** The `Query` service gains `ProxyDelegates`, `ProxyDelegate`, `ProxyDelegateByAddress`, `DelegateBallots` and `ProxyDelegationParams`, whose answer also carries `next_delegate_index`.
+
+- **Paging.** Pages return entries or ballots with index above `start_after`, in ascending order; `next_start_after` is 0 when done. `limit` 0 means 100; a `limit` above 2,000 is `InvalidArgument` (HTTP 400). The registry never holds more than 2,000 entries (§5.5), and a round at most one ballot per entry, so a client can fetch either list in one page.
+- **Not found.** A single-entry query for an unknown index is `NotFound` (HTTP 404). `ProxyDelegateByAddress` reads `0x1A 0x02`, so it names only a live entry: an address without one is `NotFound`, and one that is not canonical (§2.5) is `InvalidArgument`. `DelegateBallots` for an unknown round is `NotFound`; a known round with no ballots returns an empty list.
+- **Proposal 0.** `ProposalTally` rejects `proposal_id = 0` and ids above `len(proposals)`, so no query exposes a pool.
+- `QueryProtocolCapabilitiesResponse` appends field 4, `proxy_delegation_version` (0 = off, 1 = tag 0x09 with 8 DC slots per registration, and delegate ballots), and field 5, `circuit_fingerprints`, which names `zkp1` to `zkp4`.
+
+**REST (`/shielded-vote/v1/...`).**
+
+| Method and path | Body or result |
+|---|---|
+| `POST /proxy-delegation-batch` | `MsgProxyDelegationBatch` JSON, decoded canonically. Answers `BroadcastResult{tx_hash, code, codespace, log, batch_digest}`: 200 when code is 0, 422 when CheckTx rejects, 400 for bad JSON or ValidateBasic |
+| `GET /delegates?start_after=&limit=` | `ProxyDelegates`, each entry as below |
+| `GET /delegates/{index}` | `ProxyDelegate`, the entry as below |
+| `GET /delegates/by-address/{sv1…}` | `ProxyDelegateByAddress`, the entry as below |
+| `GET /delegate-ballots/{round_id}?start_after=&limit=` | `DelegateBallots` |
+| `GET /proxy-delegation-params` | `ProxyDelegationParams` |
+| `GET /protocol-capabilities` | gains fields 4 and 5 |
+| `GET /height` | `{"height": "<decimal>"}`, the node's latest committed height |
+| `GET /commitment-tree/{round_id}/latest` | gains `block_height`, the committed height its snapshot was read at |
+
+- **Delegate ballots.** `MsgSubmitDelegateBallot` is a standard transaction, broadcast through the Cosmos SDK's own route (`POST /cosmos/tx/v1beta1/txs`), not through these.
+- **Entries.** Every route that carries a `ProxyDelegateEntry` renders its `address` as the bech32 `sv1…` string, not base64. The other fields follow §0, so an entry reads `{"index":17,"address":"sv1…","handle":"alice","proof_id":"1790000000000000000","registered_height":123456}`. A 404 for an unknown index reads `delegate N not found`.
+- **Heights.** `/height` is ABCI Info's `last_block_height`, the version a query for the latest state reads. `block_height` on `/latest` is a top-level field beside `tree`; it is at or above `tree.height`, and a snapshot holds every leaf appended at or below it. Both are decimal strings, as the Cosmos SDK's `block_height` and `/tx/{hash}`'s `height` are; message fields keep §0's JSON numbers.
+- **A byte-identical resend** is answered from the node's transaction cache before any check runs, with HTTP 200, code 0 and the original tx hash. Clients treat that answer as "already submitted" and settle by the original hash or by proof, never as a new acceptance. The "always answered 2" and "answered 57" rules of §5 hold for a re-signed or different transaction.
+
+These serve the wallet's registry cache (§11.10), the admin page (§11.12) and explorers.
+
+## 9. Genesis and the upgrade
+
+**GenesisState** (`types.proto`) appends fields 19 to 21. The gaps at 2, 3 and 10 are not reused.
+
+```proto
+repeated ProxyDelegateEntry proxy_delegates = 19;
+repeated DelegateBallotRecord proxy_delegate_ballots = 20;
+ProxyDelegationParams proxy_params = 21;
+```
+
+Nullifier type 3 is accepted. The address and handle records of live entries (`0x1A 0x02`, `0x1A 0x03`) and `next_index` are not exported: import rebuilds them from the entries, `next_index` as one more than the highest entry index, or 1.
+
+**Import validation:**
+- entry indices run 1..N with no gaps, because the p=0 reveal check `d < next_index` assumes that, and N is at most 2,000;
+- every entry's address is 20 bytes, its handle and proof id are canonical X forms (§2.5), and its status is 0, 1 or 2;
+- no two live entries share a handle or an address, so the rebuilt records agree with the entries;
+- every ballot names a flagged round and an existing entry, once per `(round, d)`, with one in-range option per proposal;
+- a flagged round numbers its proposals from 1 and its options from 0, and its `pools_routed` is set exactly when it is TALLYING or FINALIZED.
+
+**Upgrade.** v1.8.0 registers a no-op handler at a halt between rounds. Absent values read as fixed defaults: `next_index` as 1 and params as unpaused.
+
+**Activation.** The chain has no switch for proxy delegation: every binary that carries these rules runs them. Tag 0x09, the new Msgs, the new payloads and `MsgCreateVotingSession` field 12 make such a binary accept transactions that an older binary rejects, so their result codes and gas differ. That is safe only because the new rules never run beside an older binary on a live chain: v1.8.0 activates at a coordinated halt between rounds, and the vote-sdk PRs that add them (520 to 522) merge together, so no release from `main` carries part of them.
+
+## 10. ZKP4 interface
+
+- **Public inputs, 11, in this order:** `van_nullifier, r_vpk_x, r_vpk_y, vote_authority_note_new, delegation_commitment, vote_comm_tree_root, vote_comm_tree_anchor_height, voting_round_id, ea_pk_x, ea_pk_y, dc_slot_nullifier`.
+  - The `Instance` constructor in voting-circuits is the only source of this order; the chain FFI builds instances through it.
+  - A golden vector pins the packing.
+- **DC hash:** `DC = Poseidon5(DOMAIN_VC, voting_round_id, shares_hash, 0, d)`, with proposal 0 as a constant cell.
+- **Slot nullifier:** `dc_slot_nullifier = Poseidon4(nk, TAG("proxy delegation slot") + dc_slot, voting_round_id, van_comm_rand)`, with `dc_slot ∈ [0, 8)` (`DC_SLOT_BITS = 3`).
+- **Constants pinned by tests:**
+  - `POOL_PROPOSAL_ID = 0`;
+  - `DC_SLOT_BITS = 3` and the slot tag text;
+  - PRF domains keyed by `dc_seed`: 0x10 El Gamal, 0x11 blind, 0x12 shuffle, 0x13 remainder, and 0x14 El Gamal for the single-share layout;
+  - `DOMAIN_VC`.
+- **Share secrets:**
+  - `PRF(domain, i) = BLAKE2b-512(personal = "ZcashVoteProxyEx", dc_seed || u8(domain) || u8(i))`.
+  - Domain 0x10 gives each share's El Gamal randomness, 0x11 its blind, 0x12 (index 0) the shuffle seed, and 0x13 the remainder weight of each absolute slot; 0x14 gives the El Gamal randomness of the single-share layout.
+  - Layout 0 splits `w` with ZKP2's denomination split, weighting the remainder by 0x13, then shuffles with ZKP2's Fisher-Yates shuffle seeded by 0x12.
+  - Layout 1 uses `shares = [w, 0 × 15]`, unshuffled.
+  - As in ZKP2, an El Gamal randomness that reduces to zero becomes one.
+  - All 16 ciphertexts and commitments are built in both layouts, because `shares_hash` covers 16.
+- **Size and fingerprint.** A ZKP4 proof is at most `MaxProofSize` (15,360 bytes); about 11,008 bytes was measured. A test pins ZKP4's fingerprint, published as `zkp4` in capability field 5. Every `vk_blake2b` in field 5 is BLAKE2b-256 of `format!("{:?}", vk.pinned())`.
+
+## 11. Client formats
+
+### 11.1 DC secrets
+
+```
+hrk     = BLAKE2b-256(key = hotkey_secret, personal = "ZVoteProxyHRK_v1", net_u8 || round_id)
+dc_seed = BLAKE2b-256(key = hrk, personal = "ZVoteProxySeed01", van_nf(32) || d_le32 || w_le64 || layout_u8)  // 45-byte input
+```
+
+- `hotkey_secret` is the 32-byte Orchard spending key of the round hotkey that owns the VAN, as bytes.
+- `net_u8` is zcash_voting's network rank: 0 for mainnet, 1 for testnet and 2 for regtest.
+- `layout` is 0 (standard, 16 shares) or 1 (single share).
+
+### 11.2 Delegate address
+
+- **The address.** An entry's identity is its 20-byte account address on the vote chain: the delegate's Keplr account. Wallets and the admin page show it as classic bech32 (BIP-173, not bech32m) with HRP `sv`, lowercase, so it reads `sv1…`. Decoding accepts only the canonical lowercase form of exactly 20 bytes (§2.5).
+- **Errors**, as the vectors name them (§13): the text is not bech32, or mixes case (`NotBech32`); the HRP is not `sv` (`WrongHrp`); the data is not 20 bytes (`WrongLength`); the text is not the canonical lowercase encoding, such as an all-uppercase address or one with nonzero padding bits (`NonCanonical`).
+- **Fingerprint.** The first 16 bech32 data characters after `sv1` (80 bits of the address), grouped as `xxxx-xxxx-xxxx-xxxx`. The canonical display is `#17 · eqcx-3l0y-hnjv-99k5`. The marker post shows the full address, so a user can compare by eye.
+
+### 11.3 0x09 client lifecycle
+
+- **Batch identity.** zcash_voting tracks a batch by `batch_digest` (§4.1), which excludes `expiry_height` and the D1 signatures. So re-signing with a new expiry is a retry of the same batch.
+- **Expiry.** The wallet sets `expiry_height = h_sign + PROXY_BATCH_EXPIRY_BLOCKS`, where `PROXY_BATCH_EXPIRY_BLOCKS = 500` (about 10 minutes at about 1.2 s blocks). The constant is fixed so the value never identifies a wallet. The wallet re-signs only after the previous attempt's expiry has passed, so one signed attempt is live at a time, and it persists each new expiry and its signatures before the POST that carries them.
+- **Heights.** A wallet reads the latest height from `GET /shielded-vote/v1/height` and, on a node whose answer gives no height (404, missing or malformed field), from the Cosmos SDK validator-set route's `block_height` less one, since CometBFT answers that route for the next block, taking the highest any endpoint reports.
+- **Finality.** A committed delegation is final, like a sent vote. Nothing returns its weight. zcash_voting's `docs/chain_submission_invariants.md` gives how the wallet resends a batch until it lands or voting ends, and how recovery finds a landed batch or a registration that landed alone.
+
+### 11.4 Availability
+
+`proxy::availability` returns the first result that applies, in this order:
+
+| Result | When |
+|---|---|
+| `Unsupported` | `WalletCapabilities.proxy_delegation` lacks `"v1"`, chain capability field 4 is not 1, field 5 lacks any of `zkp1` to `zkp4` or one differs from the compiled fingerprint, or the round's field 31 `enabled` is not set |
+| `Paused` | `proxy_dc_paused` |
+| `AlreadyVoted { used_elsewhere }` | A bundle of the wallet has a cast in the round that is on the wire, submitted without a hash or confirmed, or a vote whose helper share plan is saved (`used_elsewhere = false`); or the account's gov nullifiers are spent with no local state (`used_elsewhere = true`) |
+| `TimingUnavailable` | The host has no `ceremony_phase_start` and `vote_end_time` for the round |
+| `VoteEnded` | `now ≥ vote_end_time` |
+| `Available` | None of the above |
+
+- The proxy flag and the round's timing come from the sources ordinary votes already use. The wallet proves no round record: the chain rejects a batch for a round without the flag before it spends the VAN (§5.1 step 2).
+- The last-moment window that picks the single-share layout (§15.2) is computed from the same `ceremony_phase_start` and `vote_end_time`.
+- Why a saved vote share plan counts as `AlreadyVoted`, and makes preview and commit refuse too, is in zcash_voting's `docs/helper_submission_invariants.md`.
+
+### 11.5 Marker text
+
+```
+zcash-vote-delegate v1 <sv1…>
+```
+
+The delegate posts this line on X with its address in place of the placeholder, and the admin page shows it for the account's address (§11.12). It is for people: before proposing the registration, coordinators check that the post's whole text is this line for the delegate's address (§2.4), and nothing parses it. A wallet finds the address in a pasted post like any other text (§11.10).
+
+### 11.6 Proven keys in Vizor's participation reader
+
+The reader proves a key in the `vote` store with an IAVL existence or non-existence proof under a verified header and returns the value bytes. It has two key classes:
+
+| Class | Key | A present value must be | Used by |
+|---|---|---|---|
+| Governance nullifier | `[0x01, 0x00] || round(32) || nf(32)` | exactly `[1]` | Availability |
+| Registry entry | `0x1A 0x01 || u32be(d)`, `d ≥ 1` | 1 to 65,536 bytes | The pre-proving check (§11.11) |
+
+- **Host.** Registry entries are proven by the same vote chain RPC host as governance nullifiers: the one compiled into the wallet, or on regtest the local endpoint the participation check uses.
+- **Absence.** An entry proven absent is `NotFound`.
+- **Decoding.** zcash_voting decodes an entry as `ProxyDelegateEntry`. It accepts only the deterministic encoding and refuses unknown fields, field 3 included, so adding a field to the chain record is a contract change.
+- **Batching.** One evidence answer may prove up to 8 entries.
+
+### 11.8 Helper API for pool shares
+
+DC shares use the existing share-submission endpoint and `VoteShareWire` with `proposal_id = 0` and `vote_decision = d`. The helper answers:
+
+| Case | HTTP status | Body |
+|---|---|---|
+| Accepted | as today | as today |
+| `proposal_id = 0` in a round without the proxy flag | 422 | `{"status":"error","error":"proxy_delegation_disabled"}` |
+| The leaf at `tree_position` is absent | 503 with `Retry-After` | `{"status":"error","error":"leaf_not_found"}` |
+| `d = 0` or `d ≥ next_index` | 422 | `{"status":"error","error":"delegate_not_found"}` |
+
+- For `proposal_id = 0`, the helper checks `vote_decision ≥ 1` and skips today's `vote_decision < 8` bound. It verifies the commitment first, then checks the index.
+- **Client handling.** A wallet reads these answers as it reads any helper answer: a 422 is that helper's definite failure, and a 503 `leaf_not_found` is an unknown outcome that a later re-post reconciles. An unknown outcome counts only at a helper still in the configured fleet.
+- **Hand-off.** A DC share is handed off once its reveal is confirmed or at least one helper definitely accepted it. An unknown outcome alone doesn't count, and an acceptance from a helper that later leaves the fleet still does. From its batch's landing, background tracking tops each share up to its target, confirms its reveal and resends one no helper reveals. zcash_voting's `docs/helper_submission_invariants.md` gives the details.
+
+### 11.10 Finding a delegate
+
+**Registry cache.** The wallet downloads the whole registry from an RPC node in one `GET /shielded-vote/v1/delegates?limit=2000` page (§8), refusing an answer that reports a next page, and caches it per chain. Downloading all of it means the server never learns which delegate the user looks at. The cache is not proven: it drives display and lookup, and the commit proves what it relies on (§11.11). The wallet chooses when to refresh it.
+
+**Browse.** Browse lists every ACTIVE entry in the registry cache, ordered by canonical handle. Suspended and retired entries are left out. Each row shows the handle, the fingerprint of the entry's address and an identicon. Two vote managers check each delegate before it is registered (§2.4), so a new delegate shows up in every wallet without an app release.
+
+**Search.** Search is exact X handle search over the cached registry. The query is trimmed, loses one leading `@` and is ASCII-lowercased, then compared with the canonical handle of every live entry. A result shows the handle, the fingerprint of the entry's address and an identicon.
+
+**Paste or scan.** Typed, pasted or scanned text names the delegate of the first whitespace-separated word in it that is a canonical `sv1…` address (§11.2). So the text can be the address alone, a QR code holding it, or a whole copied post. "Whitespace" is Unicode White_Space, which Rust's `char::is_whitespace` and Go's `unicode.IsSpace` share. Text without such a word names no delegate. The address matches its live entry, or its newest retired entry when it has none. The wallet never fetches a post.
+
+There is no handle index and no server-side search: the handle a wallet shows at confirm comes from the proven entry.
+
+### 11.11 Confirm and the pre-proving check
+
+A choice carries what the user picked: `{delegate_index, percent_bps, handle, address}` (§15.1). At confirm, immediately before commit, the wallet proves the entry at each chosen index (§11.6) and checks it against the choice. Each delegate gets the first verdict that applies:
+
+| Verdict | When |
+|---|---|
+| `CannotVerify` | No proof could be obtained: none was served, it does not verify, or the proven value does not decode |
+| `NotFound` | The entry is proven absent |
+| `Mismatch` | The proven entry's `address` or `handle` differs from the choice's |
+| `Suspended` | The proven entry is SUSPENDED |
+| `Retired` | The proven entry is RETIRED |
+| `Ok` | The proven entry is ACTIVE with exactly the choice's `address` and `handle` |
+
+Commit runs this check itself, on its own choices and the proofs the wallet passes, and refuses unless every verdict is `Ok`. A refused commit writes nothing. The check takes only the choices and the proofs (§15.1).
+
+**Confirm screen.** Each delegate shows its index, handle and address fingerprint as `#17 · xxxx-xxxx-xxxx-xxxx`, all from the proven entry.
+
+### 11.12 Admin page delegate area
+
+Vizor has no delegate mode. A delegate uses the admin page with its Keplr account:
+- **Register.** The page shows the marker line for the account's address (§11.5) to post on X, then sends `POST /api/register-delegate` with the chain ID, the handle, the post URL and a timestamp, signed with ADR-036 `signArbitrary` by the address, as the validator join request is. The admin server checks the signature, the request's shape, that the chain ID is its node's own and that the URL's handle is the requested one, then queues the request for coordinators, who read the post and propose `MsgRegisterDelegate` (§2.4).
+- **Ballot.** The page sends `MsgSubmitDelegateBallot` (§2.2) signed in Keplr. A delegate who wants to stop asks the coordinators to retire its entry (§3.3).
+- **Status.** The page reads the account's entry with `GET /delegates/by-address/{sv1…}` (§8). A CheckTx code of 0 means only that the transaction was accepted. Code 57 counts as success only when the round's ballot list shows the stored ballot.
+
+## 13. Golden vectors
+
+The vector set is two files. Each has one home repo and is copied wherever another repo checks it. Any change to a file is made together with every copy.
+
+| File | Home |
+|---|---|
+| `proxy_delegation_v1.json`, the client file | zcash_voting, `zcash_vote_delegate/test-vectors/` |
+| `proxy_delegation_circuit_v1.json`, the circuit file | voting-circuits, `test-vectors/` |
+
+**The client file.** Its inputs were written once and are edited by hand. `make delegate-vectors` in zcash_voting recomputes every expected output from its inputs through the crate's public API.
+
+**Conventions.** Most sections are lists of `{name, inputs, expected}` cases. Bytes are lowercase hex, and an address is its `sv1…` string.
+
+**vote-sdk's copies** live in `testutil/testdata/`. vote-sdk vendors both files whole, byte for byte, and its tests read the sections it implements: every client section, and the circuit file's `zkp4_instance`. The store keys, error codes and routing cases only the chain uses are tables in vote-sdk's Go tests.
+
+## 14. Shared crate
+
+`zcash_vote_delegate` is a backend-neutral member of the zcash_voting workspace, published on crates.io for Vizor. It holds the client formats of this contract in one place: D1, the delegate address encoding and the fingerprint (§11.2), the `ProxyDelegateEntry` decoder (§11.6) and the client vector file (§13).
+
+## 15. Client API and vocabulary
+
+### 15.1 Client API
+
+zcash_voting's `wire` module defines the client types. They are flat: an answer with several kinds is a kind enum plus the fields each kind fills, and no enum variant carries data. The host fetches every list in one response and does the I/O; the library reads the bytes. The calls are documented in zcash_voting's `proxy` and `proxy::registry` modules. To show the delegates' ballots, the host fetches the round's whole ballot list with `limit=2000`, refusing an answer that reports a next page, and the library reads the chosen delegates' ballots from it, so the server never learns whom the delegator follows. A status read without the list, as the delegation job's is, carries no ballots.
+
+The types mean the same across repos:
+
+- **A choice** is `{delegate_index, percent_bps, handle, address}`, filled from what the user picked: the delegate's index, its share in basis points, and the handle and address the wallet showed for it. A wallet picks 1 to 8 delegates. The choices' shares total at most 10,000, and the rest is kept for the user's own vote.
+- **Delegation is final and once per round.** A second allocation in a round is refused.
+- **Stages.** A delegation is `Preparing`, `Submitting`, `Included`, `HandedOff` or `NotCounted`.
+  - A DC share is handed off once its reveal is confirmed or at least one helper definitely accepted it, as a vote's delivery is judged (§11.8). A DC is `HandedOff` once every share is, even while an immediate share 0 awaits its reveal.
+  - After close, only a handed-off DC counts, and its stage stays `HandedOff`; any other is `NotCounted`. A pending share 0 reveal after close doesn't change the stage; it only gates the job's completion.
+  - A delegation spanning bundles is `NotCounted` if any of its DCs is, otherwise its least-advanced DC's stage.
+- **The delegate's ballot** shows as `NoBallotYet`, `Submitted`, `Counted` or `NotCounted`.
+  - `Counted` describes the delegate's ballot: it means that ballot was accepted. Whether this delegation's shares reached helpers is its own stage, so a delegation can show ballot `Counted` with stage `NotCounted`, for example when its batch never landed.
+  - Neither proves that every delayed share was revealed before close. The chain adds each reveal on its own, so if no helper reveals a share in time, that part of the weight never reaches the pool, and the wallet still shows `HandedOff` and `Counted`. The wallet tracks every share from its batch's landing and resends one no helper revealed (§11.8), but the status stays this lean by choice: it shows no reveal count.
+- **Document sizes.** A wallet reads a proof answer of at most 8 MiB.
+
+### 15.2 Vocabulary
+
+| Term | Meaning |
+|---|---|
+| Registration | Today's ZKP1: notes into a VAN. Not the delegate's on-chain registration, which is "delegate registration" |
+| Proxy delegation | The feature: weight handed to public delegates through DCs |
+| DC | Delegation commitment, the leaf a delegator creates |
+| Pool[d] | The El Gamal accumulator `TallyKey(round, 0, d)` |
+| Delegate ballot | One delegate's one public, complete vote for a round (`MsgSubmitDelegateBallot`). New code always says "delegate ballot" |
+| Ballots (weight) | The weight unit: one ballot is 12,500,000 zatoshi (0.125 ZEC). `W` and `w` count these. Distinct from the existing `OptionSummary.ballot_count`, which counts revealed shares |
+| Routing | Adding each counted pool into its delegate ballot's options at the tally transition (§5.6) |
+| Live entry | An entry that is ACTIVE or SUSPENDED (§3.3) |
+| Handed off | A DC share whose reveal is confirmed or that at least one helper definitely accepted, as a vote's delivery is judged; a DC once every share is (§11.8) |
+| Last-moment window | The final `min(40% of the round, 6 h)` before `vote_end_time`; layout 1 is used inside it |
+| Registry cache | The wallet's unproven copy of the whole on-chain registry (§11.10) |
+| Delegate address | An entry's 20-byte account address, shown as `sv1…` (§11.2) |

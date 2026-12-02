@@ -70,6 +70,32 @@ func ceremonyValidatorRequired(msg sdk.Msg) (string, bool) {
 	}
 }
 
+// DelegateMsgDecorator runs the state checks of the delegate ballot
+// (docs/proxy-delegation/contracts-v1.md §5.3) in every mode, before the
+// signature checks, so an invalid ballot never reaches a mempool and fails
+// with its registered code. The handler runs the checks again.
+type DelegateMsgDecorator struct {
+	voteKeeper *votekeeper.Keeper
+}
+
+// NewDelegateMsgDecorator returns a DelegateMsgDecorator reading k.
+func NewDelegateMsgDecorator(k *votekeeper.Keeper) DelegateMsgDecorator {
+	return DelegateMsgDecorator{voteKeeper: k}
+}
+
+// AnteHandle runs the keeper's checks of each MsgSubmitDelegateBallot in tx,
+// then next.
+func (d DelegateMsgDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (sdk.Context, error) {
+	for _, msg := range tx.GetMsgs() {
+		if m, ok := msg.(*types.MsgSubmitDelegateBallot); ok {
+			if err := d.voteKeeper.ValidateSubmitDelegateBallot(ctx, m); err != nil {
+				return ctx, err
+			}
+		}
+	}
+	return next(ctx, tx, simulate)
+}
+
 // CeremonyFeeExemptDecorator grants an infinite gas meter to all standard
 // Cosmos transactions. This chain is fee-free — no DeductFeeDecorator is
 // present and MinGasPrices is 0. The infinite gas meter prevents "out of

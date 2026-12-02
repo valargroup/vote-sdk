@@ -20,6 +20,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
+	gogoproto "github.com/cosmos/gogoproto/proto"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -1068,6 +1069,39 @@ func TestRegisterInterfaces_IncludesCeremonyMsgs(t *testing.T) {
 	}
 }
 
+// TestProxyDelegationRegistration checks the registration traps of
+// docs/proxy-delegation/contracts-v1.md §1 and §5.5: the proxy delegation
+// Msgs and the four coordinator payloads resolve, the 0x09 batch's Cosmos
+// signer is a no-op, and its nested DC type is bridged into the gogoproto
+// registry. The delegate ballot is signed by creator, which app startup
+// validates.
+func TestProxyDelegationRegistration(t *testing.T) {
+	reg := codectypes.NewInterfaceRegistry()
+	types.RegisterInterfaces(reg)
+	for _, msg := range []sdk.Msg{
+		&types.MsgProxyDelegationBatch{},
+		&types.MsgSubmitDelegateBallot{},
+		&types.MsgRegisterDelegate{},
+		&types.MsgSetProxyDelegationPause{},
+		&types.MsgSetDelegateStatus{},
+	} {
+		require.NoError(t, reg.EnsureRegistered(msg), "expected %T to be registered", msg)
+	}
+
+	signers, err := vote.ProvideProxyDelegationBatchSigner().Fn(nil)
+	require.NoError(t, err)
+	require.Nil(t, signers)
+	require.NotNil(t, gogoproto.MessageType("svote.v1.ProxyDelegationAction"), "ProxyDelegationAction is not bridged into gogoproto")
+
+	msgService := types.File_svote_v1_tx_proto.Services().ByName("Msg")
+	for _, method := range []protoreflect.Name{"ProxyDelegationBatch", "SubmitDelegateBallot"} {
+		require.NotNil(t, msgService.Methods().ByName(method), "Msg RPC %s is missing", method)
+	}
+	for _, payload := range []protoreflect.Name{"RegisterDelegate", "SetProxyDelegationPause", "SetDelegateStatus"} {
+		require.Nil(t, msgService.Methods().ByName(payload), "coordinator payload %s must not be a public Msg RPC", payload)
+	}
+}
+
 func TestMsgServiceSurface_RemovesCoordinatorPayloadRPCs(t *testing.T) {
 	msgService := types.File_svote_v1_tx_proto.Services().ByName("Msg")
 	require.NotNil(t, msgService)
@@ -1108,6 +1142,7 @@ func TestCustomSignerProviders_Registered(t *testing.T) {
 		vote.ProvideContributeDKGSigner(),
 		vote.ProvideAckExecutiveAuthorityKeySigner(),
 		vote.ProvideCreateValidatorWithPallasKeySigner(),
+		vote.ProvideProxyDelegationBatchSigner(),
 	}
 
 	wantMsgTypes := []protoreflect.FullName{
@@ -1122,6 +1157,7 @@ func TestCustomSignerProviders_Registered(t *testing.T) {
 		"svote.v1.MsgContributeDKG",
 		"svote.v1.MsgAckExecutiveAuthorityKey",
 		"svote.v1.MsgCreateValidatorWithPallasKey",
+		"svote.v1.MsgProxyDelegationBatch",
 	}
 
 	signerMap := make(map[protoreflect.FullName]bool, len(allSigners))

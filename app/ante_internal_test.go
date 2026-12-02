@@ -98,3 +98,12 @@ func TestShouldCaptureVoteAnteError(t *testing.T) {
 		})
 	}
 }
+
+// TestIsVoteModuleMsg_ProxyDelegation keeps the 0x09 batch out of standard
+// Cosmos transactions, which decode it, and lets the delegate ballot in
+// (contracts-v1 §1, §9).
+func TestIsVoteModuleMsg_ProxyDelegation(t *testing.T) {
+	require.True(t, isVoteModuleMsg(&types.MsgProxyDelegationBatch{}))
+	require.False(t, isVoteModuleMsg(&types.MsgSubmitDelegateBallot{}))
+	require.False(t, isVoteModuleMsg(&types.MsgProposeCoordinatorAction{}))
+}

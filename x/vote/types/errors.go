@@ -73,6 +73,21 @@ var (
 	// returns it: CheckTx, proposal validation, and block execution do not see
 	// the client's fingerprint and are unaffected by it.
 	ErrClientCircuitKeyMismatch = errors.Register(ModuleName, 50, "client delegation circuit key does not match this chain")
+
+	// Proxy delegation errors (docs/proxy-delegation/contracts-v1.md §6).
+	// Codes 15, 20 and 44 were used before and are never reused; 56, 59 and
+	// 63 to 68 are unused.
+	ErrProxyDelegationPaused   = errors.Register(ModuleName, 51, "proxy delegation is paused")
+	ErrProxyBatchExpired       = errors.Register(ModuleName, 52, "proxy delegation batch expired")
+	ErrDelegateNotFound        = errors.Register(ModuleName, 53, "delegate not found")
+	ErrDelegateSuspended       = errors.Register(ModuleName, 54, "delegate is suspended")
+	ErrDelegateRetired         = errors.Register(ModuleName, 55, "delegate is retired")
+	ErrDelegateBallotExists    = errors.Register(ModuleName, 57, "delegate ballot already exists")
+	ErrInvalidBallot           = errors.Register(ModuleName, 58, "invalid delegate ballot")
+	ErrRegistryFull            = errors.Register(ModuleName, 60, "delegate registry is full")
+	ErrDelegateAddressInUse    = errors.Register(ModuleName, 61, "delegate address has a live entry")
+	ErrHandleTaken             = errors.Register(ModuleName, 62, "handle has a live delegate entry")
+	ErrProxyDelegationDisabled = errors.Register(ModuleName, 69, "proxy delegation is disabled")
 )
 
 // CommitmentRootUnavailableError identifies a reveal-share anchor whose

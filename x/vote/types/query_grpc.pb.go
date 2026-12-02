@@ -38,6 +38,11 @@ const (
 	Query_PendingCoordinatorActions_FullMethodName = "/svote.v1.Query/PendingCoordinatorActions"
 	Query_RoundOverview_FullMethodName             = "/svote.v1.Query/RoundOverview"
 	Query_ProtocolCapabilities_FullMethodName      = "/svote.v1.Query/ProtocolCapabilities"
+	Query_ProxyDelegates_FullMethodName            = "/svote.v1.Query/ProxyDelegates"
+	Query_ProxyDelegate_FullMethodName             = "/svote.v1.Query/ProxyDelegate"
+	Query_ProxyDelegateByAddress_FullMethodName    = "/svote.v1.Query/ProxyDelegateByAddress"
+	Query_DelegateBallots_FullMethodName           = "/svote.v1.Query/DelegateBallots"
+	Query_ProxyDelegationParams_FullMethodName     = "/svote.v1.Query/ProxyDelegationParams"
 )
 
 // QueryClient is the client API for Query service.
@@ -87,6 +92,16 @@ type QueryClient interface {
 	RoundOverview(ctx context.Context, in *QueryRoundOverviewRequest, opts ...grpc.CallOption) (*QueryRoundOverviewResponse, error)
 	// ProtocolCapabilities advertises transaction features supported by this binary.
 	ProtocolCapabilities(ctx context.Context, in *QueryProtocolCapabilitiesRequest, opts ...grpc.CallOption) (*QueryProtocolCapabilitiesResponse, error)
+	// ProxyDelegates pages through the proxy delegate registry by index.
+	ProxyDelegates(ctx context.Context, in *QueryProxyDelegatesRequest, opts ...grpc.CallOption) (*QueryProxyDelegatesResponse, error)
+	// ProxyDelegate returns one proxy delegate entry by index.
+	ProxyDelegate(ctx context.Context, in *QueryProxyDelegateRequest, opts ...grpc.CallOption) (*QueryProxyDelegateResponse, error)
+	// ProxyDelegateByAddress returns the live entry of an account address.
+	ProxyDelegateByAddress(ctx context.Context, in *QueryProxyDelegateByAddressRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByAddressResponse, error)
+	// DelegateBallots pages through a round's delegate ballots by delegate index.
+	DelegateBallots(ctx context.Context, in *QueryDelegateBallotsRequest, opts ...grpc.CallOption) (*QueryDelegateBallotsResponse, error)
+	// ProxyDelegationParams returns the proxy delegation params and the next delegate index.
+	ProxyDelegationParams(ctx context.Context, in *QueryProxyDelegationParamsRequest, opts ...grpc.CallOption) (*QueryProxyDelegationParamsResponse, error)
 }
 
 type queryClient struct {
@@ -287,6 +302,56 @@ func (c *queryClient) ProtocolCapabilities(ctx context.Context, in *QueryProtoco
 	return out, nil
 }
 
+func (c *queryClient) ProxyDelegates(ctx context.Context, in *QueryProxyDelegatesRequest, opts ...grpc.CallOption) (*QueryProxyDelegatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryProxyDelegatesResponse)
+	err := c.cc.Invoke(ctx, Query_ProxyDelegates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) ProxyDelegate(ctx context.Context, in *QueryProxyDelegateRequest, opts ...grpc.CallOption) (*QueryProxyDelegateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryProxyDelegateResponse)
+	err := c.cc.Invoke(ctx, Query_ProxyDelegate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) ProxyDelegateByAddress(ctx context.Context, in *QueryProxyDelegateByAddressRequest, opts ...grpc.CallOption) (*QueryProxyDelegateByAddressResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryProxyDelegateByAddressResponse)
+	err := c.cc.Invoke(ctx, Query_ProxyDelegateByAddress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) DelegateBallots(ctx context.Context, in *QueryDelegateBallotsRequest, opts ...grpc.CallOption) (*QueryDelegateBallotsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryDelegateBallotsResponse)
+	err := c.cc.Invoke(ctx, Query_DelegateBallots_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) ProxyDelegationParams(ctx context.Context, in *QueryProxyDelegationParamsRequest, opts ...grpc.CallOption) (*QueryProxyDelegationParamsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryProxyDelegationParamsResponse)
+	err := c.cc.Invoke(ctx, Query_ProxyDelegationParams_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 // All implementations must embed UnimplementedQueryServer
 // for forward compatibility.
@@ -334,6 +399,16 @@ type QueryServer interface {
 	RoundOverview(context.Context, *QueryRoundOverviewRequest) (*QueryRoundOverviewResponse, error)
 	// ProtocolCapabilities advertises transaction features supported by this binary.
 	ProtocolCapabilities(context.Context, *QueryProtocolCapabilitiesRequest) (*QueryProtocolCapabilitiesResponse, error)
+	// ProxyDelegates pages through the proxy delegate registry by index.
+	ProxyDelegates(context.Context, *QueryProxyDelegatesRequest) (*QueryProxyDelegatesResponse, error)
+	// ProxyDelegate returns one proxy delegate entry by index.
+	ProxyDelegate(context.Context, *QueryProxyDelegateRequest) (*QueryProxyDelegateResponse, error)
+	// ProxyDelegateByAddress returns the live entry of an account address.
+	ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error)
+	// DelegateBallots pages through a round's delegate ballots by delegate index.
+	DelegateBallots(context.Context, *QueryDelegateBallotsRequest) (*QueryDelegateBallotsResponse, error)
+	// ProxyDelegationParams returns the proxy delegation params and the next delegate index.
+	ProxyDelegationParams(context.Context, *QueryProxyDelegationParamsRequest) (*QueryProxyDelegationParamsResponse, error)
 	mustEmbedUnimplementedQueryServer()
 }
 
@@ -400,6 +475,21 @@ func (UnimplementedQueryServer) RoundOverview(context.Context, *QueryRoundOvervi
 }
 func (UnimplementedQueryServer) ProtocolCapabilities(context.Context, *QueryProtocolCapabilitiesRequest) (*QueryProtocolCapabilitiesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ProtocolCapabilities not implemented")
+}
+func (UnimplementedQueryServer) ProxyDelegates(context.Context, *QueryProxyDelegatesRequest) (*QueryProxyDelegatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProxyDelegates not implemented")
+}
+func (UnimplementedQueryServer) ProxyDelegate(context.Context, *QueryProxyDelegateRequest) (*QueryProxyDelegateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProxyDelegate not implemented")
+}
+func (UnimplementedQueryServer) ProxyDelegateByAddress(context.Context, *QueryProxyDelegateByAddressRequest) (*QueryProxyDelegateByAddressResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProxyDelegateByAddress not implemented")
+}
+func (UnimplementedQueryServer) DelegateBallots(context.Context, *QueryDelegateBallotsRequest) (*QueryDelegateBallotsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DelegateBallots not implemented")
+}
+func (UnimplementedQueryServer) ProxyDelegationParams(context.Context, *QueryProxyDelegationParamsRequest) (*QueryProxyDelegationParamsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProxyDelegationParams not implemented")
 }
 func (UnimplementedQueryServer) mustEmbedUnimplementedQueryServer() {}
 func (UnimplementedQueryServer) testEmbeddedByValue()               {}
@@ -764,6 +854,96 @@ func _Query_ProtocolCapabilities_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_ProxyDelegates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryProxyDelegatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ProxyDelegates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_ProxyDelegates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ProxyDelegates(ctx, req.(*QueryProxyDelegatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_ProxyDelegate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryProxyDelegateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ProxyDelegate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_ProxyDelegate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ProxyDelegate(ctx, req.(*QueryProxyDelegateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_ProxyDelegateByAddress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryProxyDelegateByAddressRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ProxyDelegateByAddress(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_ProxyDelegateByAddress_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ProxyDelegateByAddress(ctx, req.(*QueryProxyDelegateByAddressRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_DelegateBallots_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryDelegateBallotsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).DelegateBallots(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_DelegateBallots_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).DelegateBallots(ctx, req.(*QueryDelegateBallotsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_ProxyDelegationParams_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryProxyDelegationParamsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ProxyDelegationParams(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_ProxyDelegationParams_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ProxyDelegationParams(ctx, req.(*QueryProxyDelegationParamsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Query_ServiceDesc is the grpc.ServiceDesc for Query service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -846,6 +1026,26 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ProtocolCapabilities",
 			Handler:    _Query_ProtocolCapabilities_Handler,
+		},
+		{
+			MethodName: "ProxyDelegates",
+			Handler:    _Query_ProxyDelegates_Handler,
+		},
+		{
+			MethodName: "ProxyDelegate",
+			Handler:    _Query_ProxyDelegate_Handler,
+		},
+		{
+			MethodName: "ProxyDelegateByAddress",
+			Handler:    _Query_ProxyDelegateByAddress_Handler,
+		},
+		{
+			MethodName: "DelegateBallots",
+			Handler:    _Query_DelegateBallots_Handler,
+		},
+		{
+			MethodName: "ProxyDelegationParams",
+			Handler:    _Query_ProxyDelegationParams_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

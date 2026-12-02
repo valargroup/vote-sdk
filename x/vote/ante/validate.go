@@ -12,6 +12,9 @@
 //  4. Nullifier uniqueness check (stateful, KV read) — runs even on RecheckTx
 //  5. RedPallas signature verification — skipped on RecheckTx
 //  6. ZKP verification — skipped on RecheckTx
+//
+// A 0x09 batch is not accepted yet
+// (docs/proxy-delegation/contracts-v1.md §5.1).
 package ante
 
 import (
@@ -61,6 +64,11 @@ func ValidateVoteTx(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper
 		}
 		observation.finish(retErr)
 	}()
+
+	// A 0x09 batch is not accepted yet.
+	if _, ok := msg.(*types.MsgProxyDelegationBatch); ok {
+		return types.ErrProxyDelegationDisabled
+	}
 
 	// 1. Basic field validation (stateless).
 	if err := observation.observe("basic_validation", msg.ValidateBasic); err != nil {

@@ -43,6 +43,12 @@ import (
 //	GET /shielded-vote/v1/endorsed-rounds/{id}
 //	GET /shielded-vote/v1/genesis
 //	GET /shielded-vote/v1/protocol-capabilities
+//	GET /shielded-vote/v1/delegates?start_after=X&limit=Y
+//	GET /shielded-vote/v1/delegates/{index}
+//	GET /shielded-vote/v1/delegates/by-address/{address}
+//	GET /shielded-vote/v1/proxy-delegation-params
+//
+// The last four serve proxy delegation (contracts-v1 §8).
 func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Context) {
 	qh := &queryHandler{clientCtx: clientCtx}
 	trace := sentry.RouteTracing(true)
@@ -69,6 +75,10 @@ func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Conte
 	router.Handle("/shielded-vote/v1/endorsed-rounds/{id}", trace(http.HandlerFunc(qh.handleEndorsedRounds))).Methods("GET")
 	router.Handle("/shielded-vote/v1/genesis", trace(http.HandlerFunc(qh.handleGenesis))).Methods("GET")
 	router.Handle("/shielded-vote/v1/protocol-capabilities", trace(http.HandlerFunc(qh.handleProtocolCapabilities))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates", trace(http.HandlerFunc(qh.handleProxyDelegates))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates/by-address/{address}", trace(http.HandlerFunc(qh.handleProxyDelegateByAddress))).Methods("GET")
+	router.Handle("/shielded-vote/v1/delegates/{index}", trace(http.HandlerFunc(qh.handleProxyDelegate))).Methods("GET")
+	router.Handle("/shielded-vote/v1/proxy-delegation-params", trace(http.HandlerFunc(qh.handleProxyDelegationParams))).Methods("GET")
 }
 
 // queryHandler handles query REST endpoints by delegating to the gRPC query
@@ -105,6 +115,22 @@ func parseOptionalUint64QueryParam(w http.ResponseWriter, r *http.Request, name 
 		return 0, false
 	}
 	return value, true
+}
+
+// parseOptionalUint32QueryParam is parseOptionalUint64QueryParam for a uint32
+// parameter: absent reads as 0, and a value that does not fit is a 400.
+func parseOptionalUint32QueryParam(w http.ResponseWriter, r *http.Request, name string) (uint32, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return 0, true
+	}
+
+	value, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid %s: %v", name, err))
+		return 0, false
+	}
+	return uint32(value), true
 }
 
 func (qh *queryHandler) handleCommitmentTreeAtHeight(w http.ResponseWriter, r *http.Request) {
@@ -351,6 +377,118 @@ func (qh *queryHandler) handleProtocolCapabilities(w http.ResponseWriter, _ *htt
 	writeProtoJSON(w, resp)
 }
 
+// handleProxyDelegates serves a page of the delegate registry
+// (ProxyDelegates, contracts-v1 §8).
+func (qh *queryHandler) handleProxyDelegates(w http.ResponseWriter, r *http.Request) {
+	startAfter, ok := parseOptionalUint32QueryParam(w, r, "start_after")
+	if !ok {
+		return
+	}
+	limit, ok := parseOptionalUint32QueryParam(w, r, "limit")
+	if !ok {
+		return
+	}
+	resp := &types.QueryProxyDelegatesResponse{}
+	if err := qh.abciQuery("/svote.v1.Query/ProxyDelegates", &types.QueryProxyDelegatesRequest{StartAfter: startAfter, Limit: limit}, resp); err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	page := delegatesJSON{NextStartAfter: resp.NextStartAfter}
+	for _, entry := range resp.Delegates {
+		page.Delegates = append(page.Delegates, newDelegateEntryJSON(entry))
+	}
+	writeProtoJSON(w, page)
+}
+
+// handleProxyDelegate serves one registry entry by index (ProxyDelegate,
+// contracts-v1 §8).
+func (qh *queryHandler) handleProxyDelegate(w http.ResponseWriter, r *http.Request) {
+	index, err := strconv.ParseUint(mux.Vars(r)["index"], 10, 32)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid index: %v", err))
+		return
+	}
+	resp := &types.QueryProxyDelegateResponse{}
+	qh.serveDelegateQuery(w, "/svote.v1.Query/ProxyDelegate", &types.QueryProxyDelegateRequest{DelegateIndex: uint32(index)}, resp, resp.GetDelegate)
+}
+
+// handleProxyDelegateByAddress serves the live registry entry of an sv1
+// account address (ProxyDelegateByAddress, contracts-v1 §8).
+func (qh *queryHandler) handleProxyDelegateByAddress(w http.ResponseWriter, r *http.Request) {
+	req := &types.QueryProxyDelegateByAddressRequest{Address: mux.Vars(r)["address"]}
+	resp := &types.QueryProxyDelegateByAddressResponse{}
+	qh.serveDelegateQuery(w, "/svote.v1.Query/ProxyDelegateByAddress", req, resp, resp.GetDelegate)
+}
+
+// serveDelegateQuery answers a single-entry registry query: once the ABCI
+// query at path fills resp from req, the entry delegate returns, rendered as
+// delegateJSON, or the query's error (writeQueryError).
+func (qh *queryHandler) serveDelegateQuery(w http.ResponseWriter, path string, req, resp proto.Message, delegate func() *types.ProxyDelegateEntry) {
+	if err := qh.abciQuery(path, req, resp); err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	writeProtoJSON(w, delegateJSON{Delegate: newDelegateEntryJSON(delegate())})
+}
+
+// delegateEntryJSON is a ProxyDelegateEntry as every REST route renders it
+// (contracts-v1 §8): the generated JSON with address as its bech32 sv1
+// string.
+type delegateEntryJSON struct {
+	Index            uint32 `json:"index,omitempty"`
+	Address          string `json:"address,omitempty"`
+	Handle           string `json:"handle,omitempty"`
+	ProofID          string `json:"proof_id,omitempty"`
+	Status           uint32 `json:"status,omitempty"`
+	StatusReason     uint32 `json:"status_reason,omitempty"`
+	RegisteredHeight uint64 `json:"registered_height,omitempty"`
+}
+
+// delegatesJSON is a QueryProxyDelegatesResponse as REST renders it.
+type delegatesJSON struct {
+	Delegates      []*delegateEntryJSON `json:"delegates,omitempty"`
+	NextStartAfter uint32               `json:"next_start_after,omitempty"`
+}
+
+// delegateJSON is a single-entry registry response as REST renders it.
+type delegateJSON struct {
+	Delegate *delegateEntryJSON `json:"delegate,omitempty"`
+}
+
+// newDelegateEntryJSON renders entry for REST. An address that is not 20
+// bytes, which no registration writes, renders as an empty string.
+func newDelegateEntryJSON(entry *types.ProxyDelegateEntry) *delegateEntryJSON {
+	if entry == nil {
+		return nil
+	}
+	address, _ := types.FormatDelegateAddress(entry.Address)
+	return &delegateEntryJSON{
+		Index:            entry.Index,
+		Address:          address,
+		Handle:           entry.Handle,
+		ProofID:          entry.ProofId,
+		Status:           entry.Status,
+		StatusReason:     entry.StatusReason,
+		RegisteredHeight: entry.RegisteredHeight,
+	}
+}
+
+// handleProxyDelegationParams serves the registry params and the next
+// delegate index (ProxyDelegationParams, contracts-v1 §8).
+func (qh *queryHandler) handleProxyDelegationParams(w http.ResponseWriter, _ *http.Request) {
+	qh.serveQuery(w, "/svote.v1.Query/ProxyDelegationParams", &types.QueryProxyDelegationParamsRequest{}, &types.QueryProxyDelegationParamsResponse{})
+}
+
+// serveQuery answers with resp once the ABCI query at path fills it from
+// req, or with the query's error (writeQueryError).
+func (qh *queryHandler) serveQuery(w http.ResponseWriter, path string, req, resp proto.Message) {
+	if err := qh.abciQuery(path, req, resp); err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	writeProtoJSON(w, resp)
+}
+
 // handleGenesis serves the node's genesis.json directly from the home directory.
 // This allows joining validators to fetch genesis from any existing node.
 func (qh *queryHandler) handleGenesis(w http.ResponseWriter, _ *http.Request) {
@@ -480,7 +618,7 @@ func abciQueryError(code uint32, log string) error {
 // writeProtoJSON marshals a protobuf message to JSON and writes it to the response.
 // Uses encoding/json which works with our protoc-gen-go generated types since
 // they have exported fields with json struct tags.
-func writeProtoJSON(w http.ResponseWriter, msg proto.Message) {
+func writeProtoJSON(w http.ResponseWriter, msg any) {
 	bz, err := json.Marshal(msg)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("marshal response: %v", err))

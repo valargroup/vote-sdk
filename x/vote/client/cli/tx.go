@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -49,6 +50,10 @@ func GetTxCmd() *cobra.Command {
 		CmdClearRoundEndorsement(),
 		// Token transfer — proposed as a coordinator action.
 		CmdAuthorizedSend(),
+		// Proxy delegation coordinator payloads (docs/proxy-delegation/contracts-v1.md §2.4).
+		CmdProposeRegisterDelegate(),
+		CmdSetProxyDelegationPause(),
+		CmdSetDelegateStatus(),
 	)
 
 	return cmd
@@ -510,6 +515,154 @@ Example:
 		},
 	}
 
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+// CmdProposeRegisterDelegate proposes a MsgRegisterDelegate coordinator
+// action.
+func CmdProposeRegisterDelegate() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "propose-register-delegate [address] [handle] [proof-id]",
+		Short: "Register a proxy delegate for an account",
+		Long: `Propose a MsgRegisterDelegate coordinator action.
+
+address is the delegate's sv1 account address, handle its X handle in
+lowercase, and proof-id the id of the X post whose whole text is
+"zcash-vote-delegate v1 <address>". Coordinators check the post by hand before
+approving. The action executes only with at least two coordinator approvals.
+
+Example:
+  svoted tx vote propose-register-delegate sv1... alice 1790000000000000000 --from mykey`,
+		Args: cobra.ExactArgs(3),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			msg := &types.MsgRegisterDelegate{
+				Creator: clientCtx.GetFromAddress().String(),
+				Address: args[0],
+				Handle:  args[1],
+				ProofId: args[2],
+			}
+			if err := msg.ValidateBasic(); err != nil {
+				return err
+			}
+
+			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)
+		},
+	}
+
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+// CmdSetProxyDelegationPause proposes a MsgSetProxyDelegationPause
+// coordinator action.
+func CmdSetProxyDelegationPause() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "set-proxy-delegation-pause [true|false]",
+		Short: "Pause or resume new proxy delegations",
+		Long: `Propose a MsgSetProxyDelegationPause coordinator action.
+
+true pauses new proxy delegation batches and false resumes them. The rest of
+the params stays as it is, and delegate registrations and ballots are not
+affected. The action executes only with at least two coordinator approvals.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			paused, err := strconv.ParseBool(args[0])
+			if err != nil {
+				return fmt.Errorf("paused must be true or false: %w", err)
+			}
+
+			msg := &types.MsgSetProxyDelegationPause{
+				Creator: clientCtx.GetFromAddress().String(),
+				Paused:  paused,
+			}
+			if err := msg.ValidateBasic(); err != nil {
+				return err
+			}
+
+			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)
+		},
+	}
+
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+// CmdSetDelegateStatus proposes a MsgSetDelegateStatus coordinator action.
+func CmdSetDelegateStatus() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "set-delegate-status [suspend|lift|retire] --delegate <index> [--delegate ...] --reason <code>",
+		Short: "Suspend proxy delegates, lift their suspension, or retire them",
+		Long: `Propose a MsgSetDelegateStatus coordinator action.
+
+suspend bars the delegates from balloting until lifted, lift ends a
+suspension, and retire ends the entries for good and frees their addresses
+and handles to register again.
+
+Flags:
+  --delegate  Repeatable, 1 to 64 times: a delegate index.
+  --reason    The public reason code: 1 impersonation, 2 key lost or
+              compromised, 3 legal, 4 coordinator review, 99 other.
+
+Every delegate is updated, or none is. The action executes only with at
+least two coordinator approvals.
+
+Example:
+  svoted tx vote set-delegate-status suspend --delegate 17 --reason 1 --from mykey`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			action, ok := map[string]uint32{
+				"suspend": types.DelegateStatusActionSuspend,
+				"lift":    types.DelegateStatusActionLift,
+				"retire":  types.DelegateStatusActionRetire,
+			}[args[0]]
+			if !ok {
+				return fmt.Errorf("action must be suspend, lift or retire, got %q", args[0])
+			}
+			delegates, err := cmd.Flags().GetUintSlice("delegate")
+			if err != nil {
+				return err
+			}
+			reason, err := cmd.Flags().GetUint32("reason")
+			if err != nil {
+				return err
+			}
+
+			msg := &types.MsgSetDelegateStatus{
+				Creator: clientCtx.GetFromAddress().String(),
+				Action:  action,
+				Reason:  reason,
+			}
+			for _, d := range delegates {
+				if uint64(d) > math.MaxUint32 {
+					return fmt.Errorf("delegate index %d is above 2^32 - 1", d)
+				}
+				msg.DelegateIndexes = append(msg.DelegateIndexes, uint32(d))
+			}
+			if err := msg.ValidateBasic(); err != nil {
+				return err
+			}
+
+			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)
+		},
+	}
+
+	cmd.Flags().UintSlice("delegate", nil, "Delegate index (repeatable)")
+	cmd.Flags().Uint32("reason", 0, "Reason code: 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other")
+	_ = cmd.MarkFlagRequired("delegate")
+	_ = cmd.MarkFlagRequired("reason")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

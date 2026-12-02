@@ -29,6 +29,8 @@ service Msg {
   rpc ClearRoundEndorsement(MsgClearRoundEndorsement) returns (MsgClearRoundEndorsementResponse);
   rpc ProposeCoordinatorAction(MsgProposeCoordinatorAction) returns (MsgProposeCoordinatorActionResponse);
   rpc ApproveCoordinatorAction(MsgApproveCoordinatorAction) returns (MsgApproveCoordinatorActionResponse);
+  rpc ProxyDelegationBatch(MsgProxyDelegationBatch) returns (MsgProxyDelegationBatchResponse);
+  rpc SubmitDelegateBallot(MsgSubmitDelegateBallot) returns (MsgSubmitDelegateBallotResponse);
 }
 
 // MsgCreateVotingSession creates a new voting session.
@@ -47,6 +49,7 @@ message MsgCreateVotingSession {
   string description          = 9;  // Human-readable round description
   string title                = 10; // Short human-readable round title
   string discussion_url       = 11; // Overall forum discussion link for the vote round
+  bool   proxy_delegation     = 12; // Proxy delegation round (contracts-v1 §2.3); raises the approval floor
 }
 
 message MsgCreateVotingSessionResponse {
@@ -341,4 +344,69 @@ message MsgApproveCoordinatorAction {
 message MsgApproveCoordinatorActionResponse {
   uint64 action_id = 1;
   bool executed = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Proxy delegation (docs/proxy-delegation/contracts-v1.md §2).
+// ---------------------------------------------------------------------------
+
+// ProxyDelegationAction is one DC of a 0x09 batch.
+message ProxyDelegationAction {
+  bytes van_nullifier = 1;               // 32
+  bytes r_vpk = 2;                       // 32, compressed, non-identity
+  bytes vote_authority_note_new = 3;     // 32, successor VAN (W - w, MAX authority)
+  bytes proxy_delegation_commitment = 4; // 32, the DC
+  bytes dc_slot_nullifier = 5;           // 32
+  bytes proof = 6;                       // ZKP4, 1..MaxProofSize bytes
+  bytes vote_auth_sig = 7;               // 64, RedPallas under r_vpk over D1
+}
+
+// MsgProxyDelegationBatch, tag 0x09, carries DC batches (§2.1).
+message MsgProxyDelegationBatch {
+  bytes vote_round_id = 1;                 // 32
+  uint64 vote_comm_tree_anchor_height = 2; // 0 if and only if registration is set
+  MsgDelegateVote registration = 3;        // optional ZKP1, today's message unchanged
+  repeated ProxyDelegationAction dcs = 4;  // 1..8
+  uint64 expiry_height = 5;                // rejected at or after this height
+}
+
+message MsgProxyDelegationBatchResponse {
+  bytes batch_digest = 1; // D1 with expiry_height = 0 (§4.1)
+}
+
+// MsgSubmitDelegateBallot is a delegate's one public, complete vote for a
+// round, sent by the address of its live entry (§2.2).
+message MsgSubmitDelegateBallot {
+  option (cosmos.msg.v1.signer) = "creator";
+
+  string creator = 1;          // bech32 sv1, the live entry's address
+  bytes vote_round_id = 2;     // 32
+  repeated uint32 options = 3; // options[i] is the choice on proposal i + 1
+}
+
+message MsgSubmitDelegateBallotResponse {
+  uint32 delegate_index = 1;
+}
+
+// MsgRegisterDelegate is a coordinator payload (§2.4) that registers a
+// delegate entry for an account.
+message MsgRegisterDelegate {
+  string creator = 1;  // the proposing coordinator
+  string address = 2;  // bech32 sv1 of a 20-byte account
+  string handle = 3;   // canonical X handle (§2.5)
+  string proof_id = 4; // canonical X post id (§2.5)
+}
+
+// MsgSetProxyDelegationPause is a coordinator payload (§2.4).
+message MsgSetProxyDelegationPause {
+  string creator = 1;
+  bool paused = 2;
+}
+
+// MsgSetDelegateStatus is a coordinator payload (§2.4).
+message MsgSetDelegateStatus {
+  string creator = 1;
+  repeated uint32 delegate_indexes = 2; // 1..64, each >= 1, unique
+  uint32 action = 3;                    // 1 suspend, 2 lift, 3 retire
+  uint32 reason = 4;                    // 1 impersonation, 2 key lost or compromised, 3 legal, 4 coordinator review, 99 other
 }

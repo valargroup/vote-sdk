@@ -60,6 +60,10 @@ const (
 	// cometRPCIdleConnTimeout retires pooled connections before CometBFT's
 	// default 10-second server timeout can close them underneath a new request.
 	cometRPCIdleConnTimeout = 5 * time.Second
+
+	// codespaceHeader opts a /tx/{hash} lookup into codespace when set to
+	// "1" (contracts-v1 §0).
+	codespaceHeader = "X-Svote-Codespace"
 )
 
 // HandlerConfig configures the REST API handler.
@@ -425,7 +429,8 @@ func (h *Handler) queryTxByHash(ctx context.Context, txHash string) (*txStatusRe
 // handleTxStatus queries CometBFT for a confirmed transaction by hash.
 // Returns { "height": "...", "code": 0, "log": "" } if the TX is in a block,
 // or 404 if not yet included. Returns HTTP 422 if the TX was included but
-// failed during execution (code != 0).
+// failed during execution (code != 0). The body carries "codespace" too when
+// the request sends X-Svote-Codespace: 1 (contracts-v1 §0).
 func (h *Handler) handleTxStatus(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	txHash := vars["hash"]
@@ -451,6 +456,10 @@ func (h *Handler) handleTxStatus(w http.ResponseWriter, r *http.Request) {
 		"code":   result.Code,
 		"log":    result.Log,
 		"events": result.Events,
+	}
+	// Deployed clients never send the header, so they keep today's keys.
+	if r.Header.Get(codespaceHeader) == "1" {
+		resp["codespace"] = result.Codespace
 	}
 	if result.Code != 0 {
 		writeJSON(w, http.StatusUnprocessableEntity, resp)

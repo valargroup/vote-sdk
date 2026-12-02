@@ -35,6 +35,8 @@ const (
 	Msg_ClearRoundEndorsement_FullMethodName        = "/svote.v1.Msg/ClearRoundEndorsement"
 	Msg_ProposeCoordinatorAction_FullMethodName     = "/svote.v1.Msg/ProposeCoordinatorAction"
 	Msg_ApproveCoordinatorAction_FullMethodName     = "/svote.v1.Msg/ApproveCoordinatorAction"
+	Msg_ProxyDelegationBatch_FullMethodName         = "/svote.v1.Msg/ProxyDelegationBatch"
+	Msg_SubmitDelegateBallot_FullMethodName         = "/svote.v1.Msg/SubmitDelegateBallot"
 )
 
 // MsgClient is the client API for Msg service.
@@ -62,6 +64,8 @@ type MsgClient interface {
 	ClearRoundEndorsement(ctx context.Context, in *MsgClearRoundEndorsement, opts ...grpc.CallOption) (*MsgClearRoundEndorsementResponse, error)
 	ProposeCoordinatorAction(ctx context.Context, in *MsgProposeCoordinatorAction, opts ...grpc.CallOption) (*MsgProposeCoordinatorActionResponse, error)
 	ApproveCoordinatorAction(ctx context.Context, in *MsgApproveCoordinatorAction, opts ...grpc.CallOption) (*MsgApproveCoordinatorActionResponse, error)
+	ProxyDelegationBatch(ctx context.Context, in *MsgProxyDelegationBatch, opts ...grpc.CallOption) (*MsgProxyDelegationBatchResponse, error)
+	SubmitDelegateBallot(ctx context.Context, in *MsgSubmitDelegateBallot, opts ...grpc.CallOption) (*MsgSubmitDelegateBallotResponse, error)
 }
 
 type msgClient struct {
@@ -232,6 +236,26 @@ func (c *msgClient) ApproveCoordinatorAction(ctx context.Context, in *MsgApprove
 	return out, nil
 }
 
+func (c *msgClient) ProxyDelegationBatch(ctx context.Context, in *MsgProxyDelegationBatch, opts ...grpc.CallOption) (*MsgProxyDelegationBatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgProxyDelegationBatchResponse)
+	err := c.cc.Invoke(ctx, Msg_ProxyDelegationBatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SubmitDelegateBallot(ctx context.Context, in *MsgSubmitDelegateBallot, opts ...grpc.CallOption) (*MsgSubmitDelegateBallotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgSubmitDelegateBallotResponse)
+	err := c.cc.Invoke(ctx, Msg_SubmitDelegateBallot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MsgServer is the server API for Msg service.
 // All implementations must embed UnimplementedMsgServer
 // for forward compatibility.
@@ -257,6 +281,8 @@ type MsgServer interface {
 	ClearRoundEndorsement(context.Context, *MsgClearRoundEndorsement) (*MsgClearRoundEndorsementResponse, error)
 	ProposeCoordinatorAction(context.Context, *MsgProposeCoordinatorAction) (*MsgProposeCoordinatorActionResponse, error)
 	ApproveCoordinatorAction(context.Context, *MsgApproveCoordinatorAction) (*MsgApproveCoordinatorActionResponse, error)
+	ProxyDelegationBatch(context.Context, *MsgProxyDelegationBatch) (*MsgProxyDelegationBatchResponse, error)
+	SubmitDelegateBallot(context.Context, *MsgSubmitDelegateBallot) (*MsgSubmitDelegateBallotResponse, error)
 	mustEmbedUnimplementedMsgServer()
 }
 
@@ -314,6 +340,12 @@ func (UnimplementedMsgServer) ProposeCoordinatorAction(context.Context, *MsgProp
 }
 func (UnimplementedMsgServer) ApproveCoordinatorAction(context.Context, *MsgApproveCoordinatorAction) (*MsgApproveCoordinatorActionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ApproveCoordinatorAction not implemented")
+}
+func (UnimplementedMsgServer) ProxyDelegationBatch(context.Context, *MsgProxyDelegationBatch) (*MsgProxyDelegationBatchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ProxyDelegationBatch not implemented")
+}
+func (UnimplementedMsgServer) SubmitDelegateBallot(context.Context, *MsgSubmitDelegateBallot) (*MsgSubmitDelegateBallotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitDelegateBallot not implemented")
 }
 func (UnimplementedMsgServer) mustEmbedUnimplementedMsgServer() {}
 func (UnimplementedMsgServer) testEmbeddedByValue()             {}
@@ -624,6 +656,42 @@ func _Msg_ApproveCoordinatorAction_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_ProxyDelegationBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgProxyDelegationBatch)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).ProxyDelegationBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_ProxyDelegationBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).ProxyDelegationBatch(ctx, req.(*MsgProxyDelegationBatch))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SubmitDelegateBallot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSubmitDelegateBallot)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SubmitDelegateBallot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_SubmitDelegateBallot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SubmitDelegateBallot(ctx, req.(*MsgSubmitDelegateBallot))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Msg_ServiceDesc is the grpc.ServiceDesc for Msg service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -694,6 +762,14 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ApproveCoordinatorAction",
 			Handler:    _Msg_ApproveCoordinatorAction_Handler,
+		},
+		{
+			MethodName: "ProxyDelegationBatch",
+			Handler:    _Msg_ProxyDelegationBatch_Handler,
+		},
+		{
+			MethodName: "SubmitDelegateBallot",
+			Handler:    _Msg_SubmitDelegateBallot_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
