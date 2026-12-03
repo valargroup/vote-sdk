@@ -43,7 +43,7 @@ message VoteRound {
   bytes         nc_root             = 7;
   string        creator             = 8;
   SessionStatus status              = 9;
-  bytes  ea_pk                      = 10; // Election authority public key (Pallas, 32 bytes)
+  bytes  ea_pk                      = 10; // Election authority public key: Pallas, 32 bytes (suite 0) or P-521 SEC1 compressed, 67 bytes (suite 1)
   repeated Proposal proposals       = 11;
   string            description     = 12; // Human-readable round description
   uint64            created_at_height = 13; // Block height at which this round was registered on-chain
@@ -64,7 +64,7 @@ message VoteRound {
   // feldman_commitments holds C_j = a_j*G for j=0..t-1 (Feldman polynomial commitments).
   // Validators derive VK_i = EvalCommitmentPolynomial(commitments, i) for share verification.
   uint32         threshold            = 23; // Minimum shares for reconstruction (always >= 2)
-  repeated bytes feldman_commitments  = 24; // C_j = a_j*G, t compressed Pallas points (32 bytes each)
+  repeated bytes feldman_commitments  = 24; // C_j = a_j*G, t compressed points of the round's suite (32 or 67 bytes each)
 
   // Tally phase timeout fields (populated when status transitions to TALLYING).
   uint64 tally_phase_start   = 25; // Unix seconds when TALLYING started
@@ -76,6 +76,12 @@ message VoteRound {
 
   string discussion_url = 29; // Overall forum discussion link for the vote round
   uint64 created_at_time = 30; // Unix seconds when this round was registered on-chain
+
+  // crypto_suite fixes the round's tally cryptography when its creation
+  // executes. 0 (or absent) is the historical Pallas ElGamal tally. 1 commits
+  // each share on Pallas and encrypts it with ElGamal on P-521, tied by a
+  // bridge proof. Every later message for the round is checked against it.
+  uint32 crypto_suite = 31;
 }
 
 // CoordinatorActionStatus is the lifecycle of a proposed coordinator action.
@@ -129,6 +135,10 @@ message GenesisState {
   uint32                           vote_manager_threshold    = 16;
   repeated CoordinatorAction       coordinator_actions       = 17;
   uint64                           next_coordinator_action_id = 18;
+  repeated ValidatorP521Key        p521_keys                 = 19;
+  // Block height from which every created round must be suite 1; 0 means
+  // suite 1 is not active. Set by the suite 1 upgrade handler.
+  uint64                           suite1_activation_height  = 20;
 }
 
 // Endorser records a stable identifier's currently authorized bech32 address.
@@ -163,7 +173,9 @@ message GenesisTallyAccumulator {
   bytes  round_id      = 1;
   uint32 proposal_id   = 2;
   uint32 vote_decision = 3;
-  bytes  ciphertext    = 4; // 64-byte ElGamal ciphertext
+  // Suite 0: a 64-byte Pallas ciphertext. Suite 1: (sum A, sum B), 134 bytes,
+  // where a half that sums to the identity is stored as 67 zero bytes.
+  bytes  ciphertext    = 4;
 }
 
 // GenesisShareCount is a share reveal count for a (round, proposal, decision) tuple.
@@ -182,8 +194,8 @@ message GenesisPartialDecryption {
   uint32 validator_index  = 2;
   uint32 proposal_id      = 3;
   uint32 vote_decision    = 4;
-  bytes  partial_decrypt  = 5; // 32-byte compressed Pallas point D_i
-  bytes  dleq_proof       = 6; // reserved for DLEQ proofs (Step 2)
+  bytes  partial_decrypt  = 5; // D_i in the round's suite: 32-byte Pallas or 67-byte P-521 point (67 zero bytes for the identity)
+  bytes  dleq_proof       = 6; // DLEQ proof of D_i (64 bytes suite 0, 132 bytes suite 1, empty for an identity D_i)
 }
 
 // GenesisBlockLeafIndex records the range of commitment leaves appended during
@@ -276,6 +288,16 @@ message ValidatorPallasKey {
   // decrypt injectors and the SubmitPartialDecryption handler must use this
   // field for Lagrange interpolation indices, not the post-stripping array position.
   uint32 shamir_index      = 3;
+  // p521_pk is the validator's registered P-521 key (67 bytes SEC1
+  // compressed), snapshotted into suite 1 rounds. pallas_pk is empty there.
+  bytes  p521_pk           = 4;
+}
+
+// ValidatorP521Key records a validator's registered long-lived P-521 public
+// key, which suite 1 ceremonies seal deals to with HPKE.
+message ValidatorP521Key {
+  string validator_address = 1;
+  bytes  p521_pk           = 2; // SEC1 compressed P-521 point (67 bytes)
 }
 
 // DKGContribution holds one validator's contribution to the Joint-Feldman DKG.
@@ -287,11 +309,13 @@ message DKGContribution {
   repeated DealerPayload payloads             = 3; // One ECIES envelope per ceremony validator
 }
 
-// DealerPayload is an ECIES envelope from the dealer to a specific validator.
+// DealerPayload is an encrypted share from the dealer to a specific validator:
+// an ECIES envelope in suite 0 rounds and an RFC 9180 HPKE message in suite 1
+// rounds.
 message DealerPayload {
   string validator_address = 1;
-  bytes  ephemeral_pk      = 2; // E_i (32 bytes)
-  bytes  ciphertext        = 3; // ct_i: ChaCha20-Poly1305 (32 + 16 = 48 bytes)
+  bytes  ephemeral_pk      = 2; // Suite 0: E_i (32 bytes). Suite 1: HPKE enc (133 bytes)
+  bytes  ciphertext        = 3; // Suite 0: ChaCha20-Poly1305 (32 + 16 = 48 bytes). Suite 1: 66 + 16 = 82 bytes
 }
 
 // AckEntry records a validator's acknowledgement of receiving their share.
