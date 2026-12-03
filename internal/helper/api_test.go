@@ -87,6 +87,7 @@ func newValidatedSubmitRouter(t *testing.T, validator SharePayloadValidator, rou
 		func() RoundStatusChecker { return roundStatus },
 		func() SharePayloadValidator { return validator },
 		func() ShareChoiceValidator { return choiceValidator },
+		nil,
 		log.NewNopLogger(),
 	)
 	return router, store
@@ -963,7 +964,7 @@ func TestVerifyCommitment_HashMismatch(t *testing.T) {
 		VoteDecision: 0,
 		TreePosition: 0,
 	}
-	err := handler.verifyCommitment(p)
+	_, err := handler.verifyCommitment(p)
 	assert.ErrorIs(t, err, ErrInvalidCommitment)
 	assert.Contains(t, err.Error(), "hash mismatch")
 }
@@ -991,8 +992,9 @@ func TestVerifyCommitment_Match(t *testing.T) {
 		VoteDecision: 0,
 		TreePosition: 0,
 	}
-	err := handler.verifyCommitment(p)
+	vc, err := handler.verifyCommitment(p)
 	assert.NoError(t, err)
+	assert.Equal(t, &commitment, vc)
 }
 
 // Verify that varying tree_position bypasses PK dedup but is caught by VC check.

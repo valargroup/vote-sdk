@@ -15,13 +15,17 @@ import (
 // MsgRevealShareJSON is the JSON payload for submitting MsgRevealShare to the
 // chain's REST API. Byte fields are base64-encoded (Go's default for []byte).
 type MsgRevealShareJSON struct {
-	ShareNullifier           string `json:"share_nullifier"` // base64, 32 bytes
-	EncShare                 string `json:"enc_share"`       // base64, 64 bytes (C1||C2)
+	ShareNullifier           string `json:"share_nullifier"`     // base64, 32 bytes
+	EncShare                 string `json:"enc_share,omitempty"` // base64, 64 bytes (C1||C2); suite 0 only
 	ProposalID               uint32 `json:"proposal_id"`
 	VoteDecision             uint32 `json:"vote_decision"`
 	Proof                    string `json:"proof"`         // base64
 	VoteRoundID              string `json:"vote_round_id"` // base64, 32 bytes
 	VoteCommTreeAnchorHeight uint64 `json:"vote_comm_tree_anchor_height"`
+	// Suite 1 only: base64 of A || B (134 bytes), P (32) and the bridge proof (144).
+	P521Ciphertext  string `json:"p521_ciphertext,omitempty"`
+	ShareCommitment string `json:"share_commitment,omitempty"`
+	BridgeProof     string `json:"bridge_proof,omitempty"`
 }
 
 // BroadcastResult is the chain's response to a transaction broadcast.

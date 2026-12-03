@@ -162,7 +162,7 @@ fixtures: circuits
 
 ## test-halo2: Run Go tests that use real Halo2 verification via CGo (requires circuits)
 test-halo2: circuits
-	go test -tags halo2 -count=1 -v ./ffi/zkp/halo2/... ./x/vote/ante/...
+	go test -tags halo2 -count=1 -v ./ffi/zkp/halo2/... ./x/vote/ante/... ./internal/helper/...
 
 ## test-halo2-ante: Run ante handler tests with real Halo2 verification
 test-halo2-ante: circuits
@@ -178,7 +178,7 @@ test-redpallas-ante: circuits
 
 ## test-all-ffi: Run all FFI-backed tests (Halo2 + RedPallas) (requires circuits)
 test-all-ffi: circuits
-	go test -tags "halo2 redpallas" -count=1 -v ./ffi/zkp/halo2/... ./ffi/redpallas/... ./ffi/tx1/... ./x/vote/ante/...
+	go test -tags "halo2 redpallas" -count=1 -v ./ffi/zkp/halo2/... ./ffi/redpallas/... ./ffi/tx1/... ./x/vote/ante/... ./internal/helper/...
 
 # ---------------------------------------------------------------------------
 # Deployment targets

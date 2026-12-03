@@ -20,6 +20,7 @@ import (
 	"github.com/valargroup/vote-sdk/ffi/sharetracking"
 	"github.com/valargroup/vote-sdk/ffi/votecommitment"
 	"github.com/valargroup/vote-sdk/ffi/votetree"
+	"github.com/valargroup/vote-sdk/ffi/zkp/halo2"
 	"github.com/valargroup/vote-sdk/internal/helper"
 	votetypes "github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -105,6 +106,13 @@ func helperPostSetup(
 		if h == nil {
 			return nil // disabled
 		}
+		h.EnableSuite1(helper.Suite1Deps{
+			RoundKey:         treeReader.GetRoundKey,
+			PayloadValidator: votecommitment.ValidateSharePayloadSuite1,
+			ShareNullifier:   sharetracking.ShareNullifierHash,
+			VerifyBridge:     halo2.NewVerifier().VerifyBridge,
+			Prover:           prover,
+		})
 
 		// Set helper on the app so RegisterAPIRoutes can register HTTP routes.
 		(*svoteApp).SetHelper(h)
@@ -305,6 +313,23 @@ func (r *keeperTreeReader) GetRoundInfo(roundID string) (helper.RoundInfo, error
 	}, nil
 }
 
+// GetRoundKey returns a round's crypto suite and ea_pk from committed state.
+func (r *keeperTreeReader) GetRoundKey(roundID string) (uint32, []byte, error) {
+	roundBytes, err := hex.DecodeString(roundID)
+	if err != nil {
+		return 0, nil, fmt.Errorf("%w: invalid round_id hex: %v", helper.ErrUnknownRound, err)
+	}
+	ctx := r.app.NewUncachedContext(false, cmtproto.Header{})
+	round, err := r.app.VoteKeeper.GetVoteRound(r.app.VoteKeeper.OpenKVStore(ctx), roundBytes)
+	if err != nil {
+		if errors.Is(err, votetypes.ErrRoundNotFound) {
+			return 0, nil, fmt.Errorf("%w: %s", helper.ErrUnknownRound, roundID)
+		}
+		return 0, nil, fmt.Errorf("read round %s: %w", roundID, err)
+	}
+	return round.CryptoSuite, round.EaPk, nil
+}
+
 // ValidateShareChoice checks proposal and option membership against the
 // immutable round configuration stored by the vote keeper.
 func (r *keeperTreeReader) ValidateShareChoice(roundID string, proposalID, voteDecision uint32) error {
@@ -400,6 +425,23 @@ func (p *halo2Prover) GenerateShareRevealProof(
 ) (proof []byte, nullifier [32]byte, treeRoot [32]byte, err error) {
 	return halo2GenerateShareRevealProof(
 		merklePath, shareComms, primaryBlind, encC1, encC2,
+		shareIndex, proposalID, voteDecision, roundID,
+	)
+}
+
+// GenerateShareRevealProofSuite1 generates a ZKP3' proof through the FFI.
+func (p *halo2Prover) GenerateShareRevealProofSuite1(
+	merklePath []byte,
+	shareComms [16][32]byte,
+	primaryBlind [32]byte,
+	commitment [32]byte,
+	ciphertext [votetypes.P521CiphertextSize]byte,
+	shareIndex uint32,
+	proposalID, voteDecision uint32,
+	roundID [32]byte,
+) (proof []byte, nullifier [32]byte, treeRoot [32]byte, err error) {
+	return halo2.GenerateShareRevealProofSuite1(
+		merklePath, shareComms, primaryBlind, commitment, ciphertext,
 		shareIndex, proposalID, voteDecision, roundID,
 	)
 }

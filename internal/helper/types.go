@@ -6,7 +6,10 @@
 // leaves directly from the vote keeper's KV store.
 package helper
 
-import votetypes "github.com/valargroup/vote-sdk/x/vote/types"
+import (
+	"github.com/valargroup/vote-sdk/ffi/zkp"
+	votetypes "github.com/valargroup/vote-sdk/x/vote/types"
+)
 
 // Config holds the helper server configuration, read from app.toml [helper].
 type Config struct {
@@ -117,17 +120,31 @@ type EncryptedShareWire struct {
 	ShareIndex uint32 `json:"share_index"` // 0..15
 }
 
+// P521ShareWire is a suite 1 share in wire v2: the selected share's Pallas
+// commitment P, its P-521 ciphertext and the bridge proof tying them. It
+// never carries rho, r or the plaintext value.
+type P521ShareWire struct {
+	ShareIndex  uint32 `json:"share_index"`  // 0..15
+	Commitment  string `json:"commitment"`   // base64, 32 bytes (compressed Pallas P)
+	Ciphertext  string `json:"ciphertext"`   // base64, 134 bytes (A || B)
+	BridgeProof string `json:"bridge_proof"` // base64, 144 bytes
+}
+
 // SharePayload is the wire format sent by wallets to the helper server.
+// Suite 0 rounds take enc_share; suite 1 rounds take p521_share (wire v2)
+// and no enc_share. After intake validation a suite 1 payload's
+// EncShare.ShareIndex holds the share index, which keys the queue.
 type SharePayload struct {
-	SharesHash   string             `json:"shares_hash"`   // base64, 32 bytes
-	ProposalID   uint32             `json:"proposal_id"`   // proposal being voted on
-	VoteDecision uint32             `json:"vote_decision"` // 0=support, 1=oppose, 2=skip
-	EncShare     EncryptedShareWire `json:"enc_share"`     // the share to relay
-	TreePosition uint64             `json:"tree_position"` // VC leaf index
-	VoteRoundID  string             `json:"vote_round_id"` // hex, 32 bytes
-	ShareComms   []string           `json:"share_comms"`   // base64, 16 × 32-byte Poseidon commitments
-	PrimaryBlind string             `json:"primary_blind"` // base64, 32 bytes
-	SubmitAt     uint64             `json:"submit_at"`     // unix seconds; 0 = immediate (last-moment)
+	SharesHash   string             `json:"shares_hash"`          // base64, 32 bytes
+	ProposalID   uint32             `json:"proposal_id"`          // proposal being voted on
+	VoteDecision uint32             `json:"vote_decision"`        // 0=support, 1=oppose, 2=skip
+	EncShare     EncryptedShareWire `json:"enc_share"`            // the suite 0 share to relay
+	P521Share    *P521ShareWire     `json:"p521_share,omitempty"` // the suite 1 share to relay
+	TreePosition uint64             `json:"tree_position"`        // VC leaf index
+	VoteRoundID  string             `json:"vote_round_id"`        // hex, 32 bytes
+	ShareComms   []string           `json:"share_comms"`          // base64, 16 × 32-byte Poseidon commitments
+	PrimaryBlind string             `json:"primary_blind"`        // base64, 32 bytes
+	SubmitAt     uint64             `json:"submit_at"`            // unix seconds; 0 = immediate (last-moment)
 }
 
 // ShareState represents the processing state of a queued share.
@@ -241,6 +258,7 @@ type QueueExportRow struct {
 	ProposalID          uint32             `json:"proposal_id"`
 	VoteDecision        uint32             `json:"vote_decision"`
 	EncShare            EncryptedShareWire `json:"enc_share,omitempty"`
+	P521Share           *P521ShareWire     `json:"p521_share,omitempty"`
 	TreePosition        uint64             `json:"tree_position"`
 	ShareComms          []string           `json:"share_comms,omitempty"`
 	PrimaryBlind        string             `json:"primary_blind,omitempty"`
@@ -287,6 +305,46 @@ type ProofGenerator interface {
 		proposalID, voteDecision uint32,
 		roundID [32]byte,
 	) (proof []byte, nullifier [32]byte, treeRoot [32]byte, err error)
+}
+
+// suite1PayloadValidator checks a suite 1 share's commitment relationships:
+// Poseidon(blind, P.x, P.y, ct_digest(A, B)) must be share_comms[index] and
+// the 16 commitments must hash to shares_hash. False with no error means
+// the payload is inconsistent.
+type suite1PayloadValidator func(
+	sharesHash [32]byte,
+	shareComms [votetypes.VoteCommitmentShareCount][32]byte,
+	primaryBlind [32]byte,
+	commitment [32]byte,
+	ciphertext []byte,
+	shareIndex uint32,
+) (bool, error)
+
+// suite1ProofGenerator generates ZKP3' proofs for suite 1 reveals.
+type suite1ProofGenerator interface {
+	GenerateShareRevealProofSuite1(
+		merklePath []byte,
+		shareComms [votetypes.VoteCommitmentShareCount][32]byte,
+		primaryBlind [32]byte,
+		commitment [32]byte,
+		ciphertext [votetypes.P521CiphertextSize]byte,
+		shareIndex uint32,
+		proposalID, voteDecision uint32,
+		roundID [32]byte,
+	) (proof []byte, nullifier [32]byte, treeRoot [32]byte, err error)
+}
+
+// Suite1Deps are the helper's suite 1 (P-521 tally) hooks. A helper without
+// them accepts only suite 0 shares.
+type Suite1Deps struct {
+	// RoundKey returns a round's crypto suite and ea_pk from committed chain
+	// state.
+	RoundKey         func(roundID string) (suite uint32, eaPk []byte, err error)
+	PayloadValidator suite1PayloadValidator
+	// ShareNullifier recomputes the share nullifier the bridge statement binds.
+	ShareNullifier ShareNullifierHashFunc
+	VerifyBridge   func(proof []byte, inputs zkp.Suite1RevealInputs) error
+	Prover         suite1ProofGenerator
 }
 
 // TreeStatus holds lightweight commitment tree statistics.

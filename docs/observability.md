@@ -386,8 +386,10 @@ Every captured error includes contextual tags where available:
   scrubbed from events, so this tag is the only place the answer appears.
 - `round_id` -- the voting round identifier (hex)
 - `share_index` -- the share index within the round (helper only)
-- `alert` -- `helper_share_failure` for a failed processing attempt or
-  `helper_round_closed` for the close-time unsubmitted-share summary
+- `alert` -- `helper_share_failure` for a failed processing attempt,
+  `helper_round_closed` for the close-time unsubmitted-share summary, or
+  `helper_invalid_bridge` for a suite 1 share whose bridge proof failed at
+  intake (grouped by round)
 - `failure_action` -- `retry` when the helper retains the share for another
   attempt, or `failed` when the attempt uses the bounded failed-share budget
 

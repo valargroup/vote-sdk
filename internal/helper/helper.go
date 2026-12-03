@@ -21,7 +21,9 @@ type Helper struct {
 	ChoiceValidator       ShareChoiceValidator
 	RoundStatus           RoundStatusChecker
 	ShareNullifierChecker ShareNullifierChecker
-	Logger                log.Logger
+	// Suite1 holds the suite 1 hooks; nil means suite 1 shares are rejected.
+	Suite1 *Suite1Deps
+	Logger log.Logger
 }
 
 // New creates a new Helper from the given configuration.
@@ -129,6 +131,13 @@ func New(cfg Config, tree TreeReader, prover ProofGenerator, roundFetcher RoundI
 	}, nil
 }
 
+// EnableSuite1 turns on suite 1 (P-521 tally) shares: intake checks with
+// deps and ZKP3' proving with deps.Prover.
+func (h *Helper) EnableSuite1(deps Suite1Deps) {
+	h.Suite1 = &deps
+	h.Processor.suite1Prover = deps.Prover
+}
+
 // RegisterRoutes registers the helper's HTTP routes on the given router.
 func (h *Helper) RegisterRoutes(router *mux.Router) {
 	RegisterRoutesWithValidationGetters(
@@ -144,6 +153,7 @@ func (h *Helper) RegisterRoutes(router *mux.Router) {
 		func() RoundStatusChecker { return h.RoundStatus },
 		func() SharePayloadValidator { return h.PayloadValidator },
 		func() ShareChoiceValidator { return h.ChoiceValidator },
+		func() *Suite1Deps { return h.Suite1 },
 		h.Logger,
 	)
 }
