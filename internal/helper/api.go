@@ -435,6 +435,13 @@ func (h *apiHandler) handleSubmitShare(w http.ResponseWriter, r *http.Request) {
 				jsonError(w, err.Error(), http.StatusBadRequest)
 				return
 			}
+			if errors.Is(err, ErrShareValidationUnavailable) {
+				h.logger.Error("bridge verifier unavailable", "error", err)
+				CaptureErr(err, map[string]string{"stage": "bridge"})
+				observation.recordOutcome("unavailable", "bridge_verifier")
+				jsonError(w, "helper unavailable", http.StatusServiceUnavailable)
+				return
+			}
 			h.logger.Error("bridge verification failed", "error", err)
 			CaptureErr(err, map[string]string{"stage": "bridge"})
 			observation.recordOutcome("failed", "bridge")

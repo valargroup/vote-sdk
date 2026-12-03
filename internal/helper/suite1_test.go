@@ -161,6 +161,20 @@ func TestSubmitShareSuite1BadCommitment(t *testing.T) {
 	}
 }
 
+// TestSubmitShareSuite1BridgeUnavailable checks that a helper missing its
+// bridge verifier answers 503, like every other unavailable intake check.
+func TestSubmitShareSuite1BridgeUnavailable(t *testing.T) {
+	leaf := [32]byte{0xAB}
+	vcHash := func([32]byte, [32]byte, uint32, uint32) ([32]byte, error) { return leaf, nil }
+	var seen zkp.Suite1RevealInputs
+	deps := passingSuite1Deps(&seen, nil)
+	deps.VerifyBridge = nil
+	router, _ := suite1TestRouter(t, types.CryptoSuiteP521, testRoundKey, deps, leaf, vcHash)
+
+	w := postShare(t, router, suite1Payload(1))
+	require.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+}
+
 // TestSuite1ShareExportImport checks that the rescue export carries a suite
 // 1 share and import restores it.
 func TestSuite1ShareExportImport(t *testing.T) {
