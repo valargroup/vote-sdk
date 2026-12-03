@@ -30,6 +30,14 @@ func (ms msgServer) RevealShare(goCtx context.Context, msg *types.MsgRevealShare
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
 
+	round, err := ms.k.GetVoteRound(kvStore, msg.VoteRoundId)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateRevealSuite(round, msg); err != nil {
+		return nil, err
+	}
+
 	// Validate proposal_id against session proposals.
 	if err := ms.k.ValidateProposalId(kvStore, msg.VoteRoundId, msg.ProposalId); err != nil {
 		return nil, err
@@ -46,7 +54,12 @@ func (ms msgServer) RevealShare(goCtx context.Context, msg *types.MsgRevealShare
 	}
 
 	// Accumulate encrypted share into tally via HomomorphicAdd.
-	if err := ms.k.AddToTally(kvStore, msg.VoteRoundId, msg.ProposalId, msg.VoteDecision, msg.EncShare); err != nil {
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		err = ms.k.AddToTallySuite1(kvStore, msg.VoteRoundId, msg.ProposalId, msg.VoteDecision, msg.P521Ciphertext)
+	} else {
+		err = ms.k.AddToTally(kvStore, msg.VoteRoundId, msg.ProposalId, msg.VoteDecision, msg.EncShare)
+	}
+	if err != nil {
 		return nil, err
 	}
 

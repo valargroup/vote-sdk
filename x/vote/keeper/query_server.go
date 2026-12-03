@@ -26,12 +26,18 @@ func NewQueryServerImpl(keeper *Keeper) types.QueryServer {
 
 // ProtocolCapabilities advertises additive wire features. Upgrade coordination
 // still controls when operators deploy this binary; clients use this query to
-// avoid attempting the new transaction against an older node.
-func (qs queryServer) ProtocolCapabilities(_ context.Context, _ *types.QueryProtocolCapabilitiesRequest) (*types.QueryProtocolCapabilitiesResponse, error) {
+// avoid attempting the new transaction against an older node. It also reports
+// the suite 1 activation height, which round creators need to pick a suite.
+func (qs queryServer) ProtocolCapabilities(goCtx context.Context, _ *types.QueryProtocolCapabilitiesRequest) (*types.QueryProtocolCapabilitiesResponse, error) {
+	activation, err := qs.k.GetSuite1ActivationHeight(qs.k.OpenKVStore(sdk.UnwrapSDKContext(goCtx)))
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to read suite 1 activation height: %v", err)
+	}
 	return &types.QueryProtocolCapabilitiesResponse{
 		AtomicCastVoteBatch:                   true,
 		AtomicDelegateAndCastVoteBatch:        true,
 		AtomicDelegateAndCastVoteBatchWireTag: 0x07,
+		Suite1ActivationHeight:                activation,
 	}, nil
 }
 
@@ -444,6 +450,22 @@ func (qs queryServer) PallasKeys(goCtx context.Context, req *types.QueryPallasKe
 	}
 
 	return &types.QueryPallasKeysResponse{Validators: keys}, nil
+}
+
+// P521Keys returns all registered P-521 public keys.
+func (qs queryServer) P521Keys(goCtx context.Context, req *types.QueryP521KeysRequest) (*types.QueryP521KeysResponse, error) {
+	if req == nil {
+		return nil, status.Error(codes.InvalidArgument, "empty request")
+	}
+	kvStore := qs.k.OpenKVStore(sdk.UnwrapSDKContext(goCtx))
+	var keys []*types.ValidatorP521Key
+	if err := qs.k.IterateAllP521Keys(kvStore, func(key *types.ValidatorP521Key) bool {
+		keys = append(keys, key)
+		return false
+	}); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to iterate p521 keys: %v", err)
+	}
+	return &types.QueryP521KeysResponse{Validators: keys}, nil
 }
 
 // Endorsers returns all configured endorser mappings.

@@ -51,6 +51,8 @@ func DefaultAllowedMessages() []string {
 		"/svote.v1.MsgApproveCoordinatorAction",
 		"/svote.v1.MsgRegisterPallasKey",
 		"/svote.v1.MsgRotatePallasKey",
+		"/svote.v1.MsgRegisterP521Key",
+		"/svote.v1.MsgRotateP521Key",
 		"/svote.v1.MsgCreateValidatorWithPallasKey",
 		"/svote.v1.MsgEndorseRound",
 		"/svote.v1.MsgClearRoundEndorsement",

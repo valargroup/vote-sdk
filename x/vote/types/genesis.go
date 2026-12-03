@@ -3,6 +3,8 @@ package types
 import (
 	"fmt"
 
+	"github.com/valargroup/vote-sdk/crypto/p521"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
@@ -74,9 +76,16 @@ func ValidateGenesisState(gs *GenesisState) error {
 		return nil
 	}
 
-	// Validate rounds: IDs must be 32 bytes, no duplicates.
+	// Validate rounds: IDs must be 32 bytes, no duplicates, known suite.
+	// roundSuites lets tally state below be checked against its round's
+	// suite; state of a round missing from genesis is checked as suite 0.
 	seenRounds := make(map[string]struct{}, len(gs.Rounds))
+	roundSuites := make(map[string]uint32, len(gs.Rounds))
 	for i, round := range gs.Rounds {
+		if err := validateCryptoSuite(round.CryptoSuite); err != nil {
+			return fmt.Errorf("rounds[%d]: %w", i, err)
+		}
+		roundSuites[string(round.VoteRoundId)] = round.CryptoSuite
 		if len(round.VoteRoundId) != RoundIDLen {
 			return fmt.Errorf("rounds[%d].vote_round_id is %d bytes, expected %d", i, len(round.VoteRoundId), RoundIDLen)
 		}
@@ -130,12 +139,27 @@ func ValidateGenesisState(gs *GenesisState) error {
 		}
 	}
 
-	// Validate tally accumulators.
+	// Validate P-521 keys.
+	for i, key := range gs.P521Keys {
+		if key.ValidatorAddress == "" {
+			return fmt.Errorf("p521_keys[%d].validator_address is empty", i)
+		}
+		if _, err := new(p521.Point).SetBytes(key.P521Pk); err != nil {
+			return fmt.Errorf("p521_keys[%d].p521_pk: %w", i, err)
+		}
+	}
+
+	// Validate tally accumulators. Suite 1 accumulators use the identity
+	// sentinel encoding of p521.MarshalAccumulator.
 	for i, acc := range gs.TallyAccumulators {
 		if len(acc.RoundId) != RoundIDLen {
 			return fmt.Errorf("tally_accumulators[%d].round_id is %d bytes, expected %d", i, len(acc.RoundId), RoundIDLen)
 		}
-		if len(acc.Ciphertext) != 64 {
+		if roundSuites[string(acc.RoundId)] == CryptoSuiteP521 {
+			if _, err := p521.UnmarshalAccumulator(acc.Ciphertext); err != nil {
+				return fmt.Errorf("tally_accumulators[%d].ciphertext: %w", i, err)
+			}
+		} else if len(acc.Ciphertext) != 64 {
 			return fmt.Errorf("tally_accumulators[%d].ciphertext is %d bytes, expected 64", i, len(acc.Ciphertext))
 		}
 	}
@@ -155,7 +179,11 @@ func ValidateGenesisState(gs *GenesisState) error {
 		if pd.ValidatorIndex == 0 {
 			return fmt.Errorf("partial_decryptions[%d].validator_index must be >= 1", i)
 		}
-		if len(pd.PartialDecrypt) != 32 {
+		if roundSuites[string(pd.RoundId)] == CryptoSuiteP521 {
+			if _, err := p521.UnmarshalStatePoint(pd.PartialDecrypt); err != nil {
+				return fmt.Errorf("partial_decryptions[%d].partial_decrypt: %w", i, err)
+			}
+		} else if len(pd.PartialDecrypt) != 32 {
 			return fmt.Errorf("partial_decryptions[%d].partial_decrypt is %d bytes, expected 32", i, len(pd.PartialDecrypt))
 		}
 	}

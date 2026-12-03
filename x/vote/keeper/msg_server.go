@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cosmossdk.io/core/store"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"google.golang.org/protobuf/proto"
 
@@ -66,8 +67,20 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		return nil, fmt.Errorf("%w: another round ceremony is already in progress", types.ErrCeremonySessionActive)
 	}
 
-	// Snapshot eligible validators (bonded + have Pallas PK).
-	eligible, err := ms.k.GetEligibleValidators(goCtx, kvStore)
+	// The suite is checked when the creation executes, not when it was
+	// proposed, so a coordinator action approved after the activation height
+	// must carry suite 1.
+	requiredSuite, err := ms.k.RequiredCryptoSuite(kvStore, createdAtHeight)
+	if err != nil {
+		return nil, err
+	}
+	if msg.CryptoSuite != requiredSuite {
+		return nil, fmt.Errorf("%w: rounds created at height %d must use crypto_suite %d, got %d",
+			types.ErrCryptoSuiteMismatch, createdAtHeight, requiredSuite, msg.CryptoSuite)
+	}
+
+	// Snapshot eligible validators (bonded + a registered key of the round's suite).
+	eligible, err := ms.k.GetEligibleValidatorsForSuite(goCtx, kvStore, msg.CryptoSuite)
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +89,8 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		return nil, err
 	}
 	if uint32(len(eligible)) < minVal {
-		return nil, fmt.Errorf("%w: at least %d validators with registered Pallas keys required, got %d",
-			types.ErrInsufficientValidators, minVal, len(eligible))
+		return nil, fmt.Errorf("%w: at least %d validators with registered suite %d keys required, got %d",
+			types.ErrInsufficientValidators, minVal, msg.CryptoSuite, len(eligible))
 	}
 
 	// Assign each validator their immutable 1-based Shamir evaluation point
@@ -120,6 +133,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		CeremonyValidators:   ceremonyValidators,
 		CeremonyPhaseStart:   uint64(ctx.BlockTime().Unix()),
 		CeremonyPhaseTimeout: types.DefaultContributionTimeout,
+		CryptoSuite:          msg.CryptoSuite,
 	}
 
 	AppendCeremonyLog(round, uint64(ctx.BlockHeight()),
@@ -133,6 +147,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		types.EventTypeCreateVotingSession,
 		sdk.NewAttribute(types.AttributeKeyRoundID, fmt.Sprintf("%x", roundID)),
 		sdk.NewAttribute(types.AttributeKeyCreator, msg.Creator),
+		sdk.NewAttribute(types.AttributeKeyCryptoSuite, strconv.FormatUint(uint64(msg.CryptoSuite), 10)),
 	))
 
 	return &types.MsgCreateVotingSessionResponse{VoteRoundId: roundID}, nil
@@ -176,6 +191,10 @@ func (ms msgServer) DelegateVote(goCtx context.Context, msg *types.MsgDelegateVo
 func (ms msgServer) CastVote(goCtx context.Context, msg *types.MsgCastVote) (*types.MsgCastVoteResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
+
+	if err := ms.k.validateCastsSuite(kvStore, msg.VoteRoundId, msg); err != nil {
+		return nil, err
+	}
 
 	// Validate proposal_id against session proposals.
 	if err := ms.k.ValidateProposalId(kvStore, msg.VoteRoundId, msg.ProposalId); err != nil {
@@ -225,6 +244,9 @@ func (ms msgServer) CastVoteBatch(goCtx context.Context, msg *types.MsgCastVoteB
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
 	first := msg.Votes[0]
+	if err := ms.k.validateCastsSuite(kvStore, first.VoteRoundId, msg.Votes...); err != nil {
+		return nil, err
+	}
 
 	root, err := ms.k.GetCommitmentRootAtHeight(kvStore, first.VoteRoundId, first.VoteCommTreeAnchorHeight)
 	if err != nil {
@@ -297,6 +319,9 @@ func (ms msgServer) DelegateAndCastVoteBatch(goCtx context.Context, msg *types.M
 
 	// Complete every fallible semantic check before mutating either nullifier
 	// set or the commitment tree.
+	if err := ms.k.validateCastsSuite(kvStore, roundID, msg.Batch.Votes...); err != nil {
+		return nil, err
+	}
 	for _, vote := range msg.Batch.Votes {
 		if err := ms.k.ValidateProposalId(kvStore, roundID, vote.ProposalId); err != nil {
 			return nil, err
@@ -411,4 +436,19 @@ func deriveRoundID(msg *types.MsgCreateVotingSession, createdAtHeight uint64) ([
 		return nil, err
 	}
 	return rid[:], nil
+}
+
+// validateCastsSuite loads the round and checks every cast's ea_pk_digest
+// against it (see ValidateCastSuite).
+func (k *Keeper) validateCastsSuite(kvStore store.KVStore, roundID []byte, votes ...*types.MsgCastVote) error {
+	round, err := k.GetVoteRound(kvStore, roundID)
+	if err != nil {
+		return err
+	}
+	for i, vote := range votes {
+		if err := ValidateCastSuite(round, vote.EaPkDigest); err != nil {
+			return fmt.Errorf("votes[%d]: %w", i, err)
+		}
+	}
+	return nil
 }

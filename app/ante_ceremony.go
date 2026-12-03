@@ -63,6 +63,10 @@ func ceremonyValidatorRequired(msg sdk.Msg) (string, bool) {
 		return m.Creator, true
 	case *types.MsgRotatePallasKey:
 		return m.Creator, true
+	case *types.MsgRegisterP521Key:
+		return m.Creator, true
+	case *types.MsgRotateP521Key:
+		return m.Creator, true
 	case *types.MsgContributeDKG:
 		return m.Creator, true
 	default:

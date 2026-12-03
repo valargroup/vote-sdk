@@ -215,6 +215,9 @@ func verifyDelegateAndCastVoteBatch(ctx context.Context, msg *types.MsgDelegateA
 	}); err != nil {
 		return fmt.Errorf("failed to look up round for ZKP inputs: %w", err)
 	}
+	if err := validateCastsSuite(round, msg.Batch.Votes); err != nil {
+		return err
+	}
 	var proofRoot []byte
 	if err := observation.observe("synthetic_root", func() error {
 		var err error
@@ -225,7 +228,7 @@ func verifyDelegateAndCastVoteBatch(ctx context.Context, msg *types.MsgDelegateA
 	}
 	for i, vote := range msg.Batch.Votes {
 		if err := observation.observe("cast_proof", func() error {
-			return verifyVoteCommitmentProof(vote, proofRoot, round.EaPk, opts.ZKPVerifier)
+			return verifyVoteCommitmentProof(vote, proofRoot, round, opts.ZKPVerifier)
 		}); err != nil {
 			return fmt.Errorf("batch votes[%d]: %w", i, err)
 		}
@@ -371,9 +374,12 @@ func verifyCastVote(ctx context.Context, msg *types.MsgCastVote, k *keeper.Keepe
 	}); err != nil {
 		return fmt.Errorf("failed to look up round for ZKP inputs: %w", err)
 	}
+	if err := keeper.ValidateCastSuite(round, msg.EaPkDigest); err != nil {
+		return err
+	}
 
 	return observation.observe("cast_proof", func() error {
-		return verifyVoteCommitmentProof(msg, root, round.EaPk, opts.ZKPVerifier)
+		return verifyVoteCommitmentProof(msg, root, round, opts.ZKPVerifier)
 	})
 }
 
@@ -425,11 +431,14 @@ func verifyCastVoteBatch(ctx context.Context, msg *types.MsgCastVoteBatch, k *ke
 	}); err != nil {
 		return fmt.Errorf("failed to look up round for ZKP inputs: %w", err)
 	}
+	if err := validateCastsSuite(round, msg.Votes); err != nil {
+		return err
+	}
 
 	proofRoot := root
 	for i, vote := range msg.Votes {
 		if err := observation.observe("cast_proof", func() error {
-			return verifyVoteCommitmentProof(vote, proofRoot, round.EaPk, opts.ZKPVerifier)
+			return verifyVoteCommitmentProof(vote, proofRoot, round, opts.ZKPVerifier)
 		}); err != nil {
 			return fmt.Errorf("votes[%d]: %w", i, err)
 		}
@@ -447,8 +456,20 @@ func verifyCastVoteBatch(ctx context.Context, msg *types.MsgCastVoteBatch, k *ke
 	return nil
 }
 
-func verifyVoteCommitmentProof(msg *types.MsgCastVote, root, eaPk []byte, verifier zkp.Verifier) error {
-	if err := verifier.VerifyVoteCommitment(msg.Proof, zkp.VoteCommitmentInputs{
+// validateCastsSuite checks every cast's ea_pk_digest against the round.
+func validateCastsSuite(round *types.VoteRound, votes []*types.MsgCastVote) error {
+	for i, vote := range votes {
+		if err := keeper.ValidateCastSuite(round, vote.EaPkDigest); err != nil {
+			return fmt.Errorf("votes[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// verifyVoteCommitmentProof verifies a cast's ZKP2 (suite 0, against the
+// round's ea_pk) or ZKP2' (suite 1, which has no ea_pk input).
+func verifyVoteCommitmentProof(msg *types.MsgCastVote, root []byte, round *types.VoteRound, verifier zkp.Verifier) error {
+	inputs := zkp.VoteCommitmentInputs{
 		VanNullifier:         msg.VanNullifier,
 		RVpk:                 msg.RVpk,
 		VoteAuthorityNoteNew: msg.VoteAuthorityNoteNew,
@@ -457,8 +478,13 @@ func verifyVoteCommitmentProof(msg *types.MsgCastVote, root, eaPk []byte, verifi
 		VoteRoundId:          msg.VoteRoundId,
 		AnchorHeight:         msg.VoteCommTreeAnchorHeight,
 		VoteCommTreeRoot:     root,
-		EaPk:                 eaPk,
-	}); err != nil {
+		EaPk:                 round.EaPk,
+	}
+	verify := verifier.VerifyVoteCommitment
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		verify = verifier.VerifyVoteCommitmentSuite1
+	}
+	if err := verify(msg.Proof, inputs); err != nil {
 		return fmt.Errorf("%w: vote commitment: %v", types.ErrInvalidProof, err)
 	}
 
@@ -486,6 +512,21 @@ func verifyRevealShare(ctx context.Context, msg *types.MsgRevealShare, k *keeper
 		return err
 	}
 
+	var round *types.VoteRound
+	if err := observation.observe("round_lookup", func() error {
+		var err error
+		round, err = k.GetVoteRound(kvStore, msg.VoteRoundId)
+		return err
+	}); err != nil {
+		return fmt.Errorf("failed to look up round for reveal: %w", err)
+	}
+	if err := keeper.ValidateRevealSuite(round, msg); err != nil {
+		return err
+	}
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		return verifyRevealShareSuite1(msg, treeRoot, round, opts, observation)
+	}
+
 	if err := observation.observe("share_proof", func() error {
 		return opts.ZKPVerifier.VerifyVoteShare(msg.Proof, zkp.VoteShareInputs{
 			ShareNullifier:   msg.ShareNullifier,
@@ -500,5 +541,33 @@ func verifyRevealShare(ctx context.Context, msg *types.MsgRevealShare, k *keeper
 		return fmt.Errorf("%w: vote share: %v", types.ErrInvalidProof, err)
 	}
 
+	return nil
+}
+
+// verifyRevealShareSuite1 verifies a suite 1 reveal: the bridge proof that
+// (A, B) encrypts the value committed in P under the round's ea_pk, then
+// ZKP3', which ties P and ct_digest(A, B) to a cast vote commitment. Both
+// see the same message bytes.
+func verifyRevealShareSuite1(msg *types.MsgRevealShare, treeRoot []byte, round *types.VoteRound, opts ValidateOpts, observation *verificationObservation) error {
+	inputs := zkp.Suite1RevealInputs{
+		ShareNullifier:   msg.ShareNullifier,
+		ShareCommitment:  msg.ShareCommitment,
+		Ciphertext:       msg.P521Ciphertext,
+		ProposalId:       msg.ProposalId,
+		VoteDecision:     msg.VoteDecision,
+		VoteRoundId:      msg.VoteRoundId,
+		VoteCommTreeRoot: treeRoot,
+		RoundKey:         round.EaPk,
+	}
+	if err := observation.observe("bridge_proof", func() error {
+		return opts.ZKPVerifier.VerifyBridge(msg.BridgeProof, inputs)
+	}); err != nil {
+		return fmt.Errorf("%w: bridge: %v", types.ErrInvalidProof, err)
+	}
+	if err := observation.observe("share_proof", func() error {
+		return opts.ZKPVerifier.VerifyVoteShareSuite1(msg.Proof, inputs)
+	}); err != nil {
+		return fmt.Errorf("%w: vote share: %v", types.ErrInvalidProof, err)
+	}
 	return nil
 }

@@ -73,6 +73,12 @@ var (
 	// returns it: CheckTx, proposal validation, and block execution do not see
 	// the client's fingerprint and are unaffected by it.
 	ErrClientCircuitKeyMismatch = errors.Register(ModuleName, 50, "client delegation circuit key does not match this chain")
+
+	// Suite 1 (P-521 tally) errors.
+	ErrInvalidP521Point    = errors.Register(ModuleName, 51, "invalid P-521 point")
+	ErrCryptoSuiteMismatch = errors.Register(ModuleName, 52, "message does not match the round's crypto suite")
+	ErrDuplicateP521Key    = errors.Register(ModuleName, 53, "P-521 key already registered by another validator")
+	ErrNoP521Key           = errors.Register(ModuleName, 54, "validator has no registered P-521 key")
 )
 
 // CommitmentRootUnavailableError identifies a reveal-share anchor whose

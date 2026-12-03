@@ -9,6 +9,7 @@ import (
 	"github.com/mikelodder7/curvey"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
+	"github.com/valargroup/vote-sdk/crypto/p521"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -78,6 +79,34 @@ func (k *Keeper) AddToTally(kvStore store.KVStore, roundID []byte, proposalID, d
 		return fmt.Errorf("failed to marshal accumulated ciphertext: %w", err)
 	}
 	return kvStore.Set(key, resultBytes)
+}
+
+// AddToTallySuite1 adds a suite 1 share (A, B), 134 bytes, to its
+// (round, proposal, decision) accumulator. The first share creates the
+// accumulator, so accumulators start absent rather than as the identity. A
+// sum that reaches the identity is stored with the p521.MarshalAccumulator
+// sentinel; it never fails the reveal.
+func (k *Keeper) AddToTallySuite1(kvStore store.KVStore, roundID []byte, proposalID, decision uint32, ciphertext []byte) error {
+	share, err := p521.UnmarshalCiphertext(ciphertext)
+	if err != nil {
+		return fmt.Errorf("%w: p521_ciphertext: %v", types.ErrInvalidP521Point, err)
+	}
+	key, err := types.TallyKey(roundID, proposalID, decision)
+	if err != nil {
+		return err
+	}
+	existing, err := kvStore.Get(key)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return kvStore.Set(key, ciphertext)
+	}
+	acc, err := p521.UnmarshalAccumulator(existing)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal suite 1 accumulator: %w", err)
+	}
+	return kvStore.Set(key, p521.MarshalAccumulator(p521.HomomorphicAdd(acc, share)))
 }
 
 func validateNonIdentityCiphertext(label string, ct *elgamal.Ciphertext) error {

@@ -41,6 +41,7 @@ const AckDigestDomain = "ack"
 //   - vote_commitment: 32 bytes
 //   - proposal_id: 4 bytes LE, padded to 32 bytes
 //   - vote_comm_tree_anchor_height: 8 bytes LE, padded to 32 bytes
+//   - ea_pk_digest: 32 bytes, suite 1 only (see writeEaPkDigest)
 func ComputeCastVoteSighash(msg *MsgCastVote) []byte {
 	if msg == nil {
 		return nil
@@ -56,6 +57,7 @@ func ComputeCastVoteSighash(msg *MsgCastVote) []byte {
 	writeU32As32(h, msg.ProposalId)
 	// vote_comm_tree_anchor_height: 8 bytes LE, zero-padded to 32 bytes.
 	writeU64As32(h, msg.VoteCommTreeAnchorHeight)
+	writeEaPkDigest(h, msg.EaPkDigest)
 	return h.Sum(nil)
 }
 
@@ -74,6 +76,7 @@ func ComputeCastVoteSighash(msg *MsgCastVote) []byte {
 //   - action index: 4 bytes LE, padded to 32 bytes
 //   - r_vpk, van_nullifier, vote_authority_note_new, vote_commitment: 32 bytes each
 //   - proposal_id: 4 bytes LE, padded to 32 bytes
+//   - ea_pk_digest: 32 bytes, suite 1 only (see writeEaPkDigest)
 func ComputeCastVoteBatchSighash(msg *MsgCastVoteBatch) []byte {
 	if msg == nil || len(msg.Votes) == 0 || msg.Votes[0] == nil {
 		return nil
@@ -97,6 +100,7 @@ func ComputeCastVoteBatchSighash(msg *MsgCastVoteBatch) []byte {
 		write32(h, vote.VoteAuthorityNoteNew)
 		write32(h, vote.VoteCommitment)
 		writeU32As32(h, vote.ProposalId)
+		writeEaPkDigest(h, vote.EaPkDigest)
 	}
 	return h.Sum(nil)
 }
@@ -127,8 +131,18 @@ func ComputeDelegateAndCastVoteBatchSighash(msg *MsgDelegateAndCastVoteBatch) []
 		write32(h, vote.VoteAuthorityNoteNew)
 		write32(h, vote.VoteCommitment)
 		writeU32As32(h, vote.ProposalId)
+		writeEaPkDigest(h, vote.EaPkDigest)
 	}
 	return h.Sum(nil)
+}
+
+// writeEaPkDigest appends a suite 1 cast's 32-byte ea_pk_digest and writes
+// nothing for an empty one, so suite 0 sighashes stay byte-identical.
+// ValidateBasic rejects any other length.
+func writeEaPkDigest(h hash.Hash, digest []byte) {
+	if len(digest) == EaPkDigestSize {
+		write32(h, digest)
+	}
 }
 
 func write32(h hash.Hash, b []byte) {

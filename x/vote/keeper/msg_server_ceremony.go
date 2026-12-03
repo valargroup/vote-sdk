@@ -16,6 +16,7 @@ import (
 	"github.com/mikelodder7/curvey"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
+	"github.com/valargroup/vote-sdk/crypto/p521"
 	"github.com/valargroup/vote-sdk/crypto/shamir"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -93,6 +94,69 @@ func (ms msgServer) RotatePallasKey(goCtx context.Context, msg *types.MsgRotateP
 	))
 
 	return &types.MsgRotatePallasKeyResponse{}, nil
+}
+
+// RegisterP521Key handles MsgRegisterP521Key: it records the validator's
+// long-lived P-521 key, which suite 1 rounds snapshot at creation.
+func (ms msgServer) RegisterP521Key(goCtx context.Context, msg *types.MsgRegisterP521Key) (*types.MsgRegisterP521KeyResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	if _, err := new(p521.Point).SetBytes(msg.P521Pk); err != nil {
+		return nil, fmt.Errorf("%w: %v", types.ErrInvalidP521Point, err)
+	}
+	valAddr, err := creatorValAddr(msg.Creator)
+	if err != nil {
+		return nil, err
+	}
+	if err := ms.k.RegisterP521KeyCore(ms.k.OpenKVStore(ctx), valAddr, msg.P521Pk); err != nil {
+		return nil, err
+	}
+	ctx.EventManager().EmitEvent(sdk.NewEvent(
+		types.EventTypeRegisterP521Key,
+		sdk.NewAttribute(types.AttributeKeyValidatorAddress, valAddr),
+	))
+	return &types.MsgRegisterP521KeyResponse{}, nil
+}
+
+// RotateP521Key handles MsgRotateP521Key. Like RotatePallasKey, it is
+// rejected while the validator is in a pending round's ceremony.
+func (ms msgServer) RotateP521Key(goCtx context.Context, msg *types.MsgRotateP521Key) (*types.MsgRotateP521KeyResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	kvStore := ms.k.OpenKVStore(ctx)
+	if _, err := new(p521.Point).SetBytes(msg.NewP521Pk); err != nil {
+		return nil, fmt.Errorf("%w: %v", types.ErrInvalidP521Point, err)
+	}
+	valAddr, err := creatorValAddr(msg.Creator)
+	if err != nil {
+		return nil, err
+	}
+	inCeremony, err := ms.k.IsValidatorInPendingCeremony(kvStore, valAddr)
+	if err != nil {
+		return nil, err
+	}
+	if inCeremony {
+		return nil, fmt.Errorf("%w: %s", types.ErrCeremonyInProgress, valAddr)
+	}
+	oldPK, err := ms.k.RotateP521KeyCore(kvStore, valAddr, msg.NewP521Pk)
+	if err != nil {
+		return nil, err
+	}
+	ctx.EventManager().EmitEvent(sdk.NewEvent(
+		types.EventTypeRotateP521Key,
+		sdk.NewAttribute(types.AttributeKeyValidatorAddress, valAddr),
+		sdk.NewAttribute(types.AttributeKeyOldP521Pk, hex.EncodeToString(oldPK)),
+		sdk.NewAttribute(types.AttributeKeyNewP521Pk, hex.EncodeToString(msg.NewP521Pk)),
+	))
+	return &types.MsgRotateP521KeyResponse{}, nil
+}
+
+// creatorValAddr converts a creator account address to the valoper address
+// the key registries and PrepareProposal use.
+func creatorValAddr(creator string) (string, error) {
+	accAddr, err := sdk.AccAddressFromBech32(creator)
+	if err != nil {
+		return "", fmt.Errorf("invalid creator address %q: %w", creator, err)
+	}
+	return sdk.ValAddress(accAddr).String(), nil
 }
 
 // ContributeDKG handles MsgContributeDKG.

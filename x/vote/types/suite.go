@@ -2,6 +2,7 @@ package types
 
 import (
 	"encoding/binary"
+	"fmt"
 
 	"golang.org/x/crypto/blake2b"
 
@@ -29,6 +30,14 @@ const (
 
 // eaPkDigestTag is the LP-framed tag of the suite 1 ea_pk digest.
 const eaPkDigestTag = "ShieldedVote-eapk-v1"
+
+// validateCryptoSuite rejects suites this chain does not know.
+func validateCryptoSuite(suite uint32) error {
+	if suite != CryptoSuitePallas && suite != CryptoSuiteP521 {
+		return fmt.Errorf("%w: unknown crypto_suite %d", ErrInvalidField, suite)
+	}
+	return nil
+}
 
 // EaPkDigest returns the suite 1 cast binding of a round key (voting-circuits
 // docs/suite1.md, section 3):

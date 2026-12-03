@@ -42,6 +42,9 @@ func (msg *MsgCreateVotingSession) ValidateBasic() error {
 	if len(msg.NcRoot) != 32 {
 		return fmt.Errorf("%w: nc_root must be 32 bytes, got %d", ErrInvalidField, len(msg.NcRoot))
 	}
+	if err := validateCryptoSuite(msg.CryptoSuite); err != nil {
+		return err
+	}
 	if len(msg.Proposals) == 0 || len(msg.Proposals) > MaxProposals {
 		return fmt.Errorf("%w: proposals count must be between 1 and %d, got %d", ErrInvalidField, MaxProposals, len(msg.Proposals))
 	}
@@ -156,6 +159,9 @@ func (msg *MsgCastVote) validateBasic(allowSyntheticAnchor bool) error {
 	if bytes.Equal(msg.RVpk, zeroPoint32[:]) {
 		return fmt.Errorf("%w: r_vpk must not be the identity point (all zeros)", ErrInvalidField)
 	}
+	if len(msg.EaPkDigest) != 0 && len(msg.EaPkDigest) != EaPkDigestSize {
+		return fmt.Errorf("%w: ea_pk_digest must be empty or %d bytes, got %d", ErrInvalidField, EaPkDigestSize, len(msg.EaPkDigest))
+	}
 	return nil
 }
 
@@ -197,6 +203,12 @@ func (msg *MsgCastVoteBatch) validateBasic(allowSyntheticAnchor bool) error {
 		}
 		seenProposals[vote.ProposalId] = struct{}{}
 
+		// The batch sighash binds per-action digests, so a batch is wholly
+		// suite 0 or wholly suite 1.
+		if len(vote.EaPkDigest) != len(first.EaPkDigest) {
+			return fmt.Errorf("%w: votes[%d] mixes casts with and without ea_pk_digest", ErrInvalidField, i)
+		}
+
 		nullifierKey := string(vote.VanNullifier)
 		if _, exists := seenNullifiers[nullifierKey]; exists {
 			return fmt.Errorf("%w: duplicate van_nullifier at votes[%d]", ErrInvalidField, i)
@@ -234,13 +246,50 @@ func (msg *MsgDelegateAndCastVoteBatch) ValidateBasic() error {
 	return nil
 }
 
+// CryptoSuite returns the suite whose reveal shape the message carries:
+// suite 1 when it has a P-521 ciphertext, suite 0 otherwise.
+func (msg *MsgRevealShare) CryptoSuite() uint32 {
+	if len(msg.P521Ciphertext) != 0 {
+		return CryptoSuiteP521
+	}
+	return CryptoSuitePallas
+}
+
+// validateRevealShape checks that a reveal carries exactly one suite's
+// fields: enc_share (64 bytes) alone for suite 0, or p521_ciphertext (134),
+// share_commitment (32) and bridge_proof (144) with no enc_share for suite 1.
+func (msg *MsgRevealShare) validateRevealShape() error {
+	if msg.CryptoSuite() == CryptoSuitePallas {
+		if len(msg.EncShare) != 64 {
+			return fmt.Errorf("%w: enc_share must be 64 bytes (ElGamal ciphertext), got %d", ErrInvalidField, len(msg.EncShare))
+		}
+		if len(msg.ShareCommitment) != 0 || len(msg.BridgeProof) != 0 {
+			return fmt.Errorf("%w: suite 0 reveals carry no share_commitment or bridge_proof", ErrInvalidField)
+		}
+		return nil
+	}
+	if len(msg.EncShare) != 0 {
+		return fmt.Errorf("%w: suite 1 reveals carry no enc_share", ErrInvalidField)
+	}
+	if len(msg.P521Ciphertext) != P521CiphertextSize {
+		return fmt.Errorf("%w: p521_ciphertext must be %d bytes, got %d", ErrInvalidField, P521CiphertextSize, len(msg.P521Ciphertext))
+	}
+	if len(msg.ShareCommitment) != ShareCommitmentSize {
+		return fmt.Errorf("%w: share_commitment must be %d bytes, got %d", ErrInvalidField, ShareCommitmentSize, len(msg.ShareCommitment))
+	}
+	if len(msg.BridgeProof) != BridgeProofSize {
+		return fmt.Errorf("%w: bridge_proof must be %d bytes, got %d", ErrInvalidField, BridgeProofSize, len(msg.BridgeProof))
+	}
+	return nil
+}
+
 // ValidateBasic performs stateless validation for MsgRevealShare.
 func (msg *MsgRevealShare) ValidateBasic() error {
 	if len(msg.ShareNullifier) != 32 {
 		return fmt.Errorf("%w: share_nullifier must be 32 bytes, got %d", ErrInvalidField, len(msg.ShareNullifier))
 	}
-	if len(msg.EncShare) != 64 {
-		return fmt.Errorf("%w: enc_share must be 64 bytes (ElGamal ciphertext), got %d", ErrInvalidField, len(msg.EncShare))
+	if err := msg.validateRevealShape(); err != nil {
+		return err
 	}
 	if msg.ProposalId < MinProposalID || msg.ProposalId > MaxProposals {
 		return fmt.Errorf("%w: proposal_id must be %d..%d, got %d", ErrInvalidField, MinProposalID, MaxProposals, msg.ProposalId)
