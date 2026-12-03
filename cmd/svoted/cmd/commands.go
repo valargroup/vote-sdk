@@ -182,6 +182,7 @@ func initRootCmd(
 		version.NewVersionCommand(),
 		EAKeygenCmd(),
 		PallasKeygenCmd(),
+		P521KeygenCmd(),
 		EncryptEAKeyCmd(),
 		InitValidatorKeysCmd(),
 		SignArbitraryCmd(),
