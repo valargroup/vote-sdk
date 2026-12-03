@@ -26,6 +26,7 @@ import urllib.request
 
 FAILED = 3
 RECEIVED = 0
+P521_SUITE = 1
 MIN_ROUND_BUFFER_SECONDS = 60
 
 
@@ -104,7 +105,9 @@ def resolve_db_path(args: argparse.Namespace) -> Path:
     return (args.home / "helper.db").resolve()
 
 
-def load_active_round(args: argparse.Namespace, chain_api_port: int) -> int:
+def load_active_round(
+    args: argparse.Namespace, chain_api_port: int
+) -> tuple[int, int]:
     url = (
         f"http://127.0.0.1:{chain_api_port}/shielded-vote/v1/round/" f"{args.round_id}"
     )
@@ -114,6 +117,8 @@ def load_active_round(args: argparse.Namespace, chain_api_port: int) -> int:
         returned_id = base64.b64decode(round_data["vote_round_id"], validate=True).hex()
         status = round_data["status"]
         vote_end_time = int(round_data["vote_end_time"])
+        # The chain API omits a zero crypto_suite.
+        crypto_suite = int(round_data.get("crypto_suite", 0))
     except (
         OSError,
         KeyError,
@@ -128,22 +133,24 @@ def load_active_round(args: argparse.Namespace, chain_api_port: int) -> int:
         raise RecoveryError("local chain API returned a different voting round")
     if status not in (1, "1", "SESSION_STATUS_ACTIVE"):
         raise RecoveryError(f"voting round is not active (status {status})")
-    return vote_end_time
+    return vote_end_time, crypto_suite
 
 
 def load_failed_shares(
-    db: sqlite3.Connection, args: argparse.Namespace
+    db: sqlite3.Connection, args: argparse.Namespace, crypto_suite: int
 ) -> list[sqlite3.Row]:
     db.row_factory = sqlite3.Row
+    # Suite 0 databases may predate the p521_share column.
+    p521_share = ", p521_share" if crypto_suite == P521_SUITE else ""
     rows = db.execute(
-        """
+        f"""
         SELECT share_index, proposal_id, tree_position,
                state, attempts, vote_end_time, submit_at, original_submit_at,
                length(shares_hash) AS shares_hash_len,
                length(enc_share_c1) AS c1_len,
                length(enc_share_c2) AS c2_len,
                length(share_comms) AS comms_len,
-               length(primary_blind) AS blind_len
+               length(primary_blind) AS blind_len{p521_share}
           FROM shares
          WHERE round_id = ? AND state = 3
          ORDER BY share_index, proposal_id, tree_position
@@ -155,8 +162,21 @@ def load_failed_shares(
     return rows
 
 
+def p521_share_is_complete(column: str) -> bool:
+    """Report whether a p521_share column is JSON holding a nonempty
+    commitment, ciphertext and bridge proof."""
+    try:
+        share = json.loads(column)
+    except (TypeError, json.JSONDecodeError):
+        return False
+    return isinstance(share, dict) and all(
+        isinstance(share.get(field), str) and share[field] != ""
+        for field in ("commitment", "ciphertext", "bridge_proof")
+    )
+
+
 def validate_failed_shares(
-    rows: list[sqlite3.Row], vote_end_time: int, submit_at: int
+    rows: list[sqlite3.Row], vote_end_time: int, submit_at: int, crypto_suite: int
 ) -> None:
     if vote_end_time <= submit_at + MIN_ROUND_BUFFER_SECONDS:
         raise RecoveryError("round ends too soon to retry this share safely")
@@ -174,11 +194,18 @@ def validate_failed_shares(
             "share_comms": (row["comms_len"], 3),
             "primary_blind": (row["blind_len"], 1),
         }
+        if crypto_suite == P521_SUITE:
+            # Suite 1 leaves enc_share_c1/c2 empty and keeps its share in p521_share.
+            del required_lengths["enc_share_c1"], required_lengths["enc_share_c2"]
         missing = [
             name
             for name, (length, minimum) in required_lengths.items()
             if length is None or length < minimum
         ]
+        if crypto_suite == P521_SUITE and not p521_share_is_complete(
+            row["p521_share"]
+        ):
+            missing.append("p521_share")
         if missing:
             identity = (
                 f"share_index={row['share_index']} proposal_id={row['proposal_id']} "
@@ -232,6 +259,7 @@ def reset_failed_shares(
     db_path: Path,
     args: argparse.Namespace,
     vote_end_time: int,
+    crypto_suite: int,
     submit_at: int,
     expected_rows: list[tuple[object, ...]],
 ) -> None:
@@ -247,8 +275,8 @@ def reset_failed_shares(
         with sqlite3.connect(db_path, timeout=5, isolation_level=None) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
-                rows = load_failed_shares(db, args)
-                validate_failed_shares(rows, vote_end_time, submit_at)
+                rows = load_failed_shares(db, args, crypto_suite)
+                validate_failed_shares(rows, vote_end_time, submit_at, crypto_suite)
                 if [tuple(row) for row in rows] != expected_rows:
                     raise RecoveryError(
                         "failed share set changed during recovery; no update was committed"
@@ -281,6 +309,7 @@ def execute_recovery(
     db_path: Path,
     args: argparse.Namespace,
     vote_end_time: int,
+    crypto_suite: int,
     submit_at: int,
     expected_rows: list[tuple[object, ...]],
 ) -> None:
@@ -294,7 +323,9 @@ def execute_recovery(
         systemctl("stop", args.service)
         if service_is_active(args.service):
             raise RecoveryError(f"systemd service {args.service} did not stop")
-        reset_failed_shares(db_path, args, vote_end_time, submit_at, expected_rows)
+        reset_failed_shares(
+            db_path, args, vote_end_time, crypto_suite, submit_at, expected_rows
+        )
     except BaseException as exc:
         operation_error = exc
     finally:
@@ -323,11 +354,11 @@ def main() -> int:
             raise RecoveryError(f"helper DB does not exist: {db_path}")
 
         submit_at = int(time.time()) + args.retry_delay_seconds
-        vote_end_time = load_active_round(args, args.chain_api_port)
+        vote_end_time, crypto_suite = load_active_round(args, args.chain_api_port)
         read_uri = f"{db_path.as_uri()}?mode=ro"
         with sqlite3.connect(read_uri, uri=True, timeout=5) as db:
-            rows = load_failed_shares(db, args)
-            validate_failed_shares(rows, vote_end_time, submit_at)
+            rows = load_failed_shares(db, args, crypto_suite)
+            validate_failed_shares(rows, vote_end_time, submit_at, crypto_suite)
             print_plan(db_path, rows, args, submit_at)
             expected_rows = [tuple(row) for row in rows]
 
@@ -335,7 +366,9 @@ def main() -> int:
             print("DRY RUN: no changes made; pass --execute to apply this plan")
             return 0
 
-        execute_recovery(db_path, args, vote_end_time, submit_at, expected_rows)
+        execute_recovery(
+            db_path, args, vote_end_time, crypto_suite, submit_at, expected_rows
+        )
         print(
             f"Scheduled {len(rows)} failed shares and restarted {args.service} successfully"
         )
