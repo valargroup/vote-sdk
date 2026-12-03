@@ -15,13 +15,12 @@ use std::ffi::CString;
 use voting_crypto_deps::halo2_proofs::pasta::Fp;
 use voting_crypto_deps::pasta_curves::group::ff::PrimeField;
 
-use crate::delegation;
 use crate::proof::{verify_halo2_proof_bytes, ProofVerifyError};
 use crate::redpallas;
 use crate::share_reveal;
 use crate::toy;
 use crate::tx1;
-use crate::vote_proof;
+use crate::verifier_keys;
 use crate::votetree;
 
 // ---------------------------------------------------------------------------
@@ -39,14 +38,15 @@ thread_local! {
 ///
 /// Called internally by every FFI function before returning a non-zero code.
 /// The message is retrievable via `sv_last_error()`.
-fn set_ffi_error(msg: impl AsRef<str>) {
+pub(crate) fn set_ffi_error(msg: impl AsRef<str>) {
     let s = msg.as_ref();
     let cstr = CString::new(s)
         .unwrap_or_else(|_| CString::new("<error message contained NUL byte>").unwrap());
     LAST_ERROR.with(|cell| *cell.borrow_mut() = cstr);
 }
 
-fn verify_ffi_halo2_proof(
+/// Verifies a Halo2 proof and maps the outcome to an FFI status code.
+pub(crate) fn verify_ffi_halo2_proof(
     label: &str,
     params: &voting_crypto_deps::halo2_proofs::poly::commitment::Params<
         voting_crypto_deps::halo2_proofs::pasta::EqAffine,
@@ -606,10 +606,10 @@ pub unsafe extern "C" fn sv_verify_delegation_proof(
             dom,
         ];
 
-        let (params, _pk, vk) = match delegation::delegation_cached_keys() {
+        let (params, vk) = match verifier_keys::delegation() {
             Ok(keys) => keys,
             Err(e) => {
-                set_ffi_error(format!("delegation: key generation failed: {:?}", e));
+                set_ffi_error(format!("delegation: key generation failed: {e}"));
                 return -6;
             }
         };
@@ -640,7 +640,7 @@ pub const DELEGATION_KEY_FINGERPRINT_LEN: usize = 32;
 /// test, so a client built against the same circuit computes the same value and
 /// a client built against a different circuit computes a different one.
 ///
-/// The verifying key comes from the process-lifetime cache that
+/// The verifying key comes from the verifier-only cache that
 /// `sv_verify_delegation_proof` uses, so the first call generates the key if
 /// nothing has warmed the cache yet. The fingerprint identifies a public key
 /// and is not secret.
@@ -649,8 +649,7 @@ pub const DELEGATION_KEY_FINGERPRINT_LEN: usize = 32;
 /// Returns the key-generation failure message when the cached keys cannot be
 /// built.
 pub fn delegation_key_fingerprint() -> Result<[u8; DELEGATION_KEY_FINGERPRINT_LEN], String> {
-    let (_params, _pk, vk) =
-        delegation::delegation_cached_keys().map_err(|e| format!("{:?}", e))?;
+    let (_params, vk) = verifier_keys::delegation()?;
     let pinned_key = format!("{:?}", vk.pinned());
     let digest = blake2b_simd::Params::new()
         .hash_length(DELEGATION_KEY_FINGERPRINT_LEN)
@@ -716,6 +715,111 @@ pub unsafe extern "C" fn sv_delegation_key_fingerprint(fingerprint_out: *mut u8)
 // Vote proof circuit (ZKP #2) — real Halo2 proof verification
 // ---------------------------------------------------------------------------
 
+/// Decodes the eight wire slots that ZKP2 and ZKP2' share into the nine
+/// public inputs they have in common, in instance order: `van_nullifier`,
+/// `r_vpk_x`, `r_vpk_y`, `vote_authority_note_new`, `vote_commitment`,
+/// `vote_comm_tree_root`, `anchor_height`, `proposal_id`, `voting_round_id`.
+/// See `sv_verify_vote_proof` for the slot layout. On failure it sets the
+/// FFI error and returns the status code.
+pub(crate) fn decode_vote_public_inputs(raw: &[u8]) -> Result<Vec<Fp>, i32> {
+    use voting_crypto_deps::pasta_curves::group::Curve;
+    use voting_crypto_deps::pasta_curves::{arithmetic::CurveAffine, group::GroupEncoding, pallas};
+
+    let chunk = |i: usize| -> [u8; 32] {
+        let mut buf = [0u8; 32];
+        buf.copy_from_slice(&raw[i * 32..(i + 1) * 32]);
+        buf
+    };
+
+    let deserialize_fp =
+        |bytes: [u8; 32]| -> Option<pallas::Base> { pallas::Base::from_repr(bytes).into() };
+
+    let van_nullifier = match deserialize_fp(chunk(0)) {
+        Some(f) => f,
+        None => {
+            set_ffi_error("vote: slot 0 (van_nullifier) is not a canonical Pallas Fp element");
+            return Err(-3);
+        }
+    };
+    let r_vpk_bytes = chunk(1);
+    let r_vpk_point: pallas::Point = match pallas::Point::from_bytes(&r_vpk_bytes).into() {
+        Some(p) => p,
+        None => {
+            set_ffi_error(format!(
+                "vote: slot 1 (r_vpk) is not a valid compressed Pallas point: {:02x?}",
+                &r_vpk_bytes[..4]
+            ));
+            return Err(-3);
+        }
+    };
+    let r_vpk_affine = r_vpk_point.to_affine();
+    let r_vpk_coords: Option<
+        voting_crypto_deps::pasta_curves::arithmetic::Coordinates<pallas::Affine>,
+    > = r_vpk_affine.coordinates().into();
+    let r_vpk_coords = match r_vpk_coords {
+        Some(c) => c,
+        None => {
+            set_ffi_error("vote: slot 1 (r_vpk) decompressed to the identity point");
+            return Err(-3);
+        }
+    };
+    let r_vpk_x: pallas::Base = *r_vpk_coords.x();
+    let r_vpk_y: pallas::Base = *r_vpk_coords.y();
+    let vote_authority_note_new = match deserialize_fp(chunk(2)) {
+        Some(f) => f,
+        None => {
+            set_ffi_error(
+                "vote: slot 2 (vote_authority_note_new) is not a canonical Pallas Fp element",
+            );
+            return Err(-3);
+        }
+    };
+    let vote_commitment = match deserialize_fp(chunk(3)) {
+        Some(f) => f,
+        None => {
+            set_ffi_error("vote: slot 3 (vote_commitment) is not a canonical Pallas Fp element");
+            return Err(-3);
+        }
+    };
+    let vote_comm_tree_root = match deserialize_fp(chunk(4)) {
+        Some(f) => f,
+        None => {
+            set_ffi_error(
+                "vote: slot 4 (vote_comm_tree_root) is not a canonical Pallas Fp element",
+            );
+            return Err(-3);
+        }
+    };
+
+    let anchor_height_bytes = chunk(5);
+    let anchor_height_u64 = u64::from_le_bytes(anchor_height_bytes[..8].try_into().unwrap());
+    let vote_comm_tree_anchor_height = pallas::Base::from(anchor_height_u64);
+
+    let proposal_id_bytes = chunk(6);
+    let proposal_id_u32 = u32::from_le_bytes(proposal_id_bytes[..4].try_into().unwrap());
+    let proposal_id = pallas::Base::from(u64::from(proposal_id_u32));
+
+    let voting_round_id = match deserialize_fp(chunk(7)) {
+        Some(f) => f,
+        None => {
+            set_ffi_error("vote: slot 7 (voting_round_id) is not a canonical Pallas Fp element");
+            return Err(-3);
+        }
+    };
+
+    Ok(vec![
+        van_nullifier,
+        r_vpk_x,
+        r_vpk_y,
+        vote_authority_note_new,
+        vote_commitment,
+        vote_comm_tree_root,
+        vote_comm_tree_anchor_height,
+        proposal_id,
+        voting_round_id,
+    ])
+}
+
 /// Verify a real vote proof circuit proof (ZKP #2).
 ///
 /// The caller sends 9 × 32-byte chunks (288 bytes). This function
@@ -779,93 +883,13 @@ pub unsafe extern "C" fn sv_verify_vote_proof(
         let proof = std::slice::from_raw_parts(proof_ptr, proof_len);
         let raw = std::slice::from_raw_parts(public_inputs_ptr, public_inputs_len);
 
-        let chunk = |i: usize| -> [u8; 32] {
-            let mut buf = [0u8; 32];
-            buf.copy_from_slice(&raw[i * 32..(i + 1) * 32]);
-            buf
+        let mut public_inputs = match decode_vote_public_inputs(&raw[..8 * 32]) {
+            Ok(inputs) => inputs,
+            Err(code) => return code,
         };
 
-        let deserialize_fp =
-            |bytes: [u8; 32]| -> Option<pallas::Base> { pallas::Base::from_repr(bytes).into() };
-
-        let van_nullifier = match deserialize_fp(chunk(0)) {
-            Some(f) => f,
-            None => {
-                set_ffi_error("vote: slot 0 (van_nullifier) is not a canonical Pallas Fp element");
-                return -3;
-            }
-        };
-        let r_vpk_bytes = chunk(1);
-        let r_vpk_point: pallas::Point = match pallas::Point::from_bytes(&r_vpk_bytes).into() {
-            Some(p) => p,
-            None => {
-                set_ffi_error(format!(
-                    "vote: slot 1 (r_vpk) is not a valid compressed Pallas point: {:02x?}",
-                    &r_vpk_bytes[..4]
-                ));
-                return -3;
-            }
-        };
-        let r_vpk_affine = r_vpk_point.to_affine();
-        let r_vpk_coords: Option<
-            voting_crypto_deps::pasta_curves::arithmetic::Coordinates<pallas::Affine>,
-        > = r_vpk_affine.coordinates().into();
-        let r_vpk_coords = match r_vpk_coords {
-            Some(c) => c,
-            None => {
-                set_ffi_error("vote: slot 1 (r_vpk) decompressed to the identity point");
-                return -3;
-            }
-        };
-        let r_vpk_x: pallas::Base = *r_vpk_coords.x();
-        let r_vpk_y: pallas::Base = *r_vpk_coords.y();
-        let vote_authority_note_new = match deserialize_fp(chunk(2)) {
-            Some(f) => f,
-            None => {
-                set_ffi_error(
-                    "vote: slot 2 (vote_authority_note_new) is not a canonical Pallas Fp element",
-                );
-                return -3;
-            }
-        };
-        let vote_commitment = match deserialize_fp(chunk(3)) {
-            Some(f) => f,
-            None => {
-                set_ffi_error(
-                    "vote: slot 3 (vote_commitment) is not a canonical Pallas Fp element",
-                );
-                return -3;
-            }
-        };
-        let vote_comm_tree_root = match deserialize_fp(chunk(4)) {
-            Some(f) => f,
-            None => {
-                set_ffi_error(
-                    "vote: slot 4 (vote_comm_tree_root) is not a canonical Pallas Fp element",
-                );
-                return -3;
-            }
-        };
-
-        let anchor_height_bytes = chunk(5);
-        let anchor_height_u64 = u64::from_le_bytes(anchor_height_bytes[..8].try_into().unwrap());
-        let vote_comm_tree_anchor_height = pallas::Base::from(anchor_height_u64);
-
-        let proposal_id_bytes = chunk(6);
-        let proposal_id_u32 = u32::from_le_bytes(proposal_id_bytes[..4].try_into().unwrap());
-        let proposal_id = pallas::Base::from(u64::from(proposal_id_u32));
-
-        let voting_round_id = match deserialize_fp(chunk(7)) {
-            Some(f) => f,
-            None => {
-                set_ffi_error(
-                    "vote: slot 7 (voting_round_id) is not a canonical Pallas Fp element",
-                );
-                return -3;
-            }
-        };
-
-        let ea_pk_bytes = chunk(8);
+        let mut ea_pk_bytes = [0u8; 32];
+        ea_pk_bytes.copy_from_slice(&raw[8 * 32..]);
         let ea_pk_point: pallas::Point = match pallas::Point::from_bytes(&ea_pk_bytes).into() {
             Some(p) => p,
             None => {
@@ -890,24 +914,13 @@ pub unsafe extern "C" fn sv_verify_vote_proof(
         let ea_pk_x: pallas::Base = *ea_pk_coords.x();
         let ea_pk_y: pallas::Base = *ea_pk_coords.y();
 
-        let public_inputs = vec![
-            van_nullifier,
-            r_vpk_x,
-            r_vpk_y,
-            vote_authority_note_new,
-            vote_commitment,
-            vote_comm_tree_root,
-            vote_comm_tree_anchor_height,
-            proposal_id,
-            voting_round_id,
-            ea_pk_x,
-            ea_pk_y,
-        ];
+        public_inputs.push(ea_pk_x);
+        public_inputs.push(ea_pk_y);
 
-        let (params, _pk, vk) = match vote_proof::vote_proof_cached_keys() {
+        let (params, vk) = match verifier_keys::vote_proof() {
             Ok(keys) => keys,
             Err(e) => {
-                set_ffi_error(format!("vote: key generation failed: {:?}", e));
+                set_ffi_error(format!("vote: key generation failed: {e}"));
                 return -6;
             }
         };
@@ -926,68 +939,26 @@ pub unsafe extern "C" fn sv_verify_vote_proof(
 // Share Reveal circuit (ZKP #3) — real Halo2 proof verification
 // ---------------------------------------------------------------------------
 
-/// Warm all real verifier/prover caches used by the vote chain.
+/// Warm the verifier-only params and verifying keys of every circuit the
+/// chain verifies, for both crypto suites.
 ///
 /// This performs the deterministic Halo2 params/keygen work normally triggered
-/// by the first proof verification or helper proof generation. Calling it
-/// during node readiness warm-up keeps the first live vote transaction and
-/// first helper proof off the cold-cache path.
-/// Each circuit cache is initialized on its own thread so process readiness is
-/// bounded by the slowest verifier keygen rather than the sum of all three.
+/// by the first proof verification. Calling it during node readiness warm-up
+/// keeps the first live vote transaction off the cold-cache path. Proving keys
+/// are never generated here; a helper builds its own on first use.
 ///
 /// # Returns
 /// * `0` on success.
-/// * `-6` if cache initialization panics.
+/// * `-6` if cache initialization fails or panics.
 #[no_mangle]
 pub extern "C" fn sv_warm_verifier_caches() -> i32 {
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let handles = [
-            (
-                "delegation",
-                std::thread::spawn(|| {
-                    delegation::warm_delegation_keys().map_err(|e| format!("{:?}", e))
-                }),
-            ),
-            (
-                "vote",
-                std::thread::spawn(|| {
-                    vote_proof::warm_vote_proof_keys().map_err(|e| format!("{:?}", e))
-                }),
-            ),
-            (
-                "share_reveal",
-                std::thread::spawn(|| {
-                    share_reveal::warm_share_reveal_keys().map_err(|e| format!("{:?}", e))
-                }),
-            ),
-        ];
-
-        let mut failed_cache = None;
-        for (name, handle) in handles {
-            match handle.join() {
-                Ok(Ok(())) => {}
-                Ok(Err(e)) => {
-                    set_ffi_error(format!(
-                        "sv_warm_verifier_caches: {name} cache warm-up failed: {e}"
-                    ));
-                    return -6;
-                }
-                Err(_) => {
-                    failed_cache.get_or_insert(name);
-                }
-            }
-        }
-        if let Some(name) = failed_cache {
-            set_ffi_error(format!(
-                "sv_warm_verifier_caches: {name} cache warm-up panicked"
-            ));
-            return -6;
-        }
-        0
-    }));
-
+    let result = std::panic::catch_unwind(verifier_keys::warm_all);
     match result {
-        Ok(code) => code,
+        Ok(Ok(())) => 0,
+        Ok(Err(e)) => {
+            set_ffi_error(format!("sv_warm_verifier_caches: {e}"));
+            -6
+        }
         Err(_) => {
             set_ffi_error("sv_warm_verifier_caches: internal panic");
             -6
@@ -1081,10 +1052,10 @@ pub unsafe extern "C" fn sv_verify_share_reveal_proof(
             }
         }
 
-        let (params, _pk, vk) = match share_reveal::share_reveal_cached_keys() {
+        let (params, vk) = match verifier_keys::share_reveal() {
             Ok(keys) => keys,
             Err(e) => {
-                set_ffi_error(format!("share_reveal: key generation failed: {:?}", e));
+                set_ffi_error(format!("share_reveal: key generation failed: {e}"));
                 return -6;
             }
         };

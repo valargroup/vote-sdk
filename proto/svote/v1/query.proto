@@ -49,6 +49,9 @@ service Query {
   // PallasKeys returns all registered Pallas public keys from the global registry.
   rpc PallasKeys(QueryPallasKeysRequest) returns (QueryPallasKeysResponse);
 
+  // P521Keys returns all registered P-521 public keys from the global registry.
+  rpc P521Keys(QueryP521KeysRequest) returns (QueryP521KeysResponse);
+
   // Endorsers returns all configured endorser_id -> bech32 address mappings.
   rpc Endorsers(QueryEndorsersRequest) returns (QueryEndorsersResponse);
 
@@ -74,6 +77,10 @@ message QueryProtocolCapabilitiesResponse {
   bool atomic_cast_vote_batch = 1;
   bool atomic_delegate_and_cast_vote_batch = 2;
   uint32 atomic_delegate_and_cast_vote_batch_wire_tag = 3;
+  // Height from which created rounds must be suite 1 (P-521 tally); 0 means
+  // suite 1 is not active. Round creators set MsgCreateVotingSession.crypto_suite
+  // from it.
+  uint64 suite1_activation_height = 4;
 }
 
 message QueryCommitmentTreeRequest {
@@ -107,7 +114,9 @@ message QueryProposalTallyRequest {
 }
 
 message QueryProposalTallyResponse {
-  // Mapping from vote_decision to serialized ElGamal ciphertext (64 bytes each).
+  // Mapping from vote_decision to the serialized accumulator: a 64-byte Pallas
+  // ciphertext (suite 0) or 134-byte (sum A, sum B) with 67 zero bytes for an
+  // identity half (suite 1).
   map<uint32, bytes> tally = 1;
 }
 
@@ -188,6 +197,12 @@ message QueryPallasKeysRequest {}
 
 message QueryPallasKeysResponse {
   repeated ValidatorPallasKey validators = 1;
+}
+
+message QueryP521KeysRequest {}
+
+message QueryP521KeysResponse {
+  repeated ValidatorP521Key validators = 1;
 }
 
 message QueryEndorsersRequest {}

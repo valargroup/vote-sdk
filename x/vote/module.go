@@ -60,6 +60,8 @@ func init() {
 			ProvideSubmitPartialDecryptionSigner,
 			ProvideRegisterPallasKeySigner,
 			ProvideRotatePallasKeySigner,
+			ProvideRegisterP521KeySigner,
+			ProvideRotateP521KeySigner,
 			ProvideContributeDKGSigner,
 			ProvideAckExecutiveAuthorityKeySigner,
 			ProvideCreateValidatorWithPallasKeySigner,
@@ -198,6 +200,20 @@ func ProvideRegisterPallasKeySigner() signing.CustomGetSigner {
 func ProvideRotatePallasKeySigner() signing.CustomGetSigner {
 	return signing.CustomGetSigner{
 		MsgType: protoreflect.FullName("svote.v1.MsgRotatePallasKey"),
+		Fn:      ceremonyCreatorSignerFn,
+	}
+}
+
+func ProvideRegisterP521KeySigner() signing.CustomGetSigner {
+	return signing.CustomGetSigner{
+		MsgType: protoreflect.FullName("svote.v1.MsgRegisterP521Key"),
+		Fn:      ceremonyCreatorSignerFn,
+	}
+}
+
+func ProvideRotateP521KeySigner() signing.CustomGetSigner {
+	return signing.CustomGetSigner{
+		MsgType: protoreflect.FullName("svote.v1.MsgRotateP521Key"),
 		Fn:      ceremonyCreatorSignerFn,
 	}
 }

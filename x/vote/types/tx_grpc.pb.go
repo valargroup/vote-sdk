@@ -28,6 +28,8 @@ const (
 	Msg_SubmitPartialDecryption_FullMethodName      = "/svote.v1.Msg/SubmitPartialDecryption"
 	Msg_RegisterPallasKey_FullMethodName            = "/svote.v1.Msg/RegisterPallasKey"
 	Msg_RotatePallasKey_FullMethodName              = "/svote.v1.Msg/RotatePallasKey"
+	Msg_RegisterP521Key_FullMethodName              = "/svote.v1.Msg/RegisterP521Key"
+	Msg_RotateP521Key_FullMethodName                = "/svote.v1.Msg/RotateP521Key"
 	Msg_ContributeDKG_FullMethodName                = "/svote.v1.Msg/ContributeDKG"
 	Msg_AckExecutiveAuthorityKey_FullMethodName     = "/svote.v1.Msg/AckExecutiveAuthorityKey"
 	Msg_CreateValidatorWithPallasKey_FullMethodName = "/svote.v1.Msg/CreateValidatorWithPallasKey"
@@ -55,6 +57,8 @@ type MsgClient interface {
 	SubmitPartialDecryption(ctx context.Context, in *MsgSubmitPartialDecryption, opts ...grpc.CallOption) (*MsgSubmitPartialDecryptionResponse, error)
 	RegisterPallasKey(ctx context.Context, in *MsgRegisterPallasKey, opts ...grpc.CallOption) (*MsgRegisterPallasKeyResponse, error)
 	RotatePallasKey(ctx context.Context, in *MsgRotatePallasKey, opts ...grpc.CallOption) (*MsgRotatePallasKeyResponse, error)
+	RegisterP521Key(ctx context.Context, in *MsgRegisterP521Key, opts ...grpc.CallOption) (*MsgRegisterP521KeyResponse, error)
+	RotateP521Key(ctx context.Context, in *MsgRotateP521Key, opts ...grpc.CallOption) (*MsgRotateP521KeyResponse, error)
 	ContributeDKG(ctx context.Context, in *MsgContributeDKG, opts ...grpc.CallOption) (*MsgContributeDKGResponse, error)
 	AckExecutiveAuthorityKey(ctx context.Context, in *MsgAckExecutiveAuthorityKey, opts ...grpc.CallOption) (*MsgAckExecutiveAuthorityKeyResponse, error)
 	CreateValidatorWithPallasKey(ctx context.Context, in *MsgCreateValidatorWithPallasKey, opts ...grpc.CallOption) (*MsgCreateValidatorWithPallasKeyResponse, error)
@@ -162,6 +166,26 @@ func (c *msgClient) RotatePallasKey(ctx context.Context, in *MsgRotatePallasKey,
 	return out, nil
 }
 
+func (c *msgClient) RegisterP521Key(ctx context.Context, in *MsgRegisterP521Key, opts ...grpc.CallOption) (*MsgRegisterP521KeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgRegisterP521KeyResponse)
+	err := c.cc.Invoke(ctx, Msg_RegisterP521Key_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) RotateP521Key(ctx context.Context, in *MsgRotateP521Key, opts ...grpc.CallOption) (*MsgRotateP521KeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgRotateP521KeyResponse)
+	err := c.cc.Invoke(ctx, Msg_RotateP521Key_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *msgClient) ContributeDKG(ctx context.Context, in *MsgContributeDKG, opts ...grpc.CallOption) (*MsgContributeDKGResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MsgContributeDKGResponse)
@@ -250,6 +274,8 @@ type MsgServer interface {
 	SubmitPartialDecryption(context.Context, *MsgSubmitPartialDecryption) (*MsgSubmitPartialDecryptionResponse, error)
 	RegisterPallasKey(context.Context, *MsgRegisterPallasKey) (*MsgRegisterPallasKeyResponse, error)
 	RotatePallasKey(context.Context, *MsgRotatePallasKey) (*MsgRotatePallasKeyResponse, error)
+	RegisterP521Key(context.Context, *MsgRegisterP521Key) (*MsgRegisterP521KeyResponse, error)
+	RotateP521Key(context.Context, *MsgRotateP521Key) (*MsgRotateP521KeyResponse, error)
 	ContributeDKG(context.Context, *MsgContributeDKG) (*MsgContributeDKGResponse, error)
 	AckExecutiveAuthorityKey(context.Context, *MsgAckExecutiveAuthorityKey) (*MsgAckExecutiveAuthorityKeyResponse, error)
 	CreateValidatorWithPallasKey(context.Context, *MsgCreateValidatorWithPallasKey) (*MsgCreateValidatorWithPallasKeyResponse, error)
@@ -293,6 +319,12 @@ func (UnimplementedMsgServer) RegisterPallasKey(context.Context, *MsgRegisterPal
 }
 func (UnimplementedMsgServer) RotatePallasKey(context.Context, *MsgRotatePallasKey) (*MsgRotatePallasKeyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RotatePallasKey not implemented")
+}
+func (UnimplementedMsgServer) RegisterP521Key(context.Context, *MsgRegisterP521Key) (*MsgRegisterP521KeyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RegisterP521Key not implemented")
+}
+func (UnimplementedMsgServer) RotateP521Key(context.Context, *MsgRotateP521Key) (*MsgRotateP521KeyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RotateP521Key not implemented")
 }
 func (UnimplementedMsgServer) ContributeDKG(context.Context, *MsgContributeDKG) (*MsgContributeDKGResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ContributeDKG not implemented")
@@ -498,6 +530,42 @@ func _Msg_RotatePallasKey_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_RegisterP521Key_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgRegisterP521Key)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).RegisterP521Key(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_RegisterP521Key_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).RegisterP521Key(ctx, req.(*MsgRegisterP521Key))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_RotateP521Key_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgRotateP521Key)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).RotateP521Key(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_RotateP521Key_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).RotateP521Key(ctx, req.(*MsgRotateP521Key))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Msg_ContributeDKG_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MsgContributeDKG)
 	if err := dec(in); err != nil {
@@ -666,6 +734,14 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RotatePallasKey",
 			Handler:    _Msg_RotatePallasKey_Handler,
+		},
+		{
+			MethodName: "RegisterP521Key",
+			Handler:    _Msg_RegisterP521Key_Handler,
+		},
+		{
+			MethodName: "RotateP521Key",
+			Handler:    _Msg_RotateP521Key_Handler,
 		},
 		{
 			MethodName: "ContributeDKG",

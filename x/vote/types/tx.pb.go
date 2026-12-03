@@ -40,8 +40,12 @@ type MsgCreateVotingSession struct {
 	Description       string                 `protobuf:"bytes,9,opt,name=description,proto3" json:"description,omitempty"`                           // Human-readable round description
 	Title             string                 `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`                                      // Short human-readable round title
 	DiscussionUrl     string                 `protobuf:"bytes,11,opt,name=discussion_url,json=discussionUrl,proto3" json:"discussion_url,omitempty"` // Overall forum discussion link for the vote round
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// crypto_suite is the round's tally suite (see VoteRound.crypto_suite).
+	// Consensus requires 1 when the creation executes at or after the suite 1
+	// activation height and 0 before it.
+	CryptoSuite   uint32 `protobuf:"varint,12,opt,name=crypto_suite,json=cryptoSuite,proto3" json:"crypto_suite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MsgCreateVotingSession) Reset() {
@@ -149,6 +153,13 @@ func (x *MsgCreateVotingSession) GetDiscussionUrl() string {
 		return x.DiscussionUrl
 	}
 	return ""
+}
+
+func (x *MsgCreateVotingSession) GetCryptoSuite() uint32 {
+	if x != nil {
+		return x.CryptoSuite
+	}
+	return 0
 }
 
 type MsgCreateVotingSessionResponse struct {
@@ -355,7 +366,10 @@ type MsgCastVote struct {
 	// Fields 8-9 removed: r_vpk_x/r_vpk_y are now decompressed from r_vpk in the FFI verifier.
 	VoteAuthSig []byte `protobuf:"bytes,10,opt,name=vote_auth_sig,json=voteAuthSig,proto3" json:"vote_auth_sig,omitempty"` // RedPallas signature under randomized voting key
 	// Field 11 removed: sighash is now computed on-chain via ComputeCastVoteSighash.
-	RVpk          []byte `protobuf:"bytes,12,opt,name=r_vpk,json=rVpk,proto3" json:"r_vpk,omitempty"` // Compressed Pallas point (32 bytes) — sig verification + FFI decompresses to (x,y) for ZKP
+	RVpk []byte `protobuf:"bytes,12,opt,name=r_vpk,json=rVpk,proto3" json:"r_vpk,omitempty"` // Compressed Pallas point (32 bytes) — sig verification + FFI decompresses to (x,y) for ZKP
+	// Suite 1: BLAKE2b-256(LP("ShieldedVote-eapk-v1") || u32le(1) || ea_pk),
+	// 32 bytes, bound into the cast sighash. Empty for suite 0.
+	EaPkDigest    []byte `protobuf:"bytes,13,opt,name=ea_pk_digest,json=eaPkDigest,proto3" json:"ea_pk_digest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -449,6 +463,13 @@ func (x *MsgCastVote) GetVoteAuthSig() []byte {
 func (x *MsgCastVote) GetRVpk() []byte {
 	if x != nil {
 		return x.RVpk
+	}
+	return nil
+}
+
+func (x *MsgCastVote) GetEaPkDigest() []byte {
+	if x != nil {
+		return x.EaPkDigest
 	}
 	return nil
 }
@@ -684,6 +705,8 @@ func (x *MsgDelegateAndCastVoteBatchResponse) GetBatchDigest() []byte {
 }
 
 // MsgRevealShare corresponds to ZKP #3: reveal vote share (server submits).
+// Suite 0 reveals carry enc_share and none of fields 8 to 10. Suite 1
+// reveals carry exactly fields 8 to 10 and an empty enc_share.
 type MsgRevealShare struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	ShareNullifier           []byte                 `protobuf:"bytes,1,opt,name=share_nullifier,json=shareNullifier,proto3" json:"share_nullifier,omitempty"`
@@ -693,6 +716,9 @@ type MsgRevealShare struct {
 	Proof                    []byte                 `protobuf:"bytes,5,opt,name=proof,proto3" json:"proof,omitempty"`
 	VoteRoundId              []byte                 `protobuf:"bytes,6,opt,name=vote_round_id,json=voteRoundId,proto3" json:"vote_round_id,omitempty"`
 	VoteCommTreeAnchorHeight uint64                 `protobuf:"varint,7,opt,name=vote_comm_tree_anchor_height,json=voteCommTreeAnchorHeight,proto3" json:"vote_comm_tree_anchor_height,omitempty"`
+	P521Ciphertext           []byte                 `protobuf:"bytes,8,opt,name=p521_ciphertext,json=p521Ciphertext,proto3" json:"p521_ciphertext,omitempty"`    // 134 bytes: A || B, SEC1 compressed P-521 points
+	ShareCommitment          []byte                 `protobuf:"bytes,9,opt,name=share_commitment,json=shareCommitment,proto3" json:"share_commitment,omitempty"` // 32 bytes: compressed Pallas share commitment P
+	BridgeProof              []byte                 `protobuf:"bytes,10,opt,name=bridge_proof,json=bridgeProof,proto3" json:"bridge_proof,omitempty"`            // 144 bytes: proof that (A, B) encrypts P's value
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -774,6 +800,27 @@ func (x *MsgRevealShare) GetVoteCommTreeAnchorHeight() uint64 {
 		return x.VoteCommTreeAnchorHeight
 	}
 	return 0
+}
+
+func (x *MsgRevealShare) GetP521Ciphertext() []byte {
+	if x != nil {
+		return x.P521Ciphertext
+	}
+	return nil
+}
+
+func (x *MsgRevealShare) GetShareCommitment() []byte {
+	if x != nil {
+		return x.ShareCommitment
+	}
+	return nil
+}
+
+func (x *MsgRevealShare) GetBridgeProof() []byte {
+	if x != nil {
+		return x.BridgeProof
+	}
+	return nil
 }
 
 type MsgRevealShareResponse struct {
@@ -1167,6 +1214,186 @@ func (*MsgRotatePallasKeyResponse) Descriptor() ([]byte, []int) {
 	return file_svote_v1_tx_proto_rawDescGZIP(), []int{18}
 }
 
+// MsgRegisterP521Key registers a validator's long-lived P-521 public key for
+// suite 1 ceremonies.
+type MsgRegisterP521Key struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`             // Validator account address
+	P521Pk        []byte                 `protobuf:"bytes,2,opt,name=p521_pk,json=p521Pk,proto3" json:"p521_pk,omitempty"` // SEC1 compressed P-521 point (67 bytes)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRegisterP521Key) Reset() {
+	*x = MsgRegisterP521Key{}
+	mi := &file_svote_v1_tx_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRegisterP521Key) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRegisterP521Key) ProtoMessage() {}
+
+func (x *MsgRegisterP521Key) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRegisterP521Key.ProtoReflect.Descriptor instead.
+func (*MsgRegisterP521Key) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *MsgRegisterP521Key) GetCreator() string {
+	if x != nil {
+		return x.Creator
+	}
+	return ""
+}
+
+func (x *MsgRegisterP521Key) GetP521Pk() []byte {
+	if x != nil {
+		return x.P521Pk
+	}
+	return nil
+}
+
+type MsgRegisterP521KeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRegisterP521KeyResponse) Reset() {
+	*x = MsgRegisterP521KeyResponse{}
+	mi := &file_svote_v1_tx_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRegisterP521KeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRegisterP521KeyResponse) ProtoMessage() {}
+
+func (x *MsgRegisterP521KeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRegisterP521KeyResponse.ProtoReflect.Descriptor instead.
+func (*MsgRegisterP521KeyResponse) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{20}
+}
+
+// MsgRotateP521Key replaces a validator's registered P-521 public key.
+// Requires an existing registration and no in-flight ceremony for this validator.
+type MsgRotateP521Key struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Creator       string                 `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`                        // Validator account address
+	NewP521Pk     []byte                 `protobuf:"bytes,2,opt,name=new_p521_pk,json=newP521Pk,proto3" json:"new_p521_pk,omitempty"` // SEC1 compressed P-521 point (67 bytes)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRotateP521Key) Reset() {
+	*x = MsgRotateP521Key{}
+	mi := &file_svote_v1_tx_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRotateP521Key) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRotateP521Key) ProtoMessage() {}
+
+func (x *MsgRotateP521Key) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRotateP521Key.ProtoReflect.Descriptor instead.
+func (*MsgRotateP521Key) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *MsgRotateP521Key) GetCreator() string {
+	if x != nil {
+		return x.Creator
+	}
+	return ""
+}
+
+func (x *MsgRotateP521Key) GetNewP521Pk() []byte {
+	if x != nil {
+		return x.NewP521Pk
+	}
+	return nil
+}
+
+type MsgRotateP521KeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MsgRotateP521KeyResponse) Reset() {
+	*x = MsgRotateP521KeyResponse{}
+	mi := &file_svote_v1_tx_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MsgRotateP521KeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MsgRotateP521KeyResponse) ProtoMessage() {}
+
+func (x *MsgRotateP521KeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_tx_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MsgRotateP521KeyResponse.ProtoReflect.Descriptor instead.
+func (*MsgRotateP521KeyResponse) Descriptor() ([]byte, []int) {
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{22}
+}
+
 // MsgContributeDKG is a validator's contribution to the Joint-Feldman DKG.
 // Each validator generates a random polynomial, publishes Feldman commitments,
 // and distributes ECIES-encrypted shares to all ceremony participants.
@@ -1176,14 +1403,14 @@ type MsgContributeDKG struct {
 	VoteRoundId        []byte                 `protobuf:"bytes,2,opt,name=vote_round_id,json=voteRoundId,proto3" json:"vote_round_id,omitempty"`
 	FeldmanCommitments [][]byte               `protobuf:"bytes,3,rep,name=feldman_commitments,json=feldmanCommitments,proto3" json:"feldman_commitments,omitempty"` // C_j = a_j*G for j=0..t-1
 	Payloads           []*DealerPayload       `protobuf:"bytes,4,rep,name=payloads,proto3" json:"payloads,omitempty"`                                               // One ECIES envelope per ceremony validator
-	ConstantTermProof  []byte                 `protobuf:"bytes,5,opt,name=constant_term_proof,json=constantTermProof,proto3" json:"constant_term_proof,omitempty"`  // Schnorr proof of knowledge of log_G(C_0), R || z (64 bytes)
+	ConstantTermProof  []byte                 `protobuf:"bytes,5,opt,name=constant_term_proof,json=constantTermProof,proto3" json:"constant_term_proof,omitempty"`  // Schnorr proof of knowledge of log_G(C_0), R || z (64 bytes suite 0, 133 bytes suite 1)
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *MsgContributeDKG) Reset() {
 	*x = MsgContributeDKG{}
-	mi := &file_svote_v1_tx_proto_msgTypes[19]
+	mi := &file_svote_v1_tx_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +1422,7 @@ func (x *MsgContributeDKG) String() string {
 func (*MsgContributeDKG) ProtoMessage() {}
 
 func (x *MsgContributeDKG) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[19]
+	mi := &file_svote_v1_tx_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +1435,7 @@ func (x *MsgContributeDKG) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgContributeDKG.ProtoReflect.Descriptor instead.
 func (*MsgContributeDKG) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{19}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MsgContributeDKG) GetCreator() string {
@@ -1254,7 +1481,7 @@ type MsgContributeDKGResponse struct {
 
 func (x *MsgContributeDKGResponse) Reset() {
 	*x = MsgContributeDKGResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[20]
+	mi := &file_svote_v1_tx_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1266,7 +1493,7 @@ func (x *MsgContributeDKGResponse) String() string {
 func (*MsgContributeDKGResponse) ProtoMessage() {}
 
 func (x *MsgContributeDKGResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[20]
+	mi := &file_svote_v1_tx_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1279,7 +1506,7 @@ func (x *MsgContributeDKGResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgContributeDKGResponse.ProtoReflect.Descriptor instead.
 func (*MsgContributeDKGResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{20}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{24}
 }
 
 // MsgAckExecutiveAuthorityKey is submitted by a validator to acknowledge receipt of their ea_sk share.
@@ -1294,7 +1521,7 @@ type MsgAckExecutiveAuthorityKey struct {
 
 func (x *MsgAckExecutiveAuthorityKey) Reset() {
 	*x = MsgAckExecutiveAuthorityKey{}
-	mi := &file_svote_v1_tx_proto_msgTypes[21]
+	mi := &file_svote_v1_tx_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1533,7 @@ func (x *MsgAckExecutiveAuthorityKey) String() string {
 func (*MsgAckExecutiveAuthorityKey) ProtoMessage() {}
 
 func (x *MsgAckExecutiveAuthorityKey) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[21]
+	mi := &file_svote_v1_tx_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1546,7 @@ func (x *MsgAckExecutiveAuthorityKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgAckExecutiveAuthorityKey.ProtoReflect.Descriptor instead.
 func (*MsgAckExecutiveAuthorityKey) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{21}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MsgAckExecutiveAuthorityKey) GetCreator() string {
@@ -1351,7 +1578,7 @@ type MsgAckExecutiveAuthorityKeyResponse struct {
 
 func (x *MsgAckExecutiveAuthorityKeyResponse) Reset() {
 	*x = MsgAckExecutiveAuthorityKeyResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[22]
+	mi := &file_svote_v1_tx_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1590,7 @@ func (x *MsgAckExecutiveAuthorityKeyResponse) String() string {
 func (*MsgAckExecutiveAuthorityKeyResponse) ProtoMessage() {}
 
 func (x *MsgAckExecutiveAuthorityKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[22]
+	mi := &file_svote_v1_tx_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,7 +1603,7 @@ func (x *MsgAckExecutiveAuthorityKeyResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use MsgAckExecutiveAuthorityKeyResponse.ProtoReflect.Descriptor instead.
 func (*MsgAckExecutiveAuthorityKeyResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{22}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{26}
 }
 
 // MsgCreateValidatorWithPallasKey wraps standard MsgCreateValidator with a Pallas public key.
@@ -1392,7 +1619,7 @@ type MsgCreateValidatorWithPallasKey struct {
 
 func (x *MsgCreateValidatorWithPallasKey) Reset() {
 	*x = MsgCreateValidatorWithPallasKey{}
-	mi := &file_svote_v1_tx_proto_msgTypes[23]
+	mi := &file_svote_v1_tx_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1631,7 @@ func (x *MsgCreateValidatorWithPallasKey) String() string {
 func (*MsgCreateValidatorWithPallasKey) ProtoMessage() {}
 
 func (x *MsgCreateValidatorWithPallasKey) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[23]
+	mi := &file_svote_v1_tx_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1644,7 @@ func (x *MsgCreateValidatorWithPallasKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgCreateValidatorWithPallasKey.ProtoReflect.Descriptor instead.
 func (*MsgCreateValidatorWithPallasKey) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{23}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *MsgCreateValidatorWithPallasKey) GetStakingMsg() []byte {
@@ -1442,7 +1669,7 @@ type MsgCreateValidatorWithPallasKeyResponse struct {
 
 func (x *MsgCreateValidatorWithPallasKeyResponse) Reset() {
 	*x = MsgCreateValidatorWithPallasKeyResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[24]
+	mi := &file_svote_v1_tx_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1454,7 +1681,7 @@ func (x *MsgCreateValidatorWithPallasKeyResponse) String() string {
 func (*MsgCreateValidatorWithPallasKeyResponse) ProtoMessage() {}
 
 func (x *MsgCreateValidatorWithPallasKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[24]
+	mi := &file_svote_v1_tx_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1467,7 +1694,7 @@ func (x *MsgCreateValidatorWithPallasKeyResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use MsgCreateValidatorWithPallasKeyResponse.ProtoReflect.Descriptor instead.
 func (*MsgCreateValidatorWithPallasKeyResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{24}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{28}
 }
 
 // MsgSubmitPartialDecryption is submitted by a validator during the TALLYING phase.
@@ -1486,7 +1713,7 @@ type MsgSubmitPartialDecryption struct {
 
 func (x *MsgSubmitPartialDecryption) Reset() {
 	*x = MsgSubmitPartialDecryption{}
-	mi := &file_svote_v1_tx_proto_msgTypes[25]
+	mi := &file_svote_v1_tx_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +1725,7 @@ func (x *MsgSubmitPartialDecryption) String() string {
 func (*MsgSubmitPartialDecryption) ProtoMessage() {}
 
 func (x *MsgSubmitPartialDecryption) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[25]
+	mi := &file_svote_v1_tx_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +1738,7 @@ func (x *MsgSubmitPartialDecryption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSubmitPartialDecryption.ProtoReflect.Descriptor instead.
 func (*MsgSubmitPartialDecryption) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{25}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MsgSubmitPartialDecryption) GetVoteRoundId() []byte {
@@ -1549,15 +1776,15 @@ type PartialDecryptionEntry struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ProposalId     uint32                 `protobuf:"varint,1,opt,name=proposal_id,json=proposalId,proto3" json:"proposal_id,omitempty"`
 	VoteDecision   uint32                 `protobuf:"varint,2,opt,name=vote_decision,json=voteDecision,proto3" json:"vote_decision,omitempty"`
-	PartialDecrypt []byte                 `protobuf:"bytes,3,opt,name=partial_decrypt,json=partialDecrypt,proto3" json:"partial_decrypt,omitempty"` // 32 bytes: compressed Pallas point D_i = share_i * C1
-	DleqProof      []byte                 `protobuf:"bytes,4,opt,name=dleq_proof,json=dleqProof,proto3" json:"dleq_proof,omitempty"`                // reserved — populated in Step 2
+	PartialDecrypt []byte                 `protobuf:"bytes,3,opt,name=partial_decrypt,json=partialDecrypt,proto3" json:"partial_decrypt,omitempty"` // D_i = share_i * C1 (suite 0, 32-byte Pallas) or share_i * A (suite 1, 67-byte P-521, or 67 zero bytes when A is the identity)
+	DleqProof      []byte                 `protobuf:"bytes,4,opt,name=dleq_proof,json=dleqProof,proto3" json:"dleq_proof,omitempty"`                // DLEQ proof of D_i: 64 bytes (suite 0), 132 bytes (suite 1), empty when suite 1 A is the identity
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PartialDecryptionEntry) Reset() {
 	*x = PartialDecryptionEntry{}
-	mi := &file_svote_v1_tx_proto_msgTypes[26]
+	mi := &file_svote_v1_tx_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1796,7 @@ func (x *PartialDecryptionEntry) String() string {
 func (*PartialDecryptionEntry) ProtoMessage() {}
 
 func (x *PartialDecryptionEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[26]
+	mi := &file_svote_v1_tx_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1809,7 @@ func (x *PartialDecryptionEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PartialDecryptionEntry.ProtoReflect.Descriptor instead.
 func (*PartialDecryptionEntry) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{26}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PartialDecryptionEntry) GetProposalId() uint32 {
@@ -1621,7 +1848,7 @@ type MsgSubmitPartialDecryptionResponse struct {
 
 func (x *MsgSubmitPartialDecryptionResponse) Reset() {
 	*x = MsgSubmitPartialDecryptionResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[27]
+	mi := &file_svote_v1_tx_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1633,7 +1860,7 @@ func (x *MsgSubmitPartialDecryptionResponse) String() string {
 func (*MsgSubmitPartialDecryptionResponse) ProtoMessage() {}
 
 func (x *MsgSubmitPartialDecryptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[27]
+	mi := &file_svote_v1_tx_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1646,7 +1873,7 @@ func (x *MsgSubmitPartialDecryptionResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use MsgSubmitPartialDecryptionResponse.ProtoReflect.Descriptor instead.
 func (*MsgSubmitPartialDecryptionResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{27}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{31}
 }
 
 // MsgUpdateVoteManagers atomically replaces the coordinator set, threshold, and
@@ -1667,7 +1894,7 @@ type MsgUpdateVoteManagers struct {
 
 func (x *MsgUpdateVoteManagers) Reset() {
 	*x = MsgUpdateVoteManagers{}
-	mi := &file_svote_v1_tx_proto_msgTypes[28]
+	mi := &file_svote_v1_tx_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1679,7 +1906,7 @@ func (x *MsgUpdateVoteManagers) String() string {
 func (*MsgUpdateVoteManagers) ProtoMessage() {}
 
 func (x *MsgUpdateVoteManagers) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[28]
+	mi := &file_svote_v1_tx_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1692,7 +1919,7 @@ func (x *MsgUpdateVoteManagers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgUpdateVoteManagers.ProtoReflect.Descriptor instead.
 func (*MsgUpdateVoteManagers) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{28}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *MsgUpdateVoteManagers) GetCreator() string {
@@ -1731,7 +1958,7 @@ type MsgUpdateVoteManagersResponse struct {
 
 func (x *MsgUpdateVoteManagersResponse) Reset() {
 	*x = MsgUpdateVoteManagersResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[29]
+	mi := &file_svote_v1_tx_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1743,7 +1970,7 @@ func (x *MsgUpdateVoteManagersResponse) String() string {
 func (*MsgUpdateVoteManagersResponse) ProtoMessage() {}
 
 func (x *MsgUpdateVoteManagersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[29]
+	mi := &file_svote_v1_tx_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1756,7 +1983,7 @@ func (x *MsgUpdateVoteManagersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgUpdateVoteManagersResponse.ProtoReflect.Descriptor instead.
 func (*MsgUpdateVoteManagersResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{29}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{33}
 }
 
 // MsgAuthorizedSend is the only privileged coin-transfer payload on this chain.
@@ -1780,7 +2007,7 @@ type MsgAuthorizedSend struct {
 
 func (x *MsgAuthorizedSend) Reset() {
 	*x = MsgAuthorizedSend{}
-	mi := &file_svote_v1_tx_proto_msgTypes[30]
+	mi := &file_svote_v1_tx_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +2019,7 @@ func (x *MsgAuthorizedSend) String() string {
 func (*MsgAuthorizedSend) ProtoMessage() {}
 
 func (x *MsgAuthorizedSend) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[30]
+	mi := &file_svote_v1_tx_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +2032,7 @@ func (x *MsgAuthorizedSend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgAuthorizedSend.ProtoReflect.Descriptor instead.
 func (*MsgAuthorizedSend) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{30}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MsgAuthorizedSend) GetCreator() string {
@@ -1837,7 +2064,7 @@ type MsgAuthorizedSendResponse struct {
 
 func (x *MsgAuthorizedSendResponse) Reset() {
 	*x = MsgAuthorizedSendResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[31]
+	mi := &file_svote_v1_tx_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +2076,7 @@ func (x *MsgAuthorizedSendResponse) String() string {
 func (*MsgAuthorizedSendResponse) ProtoMessage() {}
 
 func (x *MsgAuthorizedSendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[31]
+	mi := &file_svote_v1_tx_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,7 +2089,7 @@ func (x *MsgAuthorizedSendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgAuthorizedSendResponse.ProtoReflect.Descriptor instead.
 func (*MsgAuthorizedSendResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{31}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{35}
 }
 
 // MsgScheduleUpgrade schedules a software upgrade through x/upgrade. It is
@@ -1882,7 +2109,7 @@ type MsgScheduleUpgrade struct {
 
 func (x *MsgScheduleUpgrade) Reset() {
 	*x = MsgScheduleUpgrade{}
-	mi := &file_svote_v1_tx_proto_msgTypes[32]
+	mi := &file_svote_v1_tx_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1894,7 +2121,7 @@ func (x *MsgScheduleUpgrade) String() string {
 func (*MsgScheduleUpgrade) ProtoMessage() {}
 
 func (x *MsgScheduleUpgrade) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[32]
+	mi := &file_svote_v1_tx_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1907,7 +2134,7 @@ func (x *MsgScheduleUpgrade) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgScheduleUpgrade.ProtoReflect.Descriptor instead.
 func (*MsgScheduleUpgrade) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{32}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MsgScheduleUpgrade) GetCreator() string {
@@ -1953,7 +2180,7 @@ type MsgScheduleUpgradeResponse struct {
 
 func (x *MsgScheduleUpgradeResponse) Reset() {
 	*x = MsgScheduleUpgradeResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[33]
+	mi := &file_svote_v1_tx_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1965,7 +2192,7 @@ func (x *MsgScheduleUpgradeResponse) String() string {
 func (*MsgScheduleUpgradeResponse) ProtoMessage() {}
 
 func (x *MsgScheduleUpgradeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[33]
+	mi := &file_svote_v1_tx_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1978,7 +2205,7 @@ func (x *MsgScheduleUpgradeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgScheduleUpgradeResponse.ProtoReflect.Descriptor instead.
 func (*MsgScheduleUpgradeResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{33}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{37}
 }
 
 // MsgCancelUpgrade clears the currently scheduled x/upgrade plan. It is
@@ -1992,7 +2219,7 @@ type MsgCancelUpgrade struct {
 
 func (x *MsgCancelUpgrade) Reset() {
 	*x = MsgCancelUpgrade{}
-	mi := &file_svote_v1_tx_proto_msgTypes[34]
+	mi := &file_svote_v1_tx_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2004,7 +2231,7 @@ func (x *MsgCancelUpgrade) String() string {
 func (*MsgCancelUpgrade) ProtoMessage() {}
 
 func (x *MsgCancelUpgrade) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[34]
+	mi := &file_svote_v1_tx_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2017,7 +2244,7 @@ func (x *MsgCancelUpgrade) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgCancelUpgrade.ProtoReflect.Descriptor instead.
 func (*MsgCancelUpgrade) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{34}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *MsgCancelUpgrade) GetCreator() string {
@@ -2035,7 +2262,7 @@ type MsgCancelUpgradeResponse struct {
 
 func (x *MsgCancelUpgradeResponse) Reset() {
 	*x = MsgCancelUpgradeResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[35]
+	mi := &file_svote_v1_tx_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +2274,7 @@ func (x *MsgCancelUpgradeResponse) String() string {
 func (*MsgCancelUpgradeResponse) ProtoMessage() {}
 
 func (x *MsgCancelUpgradeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[35]
+	mi := &file_svote_v1_tx_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,7 +2287,7 @@ func (x *MsgCancelUpgradeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgCancelUpgradeResponse.ProtoReflect.Descriptor instead.
 func (*MsgCancelUpgradeResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{35}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{39}
 }
 
 // MsgSetEndorser creates, rotates, or clears an endorser_id -> bech32 address
@@ -2077,7 +2304,7 @@ type MsgSetEndorser struct {
 
 func (x *MsgSetEndorser) Reset() {
 	*x = MsgSetEndorser{}
-	mi := &file_svote_v1_tx_proto_msgTypes[36]
+	mi := &file_svote_v1_tx_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2089,7 +2316,7 @@ func (x *MsgSetEndorser) String() string {
 func (*MsgSetEndorser) ProtoMessage() {}
 
 func (x *MsgSetEndorser) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[36]
+	mi := &file_svote_v1_tx_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2102,7 +2329,7 @@ func (x *MsgSetEndorser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetEndorser.ProtoReflect.Descriptor instead.
 func (*MsgSetEndorser) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{36}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MsgSetEndorser) GetCreator() string {
@@ -2134,7 +2361,7 @@ type MsgSetEndorserResponse struct {
 
 func (x *MsgSetEndorserResponse) Reset() {
 	*x = MsgSetEndorserResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[37]
+	mi := &file_svote_v1_tx_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2146,7 +2373,7 @@ func (x *MsgSetEndorserResponse) String() string {
 func (*MsgSetEndorserResponse) ProtoMessage() {}
 
 func (x *MsgSetEndorserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[37]
+	mi := &file_svote_v1_tx_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2159,7 +2386,7 @@ func (x *MsgSetEndorserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgSetEndorserResponse.ProtoReflect.Descriptor instead.
 func (*MsgSetEndorserResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{37}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{41}
 }
 
 // MsgEndorseRound records that endorser_id endorses vote_round_id. Only the
@@ -2175,7 +2402,7 @@ type MsgEndorseRound struct {
 
 func (x *MsgEndorseRound) Reset() {
 	*x = MsgEndorseRound{}
-	mi := &file_svote_v1_tx_proto_msgTypes[38]
+	mi := &file_svote_v1_tx_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2187,7 +2414,7 @@ func (x *MsgEndorseRound) String() string {
 func (*MsgEndorseRound) ProtoMessage() {}
 
 func (x *MsgEndorseRound) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[38]
+	mi := &file_svote_v1_tx_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2200,7 +2427,7 @@ func (x *MsgEndorseRound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgEndorseRound.ProtoReflect.Descriptor instead.
 func (*MsgEndorseRound) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{38}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *MsgEndorseRound) GetCreator() string {
@@ -2232,7 +2459,7 @@ type MsgEndorseRoundResponse struct {
 
 func (x *MsgEndorseRoundResponse) Reset() {
 	*x = MsgEndorseRoundResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[39]
+	mi := &file_svote_v1_tx_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2244,7 +2471,7 @@ func (x *MsgEndorseRoundResponse) String() string {
 func (*MsgEndorseRoundResponse) ProtoMessage() {}
 
 func (x *MsgEndorseRoundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[39]
+	mi := &file_svote_v1_tx_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2257,7 +2484,7 @@ func (x *MsgEndorseRoundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgEndorseRoundResponse.ProtoReflect.Descriptor instead.
 func (*MsgEndorseRoundResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{39}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{43}
 }
 
 // MsgClearRoundEndorsement clears an existing endorser_id/vote_round_id
@@ -2274,7 +2501,7 @@ type MsgClearRoundEndorsement struct {
 
 func (x *MsgClearRoundEndorsement) Reset() {
 	*x = MsgClearRoundEndorsement{}
-	mi := &file_svote_v1_tx_proto_msgTypes[40]
+	mi := &file_svote_v1_tx_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2286,7 +2513,7 @@ func (x *MsgClearRoundEndorsement) String() string {
 func (*MsgClearRoundEndorsement) ProtoMessage() {}
 
 func (x *MsgClearRoundEndorsement) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[40]
+	mi := &file_svote_v1_tx_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2299,7 +2526,7 @@ func (x *MsgClearRoundEndorsement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgClearRoundEndorsement.ProtoReflect.Descriptor instead.
 func (*MsgClearRoundEndorsement) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{40}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *MsgClearRoundEndorsement) GetCreator() string {
@@ -2331,7 +2558,7 @@ type MsgClearRoundEndorsementResponse struct {
 
 func (x *MsgClearRoundEndorsementResponse) Reset() {
 	*x = MsgClearRoundEndorsementResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[41]
+	mi := &file_svote_v1_tx_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2343,7 +2570,7 @@ func (x *MsgClearRoundEndorsementResponse) String() string {
 func (*MsgClearRoundEndorsementResponse) ProtoMessage() {}
 
 func (x *MsgClearRoundEndorsementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[41]
+	mi := &file_svote_v1_tx_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2356,7 +2583,7 @@ func (x *MsgClearRoundEndorsementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgClearRoundEndorsementResponse.ProtoReflect.Descriptor instead.
 func (*MsgClearRoundEndorsementResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{41}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{45}
 }
 
 // MsgProposeCoordinatorAction creates a threshold-gated coordinator action.
@@ -2372,7 +2599,7 @@ type MsgProposeCoordinatorAction struct {
 
 func (x *MsgProposeCoordinatorAction) Reset() {
 	*x = MsgProposeCoordinatorAction{}
-	mi := &file_svote_v1_tx_proto_msgTypes[42]
+	mi := &file_svote_v1_tx_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2384,7 +2611,7 @@ func (x *MsgProposeCoordinatorAction) String() string {
 func (*MsgProposeCoordinatorAction) ProtoMessage() {}
 
 func (x *MsgProposeCoordinatorAction) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[42]
+	mi := &file_svote_v1_tx_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2397,7 +2624,7 @@ func (x *MsgProposeCoordinatorAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgProposeCoordinatorAction.ProtoReflect.Descriptor instead.
 func (*MsgProposeCoordinatorAction) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{42}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *MsgProposeCoordinatorAction) GetCreator() string {
@@ -2424,7 +2651,7 @@ type MsgProposeCoordinatorActionResponse struct {
 
 func (x *MsgProposeCoordinatorActionResponse) Reset() {
 	*x = MsgProposeCoordinatorActionResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[43]
+	mi := &file_svote_v1_tx_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2436,7 +2663,7 @@ func (x *MsgProposeCoordinatorActionResponse) String() string {
 func (*MsgProposeCoordinatorActionResponse) ProtoMessage() {}
 
 func (x *MsgProposeCoordinatorActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[43]
+	mi := &file_svote_v1_tx_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2449,7 +2676,7 @@ func (x *MsgProposeCoordinatorActionResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use MsgProposeCoordinatorActionResponse.ProtoReflect.Descriptor instead.
 func (*MsgProposeCoordinatorActionResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{43}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *MsgProposeCoordinatorActionResponse) GetActionId() uint64 {
@@ -2477,7 +2704,7 @@ type MsgApproveCoordinatorAction struct {
 
 func (x *MsgApproveCoordinatorAction) Reset() {
 	*x = MsgApproveCoordinatorAction{}
-	mi := &file_svote_v1_tx_proto_msgTypes[44]
+	mi := &file_svote_v1_tx_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2489,7 +2716,7 @@ func (x *MsgApproveCoordinatorAction) String() string {
 func (*MsgApproveCoordinatorAction) ProtoMessage() {}
 
 func (x *MsgApproveCoordinatorAction) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[44]
+	mi := &file_svote_v1_tx_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2502,7 +2729,7 @@ func (x *MsgApproveCoordinatorAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MsgApproveCoordinatorAction.ProtoReflect.Descriptor instead.
 func (*MsgApproveCoordinatorAction) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{44}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *MsgApproveCoordinatorAction) GetCreator() string {
@@ -2529,7 +2756,7 @@ type MsgApproveCoordinatorActionResponse struct {
 
 func (x *MsgApproveCoordinatorActionResponse) Reset() {
 	*x = MsgApproveCoordinatorActionResponse{}
-	mi := &file_svote_v1_tx_proto_msgTypes[45]
+	mi := &file_svote_v1_tx_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2541,7 +2768,7 @@ func (x *MsgApproveCoordinatorActionResponse) String() string {
 func (*MsgApproveCoordinatorActionResponse) ProtoMessage() {}
 
 func (x *MsgApproveCoordinatorActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_tx_proto_msgTypes[45]
+	mi := &file_svote_v1_tx_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2554,7 +2781,7 @@ func (x *MsgApproveCoordinatorActionResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use MsgApproveCoordinatorActionResponse.ProtoReflect.Descriptor instead.
 func (*MsgApproveCoordinatorActionResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_tx_proto_rawDescGZIP(), []int{45}
+	return file_svote_v1_tx_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *MsgApproveCoordinatorActionResponse) GetActionId() uint64 {
@@ -2575,7 +2802,7 @@ var File_svote_v1_tx_proto protoreflect.FileDescriptor
 
 const file_svote_v1_tx_proto_rawDesc = "" +
 	"\n" +
-	"\x11svote/v1/tx.proto\x12\bsvote.v1\x1a\x17cosmos/msg/v1/msg.proto\x1a\x19google/protobuf/any.proto\x1a\x14svote/v1/types.proto\"\xad\x03\n" +
+	"\x11svote/v1/tx.proto\x12\bsvote.v1\x1a\x17cosmos/msg/v1/msg.proto\x1a\x19google/protobuf/any.proto\x1a\x14svote/v1/types.proto\"\xd0\x03\n" +
 	"\x16MsgCreateVotingSession\x12\x18\n" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12'\n" +
 	"\x0fsnapshot_height\x18\x02 \x01(\x04R\x0esnapshotHeight\x12-\n" +
@@ -2588,7 +2815,8 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\vdescription\x18\t \x01(\tR\vdescription\x12\x14\n" +
 	"\x05title\x18\n" +
 	" \x01(\tR\x05title\x12%\n" +
-	"\x0ediscussion_url\x18\v \x01(\tR\rdiscussionUrl\"D\n" +
+	"\x0ediscussion_url\x18\v \x01(\tR\rdiscussionUrl\x12!\n" +
+	"\fcrypto_suite\x18\f \x01(\rR\vcryptoSuite\"D\n" +
 	"\x1eMsgCreateVotingSessionResponse\x12\"\n" +
 	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\"\xb5\x02\n" +
 	"\x0fMsgDelegateVote\x12\x0e\n" +
@@ -2603,7 +2831,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\vtx1_effects\x18\v \x01(\fR\n" +
 	"tx1EffectsJ\x04\b\n" +
 	"\x10\v\"\x19\n" +
-	"\x17MsgDelegateVoteResponse\"\xe6\x02\n" +
+	"\x17MsgDelegateVoteResponse\"\x88\x03\n" +
 	"\vMsgCastVote\x12#\n" +
 	"\rvan_nullifier\x18\x01 \x01(\fR\fvanNullifier\x125\n" +
 	"\x17vote_authority_note_new\x18\x02 \x01(\fR\x14voteAuthorityNoteNew\x12'\n" +
@@ -2615,7 +2843,9 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\x1cvote_comm_tree_anchor_height\x18\a \x01(\x04R\x18voteCommTreeAnchorHeight\x12\"\n" +
 	"\rvote_auth_sig\x18\n" +
 	" \x01(\fR\vvoteAuthSig\x12\x13\n" +
-	"\x05r_vpk\x18\f \x01(\fR\x04rVpk\"\x15\n" +
+	"\x05r_vpk\x18\f \x01(\fR\x04rVpk\x12 \n" +
+	"\fea_pk_digest\x18\r \x01(\fR\n" +
+	"eaPkDigest\"\x15\n" +
 	"\x13MsgCastVoteResponse\"?\n" +
 	"\x10MsgCastVoteBatch\x12+\n" +
 	"\x05votes\x18\x01 \x03(\v2\x15.svote.v1.MsgCastVoteR\x05votes\"=\n" +
@@ -2627,7 +2857,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"delegation\x120\n" +
 	"\x05batch\x18\x02 \x01(\v2\x1a.svote.v1.MsgCastVoteBatchR\x05batch\"H\n" +
 	"#MsgDelegateAndCastVoteBatchResponse\x12!\n" +
-	"\fbatch_digest\x18\x01 \x01(\fR\vbatchDigest\"\x96\x02\n" +
+	"\fbatch_digest\x18\x01 \x01(\fR\vbatchDigest\"\x8d\x03\n" +
 	"\x0eMsgRevealShare\x12'\n" +
 	"\x0fshare_nullifier\x18\x01 \x01(\fR\x0eshareNullifier\x12\x1b\n" +
 	"\tenc_share\x18\x02 \x01(\fR\bencShare\x12\x1f\n" +
@@ -2636,7 +2866,11 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\rvote_decision\x18\x04 \x01(\rR\fvoteDecision\x12\x14\n" +
 	"\x05proof\x18\x05 \x01(\fR\x05proof\x12\"\n" +
 	"\rvote_round_id\x18\x06 \x01(\fR\vvoteRoundId\x12>\n" +
-	"\x1cvote_comm_tree_anchor_height\x18\a \x01(\x04R\x18voteCommTreeAnchorHeight\"\x18\n" +
+	"\x1cvote_comm_tree_anchor_height\x18\a \x01(\x04R\x18voteCommTreeAnchorHeight\x12'\n" +
+	"\x0fp521_ciphertext\x18\b \x01(\fR\x0ep521Ciphertext\x12)\n" +
+	"\x10share_commitment\x18\t \x01(\fR\x0fshareCommitment\x12!\n" +
+	"\fbridge_proof\x18\n" +
+	" \x01(\fR\vbridgeProof\"\x18\n" +
 	"\x16MsgRevealShareResponse\"~\n" +
 	"\x0eMsgSubmitTally\x12\"\n" +
 	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\x12\x18\n" +
@@ -2659,7 +2893,15 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\x12MsgRotatePallasKey\x12\x18\n" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12\"\n" +
 	"\rnew_pallas_pk\x18\x02 \x01(\fR\vnewPallasPk\"\x1c\n" +
-	"\x1aMsgRotatePallasKeyResponse\"\xe6\x01\n" +
+	"\x1aMsgRotatePallasKeyResponse\"G\n" +
+	"\x12MsgRegisterP521Key\x12\x18\n" +
+	"\acreator\x18\x01 \x01(\tR\acreator\x12\x17\n" +
+	"\ap521_pk\x18\x02 \x01(\fR\x06p521Pk\"\x1c\n" +
+	"\x1aMsgRegisterP521KeyResponse\"L\n" +
+	"\x10MsgRotateP521Key\x12\x18\n" +
+	"\acreator\x18\x01 \x01(\tR\acreator\x12\x1e\n" +
+	"\vnew_p521_pk\x18\x02 \x01(\fR\tnewP521Pk\"\x1a\n" +
+	"\x18MsgRotateP521KeyResponse\"\xe6\x01\n" +
 	"\x10MsgContributeDKG\x12\x18\n" +
 	"\acreator\x18\x01 \x01(\tR\acreator\x12\"\n" +
 	"\rvote_round_id\x18\x02 \x01(\fR\vvoteRoundId\x12/\n" +
@@ -2741,7 +2983,7 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\taction_id\x18\x02 \x01(\x04R\bactionId:\f\x82\xe7\xb0*\acreator\"^\n" +
 	"#MsgApproveCoordinatorActionResponse\x12\x1b\n" +
 	"\taction_id\x18\x01 \x01(\x04R\bactionId\x12\x1a\n" +
-	"\bexecuted\x18\x02 \x01(\bR\bexecuted2\xf4\v\n" +
+	"\bexecuted\x18\x02 \x01(\bR\bexecuted2\x9c\r\n" +
 	"\x03Msg\x12L\n" +
 	"\fDelegateVote\x12\x19.svote.v1.MsgDelegateVote\x1a!.svote.v1.MsgDelegateVoteResponse\x12@\n" +
 	"\bCastVote\x12\x15.svote.v1.MsgCastVote\x1a\x1d.svote.v1.MsgCastVoteResponse\x12O\n" +
@@ -2751,7 +2993,9 @@ const file_svote_v1_tx_proto_rawDesc = "" +
 	"\vSubmitTally\x12\x18.svote.v1.MsgSubmitTally\x1a .svote.v1.MsgSubmitTallyResponse\x12m\n" +
 	"\x17SubmitPartialDecryption\x12$.svote.v1.MsgSubmitPartialDecryption\x1a,.svote.v1.MsgSubmitPartialDecryptionResponse\x12[\n" +
 	"\x11RegisterPallasKey\x12\x1e.svote.v1.MsgRegisterPallasKey\x1a&.svote.v1.MsgRegisterPallasKeyResponse\x12U\n" +
-	"\x0fRotatePallasKey\x12\x1c.svote.v1.MsgRotatePallasKey\x1a$.svote.v1.MsgRotatePallasKeyResponse\x12O\n" +
+	"\x0fRotatePallasKey\x12\x1c.svote.v1.MsgRotatePallasKey\x1a$.svote.v1.MsgRotatePallasKeyResponse\x12U\n" +
+	"\x0fRegisterP521Key\x12\x1c.svote.v1.MsgRegisterP521Key\x1a$.svote.v1.MsgRegisterP521KeyResponse\x12O\n" +
+	"\rRotateP521Key\x12\x1a.svote.v1.MsgRotateP521Key\x1a\".svote.v1.MsgRotateP521KeyResponse\x12O\n" +
 	"\rContributeDKG\x12\x1a.svote.v1.MsgContributeDKG\x1a\".svote.v1.MsgContributeDKGResponse\x12p\n" +
 	"\x18AckExecutiveAuthorityKey\x12%.svote.v1.MsgAckExecutiveAuthorityKey\x1a-.svote.v1.MsgAckExecutiveAuthorityKeyResponse\x12|\n" +
 	"\x1cCreateValidatorWithPallasKey\x12).svote.v1.MsgCreateValidatorWithPallasKey\x1a1.svote.v1.MsgCreateValidatorWithPallasKeyResponse\x12L\n" +
@@ -2772,7 +3016,7 @@ func file_svote_v1_tx_proto_rawDescGZIP() []byte {
 	return file_svote_v1_tx_proto_rawDescData
 }
 
-var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_svote_v1_tx_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgCreateVotingSession)(nil),                  // 0: svote.v1.MsgCreateVotingSession
 	(*MsgCreateVotingSessionResponse)(nil),          // 1: svote.v1.MsgCreateVotingSessionResponse
@@ -2793,80 +3037,88 @@ var file_svote_v1_tx_proto_goTypes = []any{
 	(*MsgRegisterPallasKeyResponse)(nil),            // 16: svote.v1.MsgRegisterPallasKeyResponse
 	(*MsgRotatePallasKey)(nil),                      // 17: svote.v1.MsgRotatePallasKey
 	(*MsgRotatePallasKeyResponse)(nil),              // 18: svote.v1.MsgRotatePallasKeyResponse
-	(*MsgContributeDKG)(nil),                        // 19: svote.v1.MsgContributeDKG
-	(*MsgContributeDKGResponse)(nil),                // 20: svote.v1.MsgContributeDKGResponse
-	(*MsgAckExecutiveAuthorityKey)(nil),             // 21: svote.v1.MsgAckExecutiveAuthorityKey
-	(*MsgAckExecutiveAuthorityKeyResponse)(nil),     // 22: svote.v1.MsgAckExecutiveAuthorityKeyResponse
-	(*MsgCreateValidatorWithPallasKey)(nil),         // 23: svote.v1.MsgCreateValidatorWithPallasKey
-	(*MsgCreateValidatorWithPallasKeyResponse)(nil), // 24: svote.v1.MsgCreateValidatorWithPallasKeyResponse
-	(*MsgSubmitPartialDecryption)(nil),              // 25: svote.v1.MsgSubmitPartialDecryption
-	(*PartialDecryptionEntry)(nil),                  // 26: svote.v1.PartialDecryptionEntry
-	(*MsgSubmitPartialDecryptionResponse)(nil),      // 27: svote.v1.MsgSubmitPartialDecryptionResponse
-	(*MsgUpdateVoteManagers)(nil),                   // 28: svote.v1.MsgUpdateVoteManagers
-	(*MsgUpdateVoteManagersResponse)(nil),           // 29: svote.v1.MsgUpdateVoteManagersResponse
-	(*MsgAuthorizedSend)(nil),                       // 30: svote.v1.MsgAuthorizedSend
-	(*MsgAuthorizedSendResponse)(nil),               // 31: svote.v1.MsgAuthorizedSendResponse
-	(*MsgScheduleUpgrade)(nil),                      // 32: svote.v1.MsgScheduleUpgrade
-	(*MsgScheduleUpgradeResponse)(nil),              // 33: svote.v1.MsgScheduleUpgradeResponse
-	(*MsgCancelUpgrade)(nil),                        // 34: svote.v1.MsgCancelUpgrade
-	(*MsgCancelUpgradeResponse)(nil),                // 35: svote.v1.MsgCancelUpgradeResponse
-	(*MsgSetEndorser)(nil),                          // 36: svote.v1.MsgSetEndorser
-	(*MsgSetEndorserResponse)(nil),                  // 37: svote.v1.MsgSetEndorserResponse
-	(*MsgEndorseRound)(nil),                         // 38: svote.v1.MsgEndorseRound
-	(*MsgEndorseRoundResponse)(nil),                 // 39: svote.v1.MsgEndorseRoundResponse
-	(*MsgClearRoundEndorsement)(nil),                // 40: svote.v1.MsgClearRoundEndorsement
-	(*MsgClearRoundEndorsementResponse)(nil),        // 41: svote.v1.MsgClearRoundEndorsementResponse
-	(*MsgProposeCoordinatorAction)(nil),             // 42: svote.v1.MsgProposeCoordinatorAction
-	(*MsgProposeCoordinatorActionResponse)(nil),     // 43: svote.v1.MsgProposeCoordinatorActionResponse
-	(*MsgApproveCoordinatorAction)(nil),             // 44: svote.v1.MsgApproveCoordinatorAction
-	(*MsgApproveCoordinatorActionResponse)(nil),     // 45: svote.v1.MsgApproveCoordinatorActionResponse
-	(*Proposal)(nil),                                // 46: svote.v1.Proposal
-	(*DealerPayload)(nil),                           // 47: svote.v1.DealerPayload
-	(*anypb.Any)(nil),                               // 48: google.protobuf.Any
+	(*MsgRegisterP521Key)(nil),                      // 19: svote.v1.MsgRegisterP521Key
+	(*MsgRegisterP521KeyResponse)(nil),              // 20: svote.v1.MsgRegisterP521KeyResponse
+	(*MsgRotateP521Key)(nil),                        // 21: svote.v1.MsgRotateP521Key
+	(*MsgRotateP521KeyResponse)(nil),                // 22: svote.v1.MsgRotateP521KeyResponse
+	(*MsgContributeDKG)(nil),                        // 23: svote.v1.MsgContributeDKG
+	(*MsgContributeDKGResponse)(nil),                // 24: svote.v1.MsgContributeDKGResponse
+	(*MsgAckExecutiveAuthorityKey)(nil),             // 25: svote.v1.MsgAckExecutiveAuthorityKey
+	(*MsgAckExecutiveAuthorityKeyResponse)(nil),     // 26: svote.v1.MsgAckExecutiveAuthorityKeyResponse
+	(*MsgCreateValidatorWithPallasKey)(nil),         // 27: svote.v1.MsgCreateValidatorWithPallasKey
+	(*MsgCreateValidatorWithPallasKeyResponse)(nil), // 28: svote.v1.MsgCreateValidatorWithPallasKeyResponse
+	(*MsgSubmitPartialDecryption)(nil),              // 29: svote.v1.MsgSubmitPartialDecryption
+	(*PartialDecryptionEntry)(nil),                  // 30: svote.v1.PartialDecryptionEntry
+	(*MsgSubmitPartialDecryptionResponse)(nil),      // 31: svote.v1.MsgSubmitPartialDecryptionResponse
+	(*MsgUpdateVoteManagers)(nil),                   // 32: svote.v1.MsgUpdateVoteManagers
+	(*MsgUpdateVoteManagersResponse)(nil),           // 33: svote.v1.MsgUpdateVoteManagersResponse
+	(*MsgAuthorizedSend)(nil),                       // 34: svote.v1.MsgAuthorizedSend
+	(*MsgAuthorizedSendResponse)(nil),               // 35: svote.v1.MsgAuthorizedSendResponse
+	(*MsgScheduleUpgrade)(nil),                      // 36: svote.v1.MsgScheduleUpgrade
+	(*MsgScheduleUpgradeResponse)(nil),              // 37: svote.v1.MsgScheduleUpgradeResponse
+	(*MsgCancelUpgrade)(nil),                        // 38: svote.v1.MsgCancelUpgrade
+	(*MsgCancelUpgradeResponse)(nil),                // 39: svote.v1.MsgCancelUpgradeResponse
+	(*MsgSetEndorser)(nil),                          // 40: svote.v1.MsgSetEndorser
+	(*MsgSetEndorserResponse)(nil),                  // 41: svote.v1.MsgSetEndorserResponse
+	(*MsgEndorseRound)(nil),                         // 42: svote.v1.MsgEndorseRound
+	(*MsgEndorseRoundResponse)(nil),                 // 43: svote.v1.MsgEndorseRoundResponse
+	(*MsgClearRoundEndorsement)(nil),                // 44: svote.v1.MsgClearRoundEndorsement
+	(*MsgClearRoundEndorsementResponse)(nil),        // 45: svote.v1.MsgClearRoundEndorsementResponse
+	(*MsgProposeCoordinatorAction)(nil),             // 46: svote.v1.MsgProposeCoordinatorAction
+	(*MsgProposeCoordinatorActionResponse)(nil),     // 47: svote.v1.MsgProposeCoordinatorActionResponse
+	(*MsgApproveCoordinatorAction)(nil),             // 48: svote.v1.MsgApproveCoordinatorAction
+	(*MsgApproveCoordinatorActionResponse)(nil),     // 49: svote.v1.MsgApproveCoordinatorActionResponse
+	(*Proposal)(nil),                                // 50: svote.v1.Proposal
+	(*DealerPayload)(nil),                           // 51: svote.v1.DealerPayload
+	(*anypb.Any)(nil),                               // 52: google.protobuf.Any
 }
 var file_svote_v1_tx_proto_depIdxs = []int32{
-	46, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
+	50, // 0: svote.v1.MsgCreateVotingSession.proposals:type_name -> svote.v1.Proposal
 	4,  // 1: svote.v1.MsgCastVoteBatch.votes:type_name -> svote.v1.MsgCastVote
 	2,  // 2: svote.v1.MsgDelegateAndCastVoteBatch.delegation:type_name -> svote.v1.MsgDelegateVote
 	6,  // 3: svote.v1.MsgDelegateAndCastVoteBatch.batch:type_name -> svote.v1.MsgCastVoteBatch
 	13, // 4: svote.v1.MsgSubmitTally.entries:type_name -> svote.v1.TallyEntry
-	47, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
-	26, // 6: svote.v1.MsgSubmitPartialDecryption.entries:type_name -> svote.v1.PartialDecryptionEntry
-	48, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
+	51, // 5: svote.v1.MsgContributeDKG.payloads:type_name -> svote.v1.DealerPayload
+	30, // 6: svote.v1.MsgSubmitPartialDecryption.entries:type_name -> svote.v1.PartialDecryptionEntry
+	52, // 7: svote.v1.MsgProposeCoordinatorAction.payload:type_name -> google.protobuf.Any
 	2,  // 8: svote.v1.Msg.DelegateVote:input_type -> svote.v1.MsgDelegateVote
 	4,  // 9: svote.v1.Msg.CastVote:input_type -> svote.v1.MsgCastVote
 	6,  // 10: svote.v1.Msg.CastVoteBatch:input_type -> svote.v1.MsgCastVoteBatch
 	8,  // 11: svote.v1.Msg.DelegateAndCastVoteBatch:input_type -> svote.v1.MsgDelegateAndCastVoteBatch
 	10, // 12: svote.v1.Msg.RevealShare:input_type -> svote.v1.MsgRevealShare
 	12, // 13: svote.v1.Msg.SubmitTally:input_type -> svote.v1.MsgSubmitTally
-	25, // 14: svote.v1.Msg.SubmitPartialDecryption:input_type -> svote.v1.MsgSubmitPartialDecryption
+	29, // 14: svote.v1.Msg.SubmitPartialDecryption:input_type -> svote.v1.MsgSubmitPartialDecryption
 	15, // 15: svote.v1.Msg.RegisterPallasKey:input_type -> svote.v1.MsgRegisterPallasKey
 	17, // 16: svote.v1.Msg.RotatePallasKey:input_type -> svote.v1.MsgRotatePallasKey
-	19, // 17: svote.v1.Msg.ContributeDKG:input_type -> svote.v1.MsgContributeDKG
-	21, // 18: svote.v1.Msg.AckExecutiveAuthorityKey:input_type -> svote.v1.MsgAckExecutiveAuthorityKey
-	23, // 19: svote.v1.Msg.CreateValidatorWithPallasKey:input_type -> svote.v1.MsgCreateValidatorWithPallasKey
-	38, // 20: svote.v1.Msg.EndorseRound:input_type -> svote.v1.MsgEndorseRound
-	40, // 21: svote.v1.Msg.ClearRoundEndorsement:input_type -> svote.v1.MsgClearRoundEndorsement
-	42, // 22: svote.v1.Msg.ProposeCoordinatorAction:input_type -> svote.v1.MsgProposeCoordinatorAction
-	44, // 23: svote.v1.Msg.ApproveCoordinatorAction:input_type -> svote.v1.MsgApproveCoordinatorAction
-	3,  // 24: svote.v1.Msg.DelegateVote:output_type -> svote.v1.MsgDelegateVoteResponse
-	5,  // 25: svote.v1.Msg.CastVote:output_type -> svote.v1.MsgCastVoteResponse
-	7,  // 26: svote.v1.Msg.CastVoteBatch:output_type -> svote.v1.MsgCastVoteBatchResponse
-	9,  // 27: svote.v1.Msg.DelegateAndCastVoteBatch:output_type -> svote.v1.MsgDelegateAndCastVoteBatchResponse
-	11, // 28: svote.v1.Msg.RevealShare:output_type -> svote.v1.MsgRevealShareResponse
-	14, // 29: svote.v1.Msg.SubmitTally:output_type -> svote.v1.MsgSubmitTallyResponse
-	27, // 30: svote.v1.Msg.SubmitPartialDecryption:output_type -> svote.v1.MsgSubmitPartialDecryptionResponse
-	16, // 31: svote.v1.Msg.RegisterPallasKey:output_type -> svote.v1.MsgRegisterPallasKeyResponse
-	18, // 32: svote.v1.Msg.RotatePallasKey:output_type -> svote.v1.MsgRotatePallasKeyResponse
-	20, // 33: svote.v1.Msg.ContributeDKG:output_type -> svote.v1.MsgContributeDKGResponse
-	22, // 34: svote.v1.Msg.AckExecutiveAuthorityKey:output_type -> svote.v1.MsgAckExecutiveAuthorityKeyResponse
-	24, // 35: svote.v1.Msg.CreateValidatorWithPallasKey:output_type -> svote.v1.MsgCreateValidatorWithPallasKeyResponse
-	39, // 36: svote.v1.Msg.EndorseRound:output_type -> svote.v1.MsgEndorseRoundResponse
-	41, // 37: svote.v1.Msg.ClearRoundEndorsement:output_type -> svote.v1.MsgClearRoundEndorsementResponse
-	43, // 38: svote.v1.Msg.ProposeCoordinatorAction:output_type -> svote.v1.MsgProposeCoordinatorActionResponse
-	45, // 39: svote.v1.Msg.ApproveCoordinatorAction:output_type -> svote.v1.MsgApproveCoordinatorActionResponse
-	24, // [24:40] is the sub-list for method output_type
-	8,  // [8:24] is the sub-list for method input_type
+	19, // 17: svote.v1.Msg.RegisterP521Key:input_type -> svote.v1.MsgRegisterP521Key
+	21, // 18: svote.v1.Msg.RotateP521Key:input_type -> svote.v1.MsgRotateP521Key
+	23, // 19: svote.v1.Msg.ContributeDKG:input_type -> svote.v1.MsgContributeDKG
+	25, // 20: svote.v1.Msg.AckExecutiveAuthorityKey:input_type -> svote.v1.MsgAckExecutiveAuthorityKey
+	27, // 21: svote.v1.Msg.CreateValidatorWithPallasKey:input_type -> svote.v1.MsgCreateValidatorWithPallasKey
+	42, // 22: svote.v1.Msg.EndorseRound:input_type -> svote.v1.MsgEndorseRound
+	44, // 23: svote.v1.Msg.ClearRoundEndorsement:input_type -> svote.v1.MsgClearRoundEndorsement
+	46, // 24: svote.v1.Msg.ProposeCoordinatorAction:input_type -> svote.v1.MsgProposeCoordinatorAction
+	48, // 25: svote.v1.Msg.ApproveCoordinatorAction:input_type -> svote.v1.MsgApproveCoordinatorAction
+	3,  // 26: svote.v1.Msg.DelegateVote:output_type -> svote.v1.MsgDelegateVoteResponse
+	5,  // 27: svote.v1.Msg.CastVote:output_type -> svote.v1.MsgCastVoteResponse
+	7,  // 28: svote.v1.Msg.CastVoteBatch:output_type -> svote.v1.MsgCastVoteBatchResponse
+	9,  // 29: svote.v1.Msg.DelegateAndCastVoteBatch:output_type -> svote.v1.MsgDelegateAndCastVoteBatchResponse
+	11, // 30: svote.v1.Msg.RevealShare:output_type -> svote.v1.MsgRevealShareResponse
+	14, // 31: svote.v1.Msg.SubmitTally:output_type -> svote.v1.MsgSubmitTallyResponse
+	31, // 32: svote.v1.Msg.SubmitPartialDecryption:output_type -> svote.v1.MsgSubmitPartialDecryptionResponse
+	16, // 33: svote.v1.Msg.RegisterPallasKey:output_type -> svote.v1.MsgRegisterPallasKeyResponse
+	18, // 34: svote.v1.Msg.RotatePallasKey:output_type -> svote.v1.MsgRotatePallasKeyResponse
+	20, // 35: svote.v1.Msg.RegisterP521Key:output_type -> svote.v1.MsgRegisterP521KeyResponse
+	22, // 36: svote.v1.Msg.RotateP521Key:output_type -> svote.v1.MsgRotateP521KeyResponse
+	24, // 37: svote.v1.Msg.ContributeDKG:output_type -> svote.v1.MsgContributeDKGResponse
+	26, // 38: svote.v1.Msg.AckExecutiveAuthorityKey:output_type -> svote.v1.MsgAckExecutiveAuthorityKeyResponse
+	28, // 39: svote.v1.Msg.CreateValidatorWithPallasKey:output_type -> svote.v1.MsgCreateValidatorWithPallasKeyResponse
+	43, // 40: svote.v1.Msg.EndorseRound:output_type -> svote.v1.MsgEndorseRoundResponse
+	45, // 41: svote.v1.Msg.ClearRoundEndorsement:output_type -> svote.v1.MsgClearRoundEndorsementResponse
+	47, // 42: svote.v1.Msg.ProposeCoordinatorAction:output_type -> svote.v1.MsgProposeCoordinatorActionResponse
+	49, // 43: svote.v1.Msg.ApproveCoordinatorAction:output_type -> svote.v1.MsgApproveCoordinatorActionResponse
+	26, // [26:44] is the sub-list for method output_type
+	8,  // [8:26] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -2884,7 +3136,7 @@ func file_svote_v1_tx_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_tx_proto_rawDesc), len(file_svote_v1_tx_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   46,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

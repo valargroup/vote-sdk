@@ -43,6 +43,8 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 		&MsgSubmitPartialDecryption{},
 		&MsgRegisterPallasKey{},
 		&MsgRotatePallasKey{},
+		&MsgRegisterP521Key{},
+		&MsgRotateP521Key{},
 		&MsgContributeDKG{},
 		&MsgAckExecutiveAuthorityKey{},
 		&MsgCreateValidatorWithPallasKey{},

@@ -1,38 +1,49 @@
-//! Real-proof E2E for the one-confirmation delegation + multi-proposal cast path.
+//! Real-proof E2E for the one-confirmation delegation + multi-proposal cast
+//! path in a suite 1 (P-521 tally) round.
+//!
+//! The casts are built here from the circuits crate rather than the wallet
+//! library, so the composite signature digest (with each action's
+//! `ea_pk_digest`) and the bridge proofs are an independent check of the
+//! wallet-to-chain contract.
 
 use e2e_tests::{
     api::{
-        broadcast_cosmos_msg, commitment_tree_next_index, default_cosmos_tx_config,
-        get_round_ea_pk, import_first_vote_manager_key, post_helper_json, post_json,
-        tally_has_proposal, wait_for_committed_event_attr, wait_for_create_round_id,
-        wait_for_round_status, CosmosTxConfig, FIRST_VOTE_MANAGER_KEY_NAME, SESSION_STATUS_ACTIVE,
+        commitment_tree_next_index, create_round_via_coordinator, get_round_ea_pk,
+        post_helper_json, post_json, required_crypto_suite, tally_results,
+        wait_for_committed_event_attr, wait_for_round_status, SESSION_STATUS_ACTIVE,
         SESSION_STATUS_FINALIZED,
     },
-    payloads::{
-        cast_vote_payload_real, coordinator_action_proposal_payload, create_voting_session_payload,
-        delegate_and_cast_vote_batch_payload, helper_share_payload,
-    },
-    setup::{ensure_pallas_key_registered, prepare_delegation_bundle_for_hotkey},
+    payloads::{cast_vote_payload_real, delegate_and_cast_vote_batch_payload},
+    setup::prepare_hotkey_delegations,
     sighash::{delegate_and_cast_vote_batch_sighash, DelegateAndCastVoteEffect},
 };
 use ff::{Field, PrimeField};
-use group::{Curve, GroupEncoding};
-use incrementalmerkletree::{Hashable, Level};
-use orchard::keys::{FullViewingKey, SpendAuthorizingKey, SpendingKey};
 use pasta_curves::pallas;
-use rand::rngs::OsRng;
 use serde_json::Value;
+use vote_commitment_tree::incrementalmerkletree::{Hashable, Level};
 use vote_commitment_tree::{MerkleHashVote, TREE_DEPTH};
-use voting_circuits::vote_proof::{build_vote_proof_from_delegation, VoteProofBundle};
-use zcash_keys::keys::UnifiedSpendingKey;
-use zcash_voting::{Network, VotingHotkey};
-use zip32::{AccountId, Scope};
+use voting_circuits::share_reveal::share_nullifier_hash;
+use voting_circuits::suite1::{
+    ea_pk_digest, prove_bridge, BridgeStatement, BridgeWitness, P521_POINT_BYTES, SUITE_ID,
+};
+use voting_circuits::vote_proof_suite1::{build_vote_proof, VoteProofBundle};
+use voting_crypto_deps::rand::rngs::OsRng;
+use voting_crypto_deps::zip32::{AccountId, Scope};
+use zcash_voting::backend::orchard::keys::{FullViewingKey, SpendAuthorizingKey, SpendingKey};
+use zcash_voting::backend::zcash_keys::keys::UnifiedSpendingKey;
+use zcash_voting::types::{ShareCiphertext, SharePayload, WireP521Share};
+use zcash_voting::wire::VoteShareWireV2;
+use zcash_voting::{Network, VotingHotkey, BALLOT_DIVISOR};
+
+/// Ballots the voter delegates; each single-share vote reveals all of them.
+const BALLOTS: u64 = 3;
 
 fn spending_key_for_hotkey(hotkey: &VotingHotkey) -> SpendingKey {
     let spending_key =
-        *UnifiedSpendingKey::from_seed(&hotkey.network(), hotkey.stored_secret(), AccountId::ZERO)
+        UnifiedSpendingKey::from_seed(&hotkey.network(), hotkey.stored_secret(), AccountId::ZERO)
             .expect("derive voting hotkey spending key")
-            .orchard();
+            .orchard()
+            .clone();
     let address = FullViewingKey::from(&spending_key)
         .address_at(u64::from(hotkey.address_index()), Scope::External);
     assert_eq!(
@@ -48,6 +59,7 @@ fn composite_digest(
     van_cmx: &[u8],
     proposals: &[u32],
     bundles: &[VoteProofBundle],
+    digest: [u8; 32],
 ) -> [u8; 32] {
     let effects = bundles
         .iter()
@@ -58,6 +70,7 @@ fn composite_digest(
             vote_authority_note_new: bundle.instance.vote_authority_note_new.to_repr(),
             vote_commitment: bundle.instance.vote_commitment.to_repr(),
             proposal_id: *proposal_id,
+            ea_pk_digest: Some(digest),
         })
         .collect::<Vec<_>>();
     delegate_and_cast_vote_batch_sighash(
@@ -79,26 +92,73 @@ fn single_leaf_root(leaf: pallas::Base) -> pallas::Base {
         .fold(leaf, vote_commitment_tree::poseidon_hash)
 }
 
-fn cast_json(round_id: &[u8], proposal_id: u32, bundle: &VoteProofBundle, sig: &[u8]) -> Value {
-    cast_vote_payload_real(
-        round_id,
-        0,
-        &bundle.instance.van_nullifier.to_repr(),
-        &bundle.instance.vote_authority_note_new.to_repr(),
-        &bundle.instance.vote_commitment.to_repr(),
+/// Builds the helper wire v2 request for share 0 of a single-share vote,
+/// proving its bridge under the round key.
+fn share_zero_request(
+    round_id: &[u8],
+    round_key: &[u8; P521_POINT_BYTES],
+    proposal_id: u32,
+    vote_decision: u32,
+    bundle: &VoteProofBundle,
+    vc_position: u64,
+) -> Value {
+    let share = &bundle.shares[0];
+    let statement = BridgeStatement {
+        suite_id: SUITE_ID,
+        round_id: round_id.try_into().expect("32-byte round id"),
         proposal_id,
-        &bundle.proof,
-        &bundle.r_vpk_bytes,
-        sig,
-    )
+        vote_decision,
+        nullifier: share_nullifier_hash(
+            bundle.instance.vote_commitment,
+            pallas::Base::zero(),
+            bundle.share_blinds[0],
+        )
+        .to_repr(),
+        commitment: share.commitment,
+        a: share.a,
+        b: share.b,
+        round_key: *round_key,
+    };
+    let witness = BridgeWitness {
+        value: share.value,
+        rho: share.rho,
+        r: share.r,
+    };
+    let bridge_proof = prove_bridge(&witness, &statement).expect("bridge proof");
+    let payload = SharePayload {
+        vote_round_id: hex::encode(round_id),
+        shares_hash: bundle.shares_hash.to_repr().to_vec(),
+        proposal_id,
+        vote_decision,
+        enc_share: ShareCiphertext::P521(WireP521Share {
+            share_index: 0,
+            commitment: share.commitment.to_vec(),
+            ciphertext: [share.a, share.b].concat(),
+            bridge_proof: bridge_proof.to_vec(),
+        }),
+        tree_position: vc_position,
+        all_enc_shares: Vec::new(),
+        share_comms: bundle
+            .share_comms
+            .iter()
+            .map(|comm| comm.to_repr().to_vec())
+            .collect(),
+        primary_blind: bundle.share_blinds[0].to_repr().to_vec(),
+    };
+    let json = VoteShareWireV2::from_payload(&payload, Some(vc_position), 0)
+        .expect("helper wire v2 request")
+        .to_json()
+        .expect("serialize helper wire v2 request");
+    serde_json::from_str(&json).expect("wire v2 JSON")
 }
 
 #[test]
-#[ignore = "requires running chain + helper server"]
+#[ignore = "requires running suite 1 chain + helper server"]
 fn atomic_delegate_cast_real_proofs_helper_and_tally() {
-    ensure_pallas_key_registered();
-    let tx_config = default_cosmos_tx_config();
-    let manager = import_first_vote_manager_key(&tx_config.home_dir);
+    if required_crypto_suite() == 0 {
+        eprintln!("skipping: the chain has not activated suite 1, which this test needs");
+        return;
+    }
     let hotkey = VotingHotkey::from_stored_secret(&[0x6a; 64], Network::Testnet).expect("hotkey");
     let vote_sk = spending_key_for_hotkey(&hotkey);
     let vote_end = std::time::SystemTime::now()
@@ -107,35 +167,21 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
         .as_secs()
         + 180;
     let (prepared, session) =
-        prepare_delegation_bundle_for_hotkey(&hotkey, Some(vote_end)).expect("prepare delegation");
-    let (create, _, _) = create_voting_session_payload(&manager, 180, Some(session));
-    let create =
-        coordinator_action_proposal_payload(&manager, create, "/svote.v1.MsgCreateVotingSession");
-    let manager_config = CosmosTxConfig {
-        key_name: FIRST_VOTE_MANAGER_KEY_NAME.to_string(),
-        home_dir: tx_config.home_dir.clone(),
-        chain_id: tx_config.chain_id.clone(),
-        node_url: tx_config.node_url.clone(),
-    };
-    let (status, create_result) =
-        broadcast_cosmos_msg(&create, &manager_config).expect("create round");
-    assert_eq!(status, 200, "create round: {create_result:?}");
-    assert_eq!(
-        create_result.get("code").and_then(Value::as_i64),
-        Some(0),
-        "create round: {create_result:?}"
-    );
-    let round_hex = wait_for_create_round_id(&create_result).expect("round id");
+        prepare_hotkey_delegations(&[(&hotkey, BALLOTS * BALLOT_DIVISOR)], vote_end)
+            .expect("prepare delegation");
+    let round_hex = create_round_via_coordinator(session, None);
     let round_id = hex::decode(&round_hex).expect("round hex");
     let (delegation, proof_data) = prepared
         .build_for_round_id(&round_id)
-        .expect("real delegation proof");
+        .expect("real delegation proof")
+        .pop()
+        .expect("one delegation");
     wait_for_round_status(&round_hex, SESSION_STATUS_ACTIVE, 180_000, 2_000).expect("round active");
-    let ea_bytes = get_round_ea_pk(&round_hex).expect("ea pk");
-    let ea_arr: [u8; 32] = ea_bytes.try_into().expect("ea pk length");
-    let ea_pk = Option::<pallas::Point>::from(pallas::Point::from_bytes(&ea_arr))
-        .expect("ea point")
-        .to_affine();
+    let round_key: [u8; P521_POINT_BYTES] = get_round_ea_pk(&round_hex)
+        .expect("ea pk")
+        .try_into()
+        .expect("suite 1 ea_pk is 67 bytes");
+    let digest = ea_pk_digest(SUITE_ID, &round_key);
 
     let initial_authority = voting_circuits::MAX_PROPOSAL_AUTHORITY;
     let proposals = [1u32, 2u32];
@@ -148,7 +194,7 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
         } else {
             initial_authority - (1u64 << proposals[0])
         };
-        let bundle = build_vote_proof_from_delegation(
+        let bundle = build_vote_proof(
             &vote_sk,
             hotkey.address_index(),
             proof_data.total_note_value,
@@ -157,9 +203,9 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
             single_leaf_path(),
             0,
             0,
-            proposal_id as u64,
+            proposal_id,
             1,
-            ea_pk,
+            &round_key,
             alpha,
             authority,
             true,
@@ -180,7 +226,7 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
         bundles.push(bundle);
     }
 
-    let digest = composite_digest(&round_id, &delegation.van_cmx, &proposals, &bundles);
+    let sighash = composite_digest(&round_id, &delegation.van_cmx, &proposals, &bundles, digest);
     let ask = SpendAuthorizingKey::from(&vote_sk);
     let signed_votes = || {
         bundles
@@ -188,9 +234,23 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
             .zip(alphas.iter())
             .zip(proposals)
             .map(|((bundle, alpha), proposal_id)| {
-                let signature = ask.randomize(alpha).sign(&mut OsRng, &digest);
+                let signature = ask.randomize(alpha).sign(&mut OsRng, &sighash);
                 let signature: [u8; 64] = (&signature).into();
-                cast_json(&round_id, proposal_id, bundle, &signature)
+                let mut cast = cast_vote_payload_real(
+                    &round_id,
+                    0,
+                    &bundle.instance.van_nullifier.to_repr(),
+                    &bundle.instance.vote_authority_note_new.to_repr(),
+                    &bundle.instance.vote_commitment.to_repr(),
+                    proposal_id,
+                    &bundle.proof,
+                    &bundle.r_vpk_bytes,
+                    &signature,
+                );
+                cast["ea_pk_digest"] =
+                    base64::Engine::encode(&base64::engine::general_purpose::STANDARD, digest)
+                        .into();
+                cast
             })
             .collect()
     };
@@ -199,7 +259,11 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
     let (status, result) = post_json("/shielded-vote/v1/delegate-and-cast-vote-batch", &request)
         .expect("submit atomic delegation/cast");
     assert_eq!(status, 200, "atomic delegation/cast: {result:?}");
-    assert_eq!(result.get("code").and_then(Value::as_i64), Some(0));
+    assert_eq!(
+        result.get("code").and_then(Value::as_i64),
+        Some(0),
+        "{result:?}"
+    );
     let tx_hash = result
         .get("tx_hash")
         .and_then(Value::as_str)
@@ -236,26 +300,16 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
         "atomic transaction's three leaves must be committed"
     );
 
-    // The wallet now owns position resolution and submits ordinary, fully
-    // position-bound shares to the helper after the atomic transaction commits.
+    // Each vote is single-share, so share 0 carries all its ballots. The
+    // helper checks its bridge, proves ZKP3' and reveals it.
     for (index, bundle) in bundles.iter().enumerate() {
-        let encrypted = &bundle.encrypted_shares[0];
-        let share_comms = bundle
-            .share_comms
-            .iter()
-            .map(|value| value.to_repr().to_vec())
-            .collect::<Vec<_>>();
-        let share = helper_share_payload(
+        let share = share_zero_request(
             &round_id,
-            &bundle.shares_hash.to_repr(),
+            &round_key,
             proposals[index],
             1,
-            &encrypted.c1,
-            &encrypted.c2,
-            0,
+            bundle,
             vc_positions[index],
-            &share_comms,
-            &bundle.share_blinds[0].to_repr(),
         );
         let (share_status, share_result) =
             post_helper_json("/shielded-vote/v1/shares", &share).expect("queue share");
@@ -270,7 +324,7 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
     let replay_request =
         delegate_and_cast_vote_batch_payload(&round_id, &delegation, signed_votes());
     assert_ne!(replay_request, request);
-    let (replay_status, replay) = e2e_tests::api::post_json(
+    let (replay_status, replay) = post_json(
         "/shielded-vote/v1/delegate-and-cast-vote-batch",
         &replay_request,
     )
@@ -281,8 +335,9 @@ fn atomic_delegate_cast_real_proofs_helper_and_tally() {
         "replay: {replay:?}"
     );
 
-    wait_for_round_status(&round_hex, SESSION_STATUS_FINALIZED, 300_000, 2_000)
+    wait_for_round_status(&round_hex, SESSION_STATUS_FINALIZED, 420_000, 2_000)
         .expect("round finalized");
-    assert!(tally_has_proposal(&round_hex, 1));
-    assert!(tally_has_proposal(&round_hex, 2));
+    let results = tally_results(&round_hex);
+    assert_eq!(results.get(&(1, 1)).copied(), Some(BALLOTS), "{results:?}");
+    assert_eq!(results.get(&(2, 1)).copied(), Some(BALLOTS), "{results:?}");
 }

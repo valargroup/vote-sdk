@@ -219,6 +219,9 @@ fn encode_create_voting_session(value: &Value) -> Vec<u8> {
     if let Some(discussion_url) = value.get("discussion_url").and_then(Value::as_str) {
         push_string(&mut out, 11, discussion_url);
     }
+    if let Some(crypto_suite) = value.get("crypto_suite").and_then(Value::as_u64) {
+        push_uint64(&mut out, 12, crypto_suite);
+    }
     out
 }
 
@@ -232,6 +235,7 @@ fn encode_coordinator_payload(payload: &Value, payload_type_url: &str) -> Vec<u8
 /// Build MsgCreateVotingSession body and derive round_id.
 /// If session_override is Some, use those fields (e.g. from delegation bundle);
 /// otherwise use synthetic values with vote_end_time = now + expires_in_sec.
+/// The round takes the crypto suite the chain requires for new rounds.
 pub fn create_voting_session_payload(
     creator: &str,
     expires_in_sec: u64,
@@ -260,6 +264,7 @@ pub fn create_voting_session_payload(
         "vote_end_time": fields.vote_end_time,
         "nullifier_imt_root": to_base64(&fields.nullifier_imt_root),
         "nc_root": to_base64(&fields.nc_root),
+        "crypto_suite": crate::api::required_crypto_suite(),
         "proposals": [
             { "id": 1, "title": "Proposal A", "description": "First proposal",
               "options": [{"index": 0, "label": "Support"}, {"index": 1, "label": "Oppose"}] },

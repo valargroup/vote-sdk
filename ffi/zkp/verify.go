@@ -1,6 +1,7 @@
 // Package zkp provides interfaces for zero-knowledge proof verification.
 //
-// The vote chain uses three distinct ZKP circuits (all based on Halo2):
+// The vote chain uses three distinct ZKP circuits (all based on Halo2), each
+// with a suite 0 (Pallas tally) and a suite 1 (P-521 tally) version:
 //   - ZKP #1 (Delegation): Proves valid delegation registration from a keystone-signed action.
 //   - ZKP #2 (Vote Commitment): Proves valid vote commitment creation.
 //   - ZKP #3 (Vote Share): Proves valid vote share reveal.
@@ -51,8 +52,23 @@ type VoteShareInputs struct {
 	VoteCommTreeRoot []byte // Vote commitment tree root at AnchorHeight (32 bytes)
 }
 
+// Suite1RevealInputs holds a suite 1 reveal's public data, shared by ZKP3'
+// and the bridge proof. Every field comes from the reveal message or
+// authenticated chain state.
+type Suite1RevealInputs struct {
+	ShareNullifier   []byte // 32 bytes; also the bridge statement's nullifier
+	ShareCommitment  []byte // 32-byte compressed Pallas P
+	Ciphertext       []byte // 134 bytes: A || B, each 67-byte SEC1 compressed P-521
+	ProposalId       uint32
+	VoteDecision     uint32
+	VoteRoundId      []byte // 32 bytes
+	VoteCommTreeRoot []byte // 32 bytes; ZKP3' only
+	RoundKey         []byte // the round's 67-byte P-521 ea_pk; bridge only
+}
+
 // Verifier defines the interface for zero-knowledge proof verification.
-// Each method corresponds to one of the three ZKP circuits used in the voting protocol.
+// Each method corresponds to one of the ZKP circuits used in the voting
+// protocol, or to the suite 1 bridge proof.
 type Verifier interface {
 	// VerifyDelegation verifies ZKP #1: delegation registration proof.
 	VerifyDelegation(proof []byte, inputs DelegationInputs) error
@@ -62,6 +78,17 @@ type Verifier interface {
 
 	// VerifyVoteShare verifies ZKP #3: vote share reveal proof.
 	VerifyVoteShare(proof []byte, inputs VoteShareInputs) error
+
+	// VerifyVoteCommitmentSuite1 verifies ZKP2', the suite 1 vote proof.
+	// It has no ea_pk input, so inputs.EaPk is ignored.
+	VerifyVoteCommitmentSuite1(proof []byte, inputs VoteCommitmentInputs) error
+
+	// VerifyVoteShareSuite1 verifies ZKP3', the suite 1 share reveal proof.
+	VerifyVoteShareSuite1(proof []byte, inputs Suite1RevealInputs) error
+
+	// VerifyBridge verifies the 144-byte suite 1 bridge proof tying the
+	// revealed P to the ciphertext under the round key.
+	VerifyBridge(proof []byte, inputs Suite1RevealInputs) error
 }
 
 // MockVerifier is a mock implementation that always returns nil (success).
@@ -80,6 +107,21 @@ func (MockVerifier) VerifyVoteCommitment(proof []byte, inputs VoteCommitmentInpu
 
 // VerifyVoteShare always returns nil.
 func (MockVerifier) VerifyVoteShare(proof []byte, inputs VoteShareInputs) error {
+	return nil
+}
+
+// VerifyVoteCommitmentSuite1 always returns nil.
+func (MockVerifier) VerifyVoteCommitmentSuite1(proof []byte, inputs VoteCommitmentInputs) error {
+	return nil
+}
+
+// VerifyVoteShareSuite1 always returns nil.
+func (MockVerifier) VerifyVoteShareSuite1(proof []byte, inputs Suite1RevealInputs) error {
+	return nil
+}
+
+// VerifyBridge always returns nil.
+func (MockVerifier) VerifyBridge(proof []byte, inputs Suite1RevealInputs) error {
 	return nil
 }
 

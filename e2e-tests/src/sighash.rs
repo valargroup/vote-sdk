@@ -13,6 +13,8 @@ pub struct DelegateAndCastVoteEffect {
     pub vote_authority_note_new: [u8; 32],
     pub vote_commitment: [u8; 32],
     pub proposal_id: u32,
+    /// A suite 1 cast's `ea_pk_digest`, bound after `proposal_id`; `None` for suite 0.
+    pub ea_pk_digest: Option<[u8; 32]>,
 }
 
 fn write32(out: &mut Vec<u8>, value: &[u8; 32]) {
@@ -45,6 +47,9 @@ pub fn delegate_and_cast_vote_batch_sighash(
         write32(&mut canonical, &effect.vote_authority_note_new);
         write32(&mut canonical, &effect.vote_commitment);
         write_u32(&mut canonical, effect.proposal_id);
+        if let Some(digest) = &effect.ea_pk_digest {
+            write32(&mut canonical, digest);
+        }
     }
     let hash = Params::new().hash_length(32).hash(&canonical);
     hash.as_bytes().try_into().expect("Blake2b-256 output")
@@ -62,6 +67,7 @@ mod tests {
             vote_authority_note_new: [4; 32],
             vote_commitment: [5; 32],
             proposal_id: 1,
+            ea_pk_digest: None,
         };
         let second = DelegateAndCastVoteEffect {
             r_vpk: [6; 32],
@@ -69,6 +75,7 @@ mod tests {
             vote_authority_note_new: [8; 32],
             vote_commitment: [9; 32],
             proposal_id: 2,
+            ea_pk_digest: None,
         };
         let digest = delegate_and_cast_vote_batch_sighash(&[1; 32], &[9; 32], &[first, second]);
         assert_eq!(
@@ -92,6 +99,7 @@ mod tests {
             vote_authority_note_new: [4; 32],
             vote_commitment: [5; 32],
             proposal_id: 1,
+            ea_pk_digest: None,
         };
         let digest = delegate_and_cast_vote_batch_sighash(&[1; 32], &[9; 32], &[effect]);
         let signature: [u8; 64] = signing_key.sign(&mut rng, &digest).into();

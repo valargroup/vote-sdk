@@ -32,6 +32,7 @@ const (
 	Query_VoteSummary_FullMethodName               = "/svote.v1.Query/VoteSummary"
 	Query_ListRounds_FullMethodName                = "/svote.v1.Query/ListRounds"
 	Query_PallasKeys_FullMethodName                = "/svote.v1.Query/PallasKeys"
+	Query_P521Keys_FullMethodName                  = "/svote.v1.Query/P521Keys"
 	Query_Endorsers_FullMethodName                 = "/svote.v1.Query/Endorsers"
 	Query_EndorsedRounds_FullMethodName            = "/svote.v1.Query/EndorsedRounds"
 	Query_CoordinatorAction_FullMethodName         = "/svote.v1.Query/CoordinatorAction"
@@ -75,6 +76,8 @@ type QueryClient interface {
 	ListRounds(ctx context.Context, in *QueryListRoundsRequest, opts ...grpc.CallOption) (*QueryListRoundsResponse, error)
 	// PallasKeys returns all registered Pallas public keys from the global registry.
 	PallasKeys(ctx context.Context, in *QueryPallasKeysRequest, opts ...grpc.CallOption) (*QueryPallasKeysResponse, error)
+	// P521Keys returns all registered P-521 public keys from the global registry.
+	P521Keys(ctx context.Context, in *QueryP521KeysRequest, opts ...grpc.CallOption) (*QueryP521KeysResponse, error)
 	// Endorsers returns all configured endorser_id -> bech32 address mappings.
 	Endorsers(ctx context.Context, in *QueryEndorsersRequest, opts ...grpc.CallOption) (*QueryEndorsersResponse, error)
 	// EndorsedRounds returns all vote round IDs endorsed by a given endorser_id.
@@ -227,6 +230,16 @@ func (c *queryClient) PallasKeys(ctx context.Context, in *QueryPallasKeysRequest
 	return out, nil
 }
 
+func (c *queryClient) P521Keys(ctx context.Context, in *QueryP521KeysRequest, opts ...grpc.CallOption) (*QueryP521KeysResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryP521KeysResponse)
+	err := c.cc.Invoke(ctx, Query_P521Keys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *queryClient) Endorsers(ctx context.Context, in *QueryEndorsersRequest, opts ...grpc.CallOption) (*QueryEndorsersResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(QueryEndorsersResponse)
@@ -322,6 +335,8 @@ type QueryServer interface {
 	ListRounds(context.Context, *QueryListRoundsRequest) (*QueryListRoundsResponse, error)
 	// PallasKeys returns all registered Pallas public keys from the global registry.
 	PallasKeys(context.Context, *QueryPallasKeysRequest) (*QueryPallasKeysResponse, error)
+	// P521Keys returns all registered P-521 public keys from the global registry.
+	P521Keys(context.Context, *QueryP521KeysRequest) (*QueryP521KeysResponse, error)
 	// Endorsers returns all configured endorser_id -> bech32 address mappings.
 	Endorsers(context.Context, *QueryEndorsersRequest) (*QueryEndorsersResponse, error)
 	// EndorsedRounds returns all vote round IDs endorsed by a given endorser_id.
@@ -382,6 +397,9 @@ func (UnimplementedQueryServer) ListRounds(context.Context, *QueryListRoundsRequ
 }
 func (UnimplementedQueryServer) PallasKeys(context.Context, *QueryPallasKeysRequest) (*QueryPallasKeysResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PallasKeys not implemented")
+}
+func (UnimplementedQueryServer) P521Keys(context.Context, *QueryP521KeysRequest) (*QueryP521KeysResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method P521Keys not implemented")
 }
 func (UnimplementedQueryServer) Endorsers(context.Context, *QueryEndorsersRequest) (*QueryEndorsersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Endorsers not implemented")
@@ -656,6 +674,24 @@ func _Query_PallasKeys_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_P521Keys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryP521KeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).P521Keys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_P521Keys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).P521Keys(ctx, req.(*QueryP521KeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Query_Endorsers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(QueryEndorsersRequest)
 	if err := dec(in); err != nil {
@@ -822,6 +858,10 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PallasKeys",
 			Handler:    _Query_PallasKeys_Handler,
+		},
+		{
+			MethodName: "P521Keys",
+			Handler:    _Query_P521Keys_Handler,
 		},
 		{
 			MethodName: "Endorsers",

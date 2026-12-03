@@ -97,7 +97,7 @@ func mustReadVoteMaxProposalFixture(t *testing.T) voteMaxProposalFixture {
 // (toy_valid_proof.bin). The real delegation circuit expects a different proof
 // format; once a delegation proof fixture exists, tests can switch to
 // halo2.NewVerifier() and that fixture.
-type toyAsDelegationVerifier struct{}
+type toyAsDelegationVerifier struct{ zkp.MockVerifier }
 
 func (toyAsDelegationVerifier) VerifyDelegation(proof []byte, inputs zkp.DelegationInputs) error {
 	return halo2.VerifyToyProof(proof, inputs.VanCmx)

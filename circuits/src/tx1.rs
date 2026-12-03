@@ -7,6 +7,8 @@
 
 use std::{fmt, io::Cursor};
 
+#[cfg(all(feature = "upstream", not(feature = "zakura")))]
+use lrz_zcash_protocol as zcash_protocol;
 use nonempty::NonEmpty;
 use voting_crypto_deps::orchard::{
     bundle::{Bundle, BundleVersion, EffectsOnly, Flags, TxVersion as OrchardTxVersion},
@@ -16,7 +18,7 @@ use voting_crypto_deps::zcash_primitives::transaction::{
     self,
     components::orchard::read_action_without_auth,
     txid::{to_txid, TxIdDigester},
-    TransactionDigest, TxDigests, TxVersion,
+    TransactionDigest, TxVersion,
 };
 use zcash_protocol::{
     consensus::{BlockHeight, BranchId},
@@ -120,15 +122,20 @@ pub fn sighash(effects: &[u8]) -> Result<[u8; 32], Error> {
         .commitment(OrchardTxVersion::V6)
         .map_err(|err| Error::InvalidBundle(err.to_string()))?
         .0;
-    let digests = TxDigests {
+    let digests = <TxIdDigester as TransactionDigest<transaction::Authorized>>::combine(
+        &digester,
         header_digest,
-        transparent_digests: None,
-        sapling_digest: None,
-        orchard_digest: None,
-        ironwood_digest: Some(ironwood_digest),
-    };
-
-    Ok(to_txid(TxVersion::V6, BranchId::Nu6_3, &digests).into())
+        None,
+        None,
+        None,
+        Some(ironwood_digest),
+    );
+    let txid = to_txid(TxVersion::V6, BranchId::Nu6_3, &digests);
+    // Upstream zcash_primitives returns an Option, which is None only for
+    // pre-V5 transactions.
+    #[cfg(all(feature = "upstream", not(feature = "zakura")))]
+    let txid = txid.expect("a V6 txid is defined by its digests");
+    Ok(txid.into())
 }
 
 #[cfg(test)]

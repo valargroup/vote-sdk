@@ -345,7 +345,7 @@ type VoteRound struct {
 	NcRoot            []byte                 `protobuf:"bytes,7,opt,name=nc_root,json=ncRoot,proto3" json:"nc_root,omitempty"`
 	Creator           string                 `protobuf:"bytes,8,opt,name=creator,proto3" json:"creator,omitempty"`
 	Status            SessionStatus          `protobuf:"varint,9,opt,name=status,proto3,enum=svote.v1.SessionStatus" json:"status,omitempty"`
-	EaPk              []byte                 `protobuf:"bytes,10,opt,name=ea_pk,json=eaPk,proto3" json:"ea_pk,omitempty"` // Election authority public key (Pallas, 32 bytes)
+	EaPk              []byte                 `protobuf:"bytes,10,opt,name=ea_pk,json=eaPk,proto3" json:"ea_pk,omitempty"` // Election authority public key: Pallas, 32 bytes (suite 0) or P-521 SEC1 compressed, 67 bytes (suite 1)
 	Proposals         []*Proposal            `protobuf:"bytes,11,rep,name=proposals,proto3" json:"proposals,omitempty"`
 	Description       string                 `protobuf:"bytes,12,opt,name=description,proto3" json:"description,omitempty"`                                   // Human-readable round description
 	CreatedAtHeight   uint64                 `protobuf:"varint,13,opt,name=created_at_height,json=createdAtHeight,proto3" json:"created_at_height,omitempty"` // Block height at which this round was registered on-chain
@@ -362,7 +362,7 @@ type VoteRound struct {
 	// feldman_commitments holds C_j = a_j*G for j=0..t-1 (Feldman polynomial commitments).
 	// Validators derive VK_i = EvalCommitmentPolynomial(commitments, i) for share verification.
 	Threshold          uint32   `protobuf:"varint,23,opt,name=threshold,proto3" json:"threshold,omitempty"`                                            // Minimum shares for reconstruction (always >= 2)
-	FeldmanCommitments [][]byte `protobuf:"bytes,24,rep,name=feldman_commitments,json=feldmanCommitments,proto3" json:"feldman_commitments,omitempty"` // C_j = a_j*G, t compressed Pallas points (32 bytes each)
+	FeldmanCommitments [][]byte `protobuf:"bytes,24,rep,name=feldman_commitments,json=feldmanCommitments,proto3" json:"feldman_commitments,omitempty"` // C_j = a_j*G, t compressed points of the round's suite (32 or 67 bytes each)
 	// Tally phase timeout fields (populated when status transitions to TALLYING).
 	TallyPhaseStart   uint64 `protobuf:"varint,25,opt,name=tally_phase_start,json=tallyPhaseStart,proto3" json:"tally_phase_start,omitempty"`       // Unix seconds when TALLYING started
 	TallyPhaseTimeout uint64 `protobuf:"varint,26,opt,name=tally_phase_timeout,json=tallyPhaseTimeout,proto3" json:"tally_phase_timeout,omitempty"` // Timeout duration in seconds (default: 6 hours)
@@ -371,8 +371,13 @@ type VoteRound struct {
 	DkgContributions []*DKGContribution `protobuf:"bytes,28,rep,name=dkg_contributions,json=dkgContributions,proto3" json:"dkg_contributions,omitempty"`
 	DiscussionUrl    string             `protobuf:"bytes,29,opt,name=discussion_url,json=discussionUrl,proto3" json:"discussion_url,omitempty"`    // Overall forum discussion link for the vote round
 	CreatedAtTime    uint64             `protobuf:"varint,30,opt,name=created_at_time,json=createdAtTime,proto3" json:"created_at_time,omitempty"` // Unix seconds when this round was registered on-chain
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// crypto_suite fixes the round's tally cryptography when its creation
+	// executes. 0 (or absent) is the historical Pallas ElGamal tally. 1 commits
+	// each share on Pallas and encrypts it with ElGamal on P-521, tied by a
+	// bridge proof. Every later message for the round is checked against it.
+	CryptoSuite   uint32 `protobuf:"varint,31,opt,name=crypto_suite,json=cryptoSuite,proto3" json:"crypto_suite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VoteRound) Reset() {
@@ -597,6 +602,13 @@ func (x *VoteRound) GetDiscussionUrl() string {
 func (x *VoteRound) GetCreatedAtTime() uint64 {
 	if x != nil {
 		return x.CreatedAtTime
+	}
+	return 0
+}
+
+func (x *VoteRound) GetCryptoSuite() uint32 {
+	if x != nil {
+		return x.CryptoSuite
 	}
 	return 0
 }
@@ -842,8 +854,12 @@ type GenesisState struct {
 	VoteManagerThreshold    uint32                      `protobuf:"varint,16,opt,name=vote_manager_threshold,json=voteManagerThreshold,proto3" json:"vote_manager_threshold,omitempty"`
 	CoordinatorActions      []*CoordinatorAction        `protobuf:"bytes,17,rep,name=coordinator_actions,json=coordinatorActions,proto3" json:"coordinator_actions,omitempty"`
 	NextCoordinatorActionId uint64                      `protobuf:"varint,18,opt,name=next_coordinator_action_id,json=nextCoordinatorActionId,proto3" json:"next_coordinator_action_id,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	P521Keys                []*ValidatorP521Key         `protobuf:"bytes,19,rep,name=p521_keys,json=p521Keys,proto3" json:"p521_keys,omitempty"`
+	// Block height from which every created round must be suite 1; 0 means
+	// suite 1 is not active. Set by the suite 1 upgrade handler.
+	Suite1ActivationHeight uint64 `protobuf:"varint,20,opt,name=suite1_activation_height,json=suite1ActivationHeight,proto3" json:"suite1_activation_height,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GenesisState) Reset() {
@@ -977,6 +993,20 @@ func (x *GenesisState) GetCoordinatorActions() []*CoordinatorAction {
 func (x *GenesisState) GetNextCoordinatorActionId() uint64 {
 	if x != nil {
 		return x.NextCoordinatorActionId
+	}
+	return 0
+}
+
+func (x *GenesisState) GetP521Keys() []*ValidatorP521Key {
+	if x != nil {
+		return x.P521Keys
+	}
+	return nil
+}
+
+func (x *GenesisState) GetSuite1ActivationHeight() uint64 {
+	if x != nil {
+		return x.Suite1ActivationHeight
 	}
 	return 0
 }
@@ -1219,11 +1249,13 @@ func (x *GenesisCommitmentRoot) GetRoot() []byte {
 
 // GenesisTallyAccumulator is an in-progress ElGamal tally ciphertext for a (round, proposal, decision) tuple.
 type GenesisTallyAccumulator struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RoundId       []byte                 `protobuf:"bytes,1,opt,name=round_id,json=roundId,proto3" json:"round_id,omitempty"`
-	ProposalId    uint32                 `protobuf:"varint,2,opt,name=proposal_id,json=proposalId,proto3" json:"proposal_id,omitempty"`
-	VoteDecision  uint32                 `protobuf:"varint,3,opt,name=vote_decision,json=voteDecision,proto3" json:"vote_decision,omitempty"`
-	Ciphertext    []byte                 `protobuf:"bytes,4,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"` // 64-byte ElGamal ciphertext
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	RoundId      []byte                 `protobuf:"bytes,1,opt,name=round_id,json=roundId,proto3" json:"round_id,omitempty"`
+	ProposalId   uint32                 `protobuf:"varint,2,opt,name=proposal_id,json=proposalId,proto3" json:"proposal_id,omitempty"`
+	VoteDecision uint32                 `protobuf:"varint,3,opt,name=vote_decision,json=voteDecision,proto3" json:"vote_decision,omitempty"`
+	// Suite 0: a 64-byte Pallas ciphertext. Suite 1: (sum A, sum B), 134 bytes,
+	// where a half that sums to the identity is stored as 67 zero bytes.
+	Ciphertext    []byte `protobuf:"bytes,4,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1364,8 +1396,8 @@ type GenesisPartialDecryption struct {
 	ValidatorIndex uint32                 `protobuf:"varint,2,opt,name=validator_index,json=validatorIndex,proto3" json:"validator_index,omitempty"`
 	ProposalId     uint32                 `protobuf:"varint,3,opt,name=proposal_id,json=proposalId,proto3" json:"proposal_id,omitempty"`
 	VoteDecision   uint32                 `protobuf:"varint,4,opt,name=vote_decision,json=voteDecision,proto3" json:"vote_decision,omitempty"`
-	PartialDecrypt []byte                 `protobuf:"bytes,5,opt,name=partial_decrypt,json=partialDecrypt,proto3" json:"partial_decrypt,omitempty"` // 32-byte compressed Pallas point D_i
-	DleqProof      []byte                 `protobuf:"bytes,6,opt,name=dleq_proof,json=dleqProof,proto3" json:"dleq_proof,omitempty"`                // reserved for DLEQ proofs (Step 2)
+	PartialDecrypt []byte                 `protobuf:"bytes,5,opt,name=partial_decrypt,json=partialDecrypt,proto3" json:"partial_decrypt,omitempty"` // D_i in the round's suite: 32-byte Pallas or 67-byte P-521 point (67 zero bytes for the identity)
+	DleqProof      []byte                 `protobuf:"bytes,6,opt,name=dleq_proof,json=dleqProof,proto3" json:"dleq_proof,omitempty"`                // DLEQ proof of D_i (64 bytes suite 0, 132 bytes suite 1, empty for an identity D_i)
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -2017,7 +2049,10 @@ type ValidatorPallasKey struct {
 	// are stripped from CeremonyValidators by StripNonAckersFromRound. Partial
 	// decrypt injectors and the SubmitPartialDecryption handler must use this
 	// field for Lagrange interpolation indices, not the post-stripping array position.
-	ShamirIndex   uint32 `protobuf:"varint,3,opt,name=shamir_index,json=shamirIndex,proto3" json:"shamir_index,omitempty"`
+	ShamirIndex uint32 `protobuf:"varint,3,opt,name=shamir_index,json=shamirIndex,proto3" json:"shamir_index,omitempty"`
+	// p521_pk is the validator's registered P-521 key (67 bytes SEC1
+	// compressed), snapshotted into suite 1 rounds. pallas_pk is empty there.
+	P521Pk        []byte `protobuf:"bytes,4,opt,name=p521_pk,json=p521Pk,proto3" json:"p521_pk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2073,6 +2108,67 @@ func (x *ValidatorPallasKey) GetShamirIndex() uint32 {
 	return 0
 }
 
+func (x *ValidatorPallasKey) GetP521Pk() []byte {
+	if x != nil {
+		return x.P521Pk
+	}
+	return nil
+}
+
+// ValidatorP521Key records a validator's registered long-lived P-521 public
+// key, which suite 1 ceremonies seal deals to with HPKE.
+type ValidatorP521Key struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ValidatorAddress string                 `protobuf:"bytes,1,opt,name=validator_address,json=validatorAddress,proto3" json:"validator_address,omitempty"`
+	P521Pk           []byte                 `protobuf:"bytes,2,opt,name=p521_pk,json=p521Pk,proto3" json:"p521_pk,omitempty"` // SEC1 compressed P-521 point (67 bytes)
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ValidatorP521Key) Reset() {
+	*x = ValidatorP521Key{}
+	mi := &file_svote_v1_types_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidatorP521Key) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidatorP521Key) ProtoMessage() {}
+
+func (x *ValidatorP521Key) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_types_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidatorP521Key.ProtoReflect.Descriptor instead.
+func (*ValidatorP521Key) Descriptor() ([]byte, []int) {
+	return file_svote_v1_types_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ValidatorP521Key) GetValidatorAddress() string {
+	if x != nil {
+		return x.ValidatorAddress
+	}
+	return ""
+}
+
+func (x *ValidatorP521Key) GetP521Pk() []byte {
+	if x != nil {
+		return x.P521Pk
+	}
+	return nil
+}
+
 // DKGContribution holds one validator's contribution to the Joint-Feldman DKG.
 // Each participant generates a random polynomial, publishes Feldman commitments,
 // and ECIES-encrypts a share to every other participant.
@@ -2087,7 +2183,7 @@ type DKGContribution struct {
 
 func (x *DKGContribution) Reset() {
 	*x = DKGContribution{}
-	mi := &file_svote_v1_types_proto_msgTypes[23]
+	mi := &file_svote_v1_types_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +2195,7 @@ func (x *DKGContribution) String() string {
 func (*DKGContribution) ProtoMessage() {}
 
 func (x *DKGContribution) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_types_proto_msgTypes[23]
+	mi := &file_svote_v1_types_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +2208,7 @@ func (x *DKGContribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DKGContribution.ProtoReflect.Descriptor instead.
 func (*DKGContribution) Descriptor() ([]byte, []int) {
-	return file_svote_v1_types_proto_rawDescGZIP(), []int{23}
+	return file_svote_v1_types_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DKGContribution) GetValidatorAddress() string {
@@ -2136,19 +2232,21 @@ func (x *DKGContribution) GetPayloads() []*DealerPayload {
 	return nil
 }
 
-// DealerPayload is an ECIES envelope from the dealer to a specific validator.
+// DealerPayload is an encrypted share from the dealer to a specific validator:
+// an ECIES envelope in suite 0 rounds and an RFC 9180 HPKE message in suite 1
+// rounds.
 type DealerPayload struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	ValidatorAddress string                 `protobuf:"bytes,1,opt,name=validator_address,json=validatorAddress,proto3" json:"validator_address,omitempty"`
-	EphemeralPk      []byte                 `protobuf:"bytes,2,opt,name=ephemeral_pk,json=ephemeralPk,proto3" json:"ephemeral_pk,omitempty"` // E_i (32 bytes)
-	Ciphertext       []byte                 `protobuf:"bytes,3,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`                      // ct_i: ChaCha20-Poly1305 (32 + 16 = 48 bytes)
+	EphemeralPk      []byte                 `protobuf:"bytes,2,opt,name=ephemeral_pk,json=ephemeralPk,proto3" json:"ephemeral_pk,omitempty"` // Suite 0: E_i (32 bytes). Suite 1: HPKE enc (133 bytes)
+	Ciphertext       []byte                 `protobuf:"bytes,3,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`                      // Suite 0: ChaCha20-Poly1305 (32 + 16 = 48 bytes). Suite 1: 66 + 16 = 82 bytes
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DealerPayload) Reset() {
 	*x = DealerPayload{}
-	mi := &file_svote_v1_types_proto_msgTypes[24]
+	mi := &file_svote_v1_types_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2160,7 +2258,7 @@ func (x *DealerPayload) String() string {
 func (*DealerPayload) ProtoMessage() {}
 
 func (x *DealerPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_types_proto_msgTypes[24]
+	mi := &file_svote_v1_types_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2173,7 +2271,7 @@ func (x *DealerPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DealerPayload.ProtoReflect.Descriptor instead.
 func (*DealerPayload) Descriptor() ([]byte, []int) {
-	return file_svote_v1_types_proto_rawDescGZIP(), []int{24}
+	return file_svote_v1_types_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DealerPayload) GetValidatorAddress() string {
@@ -2209,7 +2307,7 @@ type AckEntry struct {
 
 func (x *AckEntry) Reset() {
 	*x = AckEntry{}
-	mi := &file_svote_v1_types_proto_msgTypes[25]
+	mi := &file_svote_v1_types_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2221,7 +2319,7 @@ func (x *AckEntry) String() string {
 func (*AckEntry) ProtoMessage() {}
 
 func (x *AckEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_types_proto_msgTypes[25]
+	mi := &file_svote_v1_types_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2234,7 +2332,7 @@ func (x *AckEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AckEntry.ProtoReflect.Descriptor instead.
 func (*AckEntry) Descriptor() ([]byte, []int) {
-	return file_svote_v1_types_proto_rawDescGZIP(), []int{25}
+	return file_svote_v1_types_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AckEntry) GetValidatorAddress() string {
@@ -2275,7 +2373,7 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\aoptions\x18\x04 \x03(\v2\x14.svote.v1.VoteOptionR\aoptions\x12\x1d\n" +
 	"\n" +
 	"zip_number\x18\x05 \x01(\tR\tzipNumber\x12\x1b\n" +
-	"\tforum_url\x18\x06 \x01(\tR\bforumUrl\"\xdb\t\n" +
+	"\tforum_url\x18\x06 \x01(\tR\bforumUrl\"\xfe\t\n" +
 	"\tVoteRound\x12\"\n" +
 	"\rvote_round_id\x18\x01 \x01(\fR\vvoteRoundId\x12'\n" +
 	"\x0fsnapshot_height\x18\x02 \x01(\x04R\x0esnapshotHeight\x12-\n" +
@@ -2305,7 +2403,8 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\x0ftally_timed_out\x18\x1b \x01(\bR\rtallyTimedOut\x12F\n" +
 	"\x11dkg_contributions\x18\x1c \x03(\v2\x19.svote.v1.DKGContributionR\x10dkgContributions\x12%\n" +
 	"\x0ediscussion_url\x18\x1d \x01(\tR\rdiscussionUrl\x12&\n" +
-	"\x0fcreated_at_time\x18\x1e \x01(\x04R\rcreatedAtTimeJ\x04\b\x11\x10\x12J\x04\b\x13\x10\x14\"L\n" +
+	"\x0fcreated_at_time\x18\x1e \x01(\x04R\rcreatedAtTime\x12!\n" +
+	"\fcrypto_suite\x18\x1f \x01(\rR\vcryptoSuiteJ\x04\b\x11\x10\x12J\x04\b\x13\x10\x14\"L\n" +
 	"\x0eVoteManagerSet\x12\x1c\n" +
 	"\taddresses\x18\x01 \x03(\tR\taddresses\x12\x1c\n" +
 	"\tthreshold\x18\x02 \x01(\rR\tthreshold\"\xb4\x02\n" +
@@ -2326,7 +2425,7 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"next_index\x18\x01 \x01(\x04R\tnextIndex\x12\x12\n" +
 	"\x04root\x18\x02 \x01(\fR\x04root\x12\x16\n" +
 	"\x06height\x18\x03 \x01(\x04R\x06height\x12+\n" +
-	"\x12next_index_at_root\x18\x04 \x01(\x04R\x0fnextIndexAtRoot\"\xb7\a\n" +
+	"\x12next_index_at_root\x18\x04 \x01(\x04R\x0fnextIndexAtRoot\"\xaa\b\n" +
 	"\fGenesisState\x12+\n" +
 	"\x06rounds\x18\x01 \x03(\v2\x13.svote.v1.VoteRoundR\x06rounds\x128\n" +
 	"\n" +
@@ -2346,7 +2445,9 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\x0fendorsed_rounds\x18\x0f \x03(\v2\x17.svote.v1.EndorsedRoundR\x0eendorsedRounds\x124\n" +
 	"\x16vote_manager_threshold\x18\x10 \x01(\rR\x14voteManagerThreshold\x12L\n" +
 	"\x13coordinator_actions\x18\x11 \x03(\v2\x1b.svote.v1.CoordinatorActionR\x12coordinatorActions\x12;\n" +
-	"\x1anext_coordinator_action_id\x18\x12 \x01(\x04R\x17nextCoordinatorActionId\"E\n" +
+	"\x1anext_coordinator_action_id\x18\x12 \x01(\x04R\x17nextCoordinatorActionId\x127\n" +
+	"\tp521_keys\x18\x13 \x03(\v2\x1a.svote.v1.ValidatorP521KeyR\bp521Keys\x128\n" +
+	"\x18suite1_activation_height\x18\x14 \x01(\x04R\x16suite1ActivationHeight\"E\n" +
 	"\bEndorser\x12\x1f\n" +
 	"\vendorser_id\x18\x01 \x01(\tR\n" +
 	"endorserId\x12\x18\n" +
@@ -2437,11 +2538,15 @@ const file_svote_v1_types_proto_rawDesc = "" +
 	"\rphase_timeout\x18\b \x01(\x04R\fphaseTimeout\x12\x1c\n" +
 	"\tthreshold\x18\t \x01(\rR\tthreshold\x12/\n" +
 	"\x13feldman_commitments\x18\n" +
-	" \x03(\fR\x12feldmanCommitmentsJ\x04\b\x04\x10\x05J\x04\b\x06\x10\a\"\x81\x01\n" +
+	" \x03(\fR\x12feldmanCommitmentsJ\x04\b\x04\x10\x05J\x04\b\x06\x10\a\"\x9a\x01\n" +
 	"\x12ValidatorPallasKey\x12+\n" +
 	"\x11validator_address\x18\x01 \x01(\tR\x10validatorAddress\x12\x1b\n" +
 	"\tpallas_pk\x18\x02 \x01(\fR\bpallasPk\x12!\n" +
-	"\fshamir_index\x18\x03 \x01(\rR\vshamirIndex\"\xa4\x01\n" +
+	"\fshamir_index\x18\x03 \x01(\rR\vshamirIndex\x12\x17\n" +
+	"\ap521_pk\x18\x04 \x01(\fR\x06p521Pk\"X\n" +
+	"\x10ValidatorP521Key\x12+\n" +
+	"\x11validator_address\x18\x01 \x01(\tR\x10validatorAddress\x12\x17\n" +
+	"\ap521_pk\x18\x02 \x01(\fR\x06p521Pk\"\xa4\x01\n" +
 	"\x0fDKGContribution\x12+\n" +
 	"\x11validator_address\x18\x01 \x01(\tR\x10validatorAddress\x12/\n" +
 	"\x13feldman_commitments\x18\x02 \x03(\fR\x12feldmanCommitments\x123\n" +
@@ -2488,7 +2593,7 @@ func file_svote_v1_types_proto_rawDescGZIP() []byte {
 }
 
 var file_svote_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_svote_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_svote_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_svote_v1_types_proto_goTypes = []any{
 	(SessionStatus)(0),               // 0: svote.v1.SessionStatus
 	(CoordinatorActionStatus)(0),     // 1: svote.v1.CoordinatorActionStatus
@@ -2516,10 +2621,11 @@ var file_svote_v1_types_proto_goTypes = []any{
 	(*OptionSummary)(nil),            // 23: svote.v1.OptionSummary
 	(*CeremonyState)(nil),            // 24: svote.v1.CeremonyState
 	(*ValidatorPallasKey)(nil),       // 25: svote.v1.ValidatorPallasKey
-	(*DKGContribution)(nil),          // 26: svote.v1.DKGContribution
-	(*DealerPayload)(nil),            // 27: svote.v1.DealerPayload
-	(*AckEntry)(nil),                 // 28: svote.v1.AckEntry
-	(*anypb.Any)(nil),                // 29: google.protobuf.Any
+	(*ValidatorP521Key)(nil),         // 26: svote.v1.ValidatorP521Key
+	(*DKGContribution)(nil),          // 27: svote.v1.DKGContribution
+	(*DealerPayload)(nil),            // 28: svote.v1.DealerPayload
+	(*AckEntry)(nil),                 // 29: svote.v1.AckEntry
+	(*anypb.Any)(nil),                // 30: google.protobuf.Any
 }
 var file_svote_v1_types_proto_depIdxs = []int32{
 	3,  // 0: svote.v1.Proposal.options:type_name -> svote.v1.VoteOption
@@ -2527,9 +2633,9 @@ var file_svote_v1_types_proto_depIdxs = []int32{
 	4,  // 2: svote.v1.VoteRound.proposals:type_name -> svote.v1.Proposal
 	2,  // 3: svote.v1.VoteRound.ceremony_status:type_name -> svote.v1.CeremonyStatus
 	25, // 4: svote.v1.VoteRound.ceremony_validators:type_name -> svote.v1.ValidatorPallasKey
-	28, // 5: svote.v1.VoteRound.ceremony_acks:type_name -> svote.v1.AckEntry
-	26, // 6: svote.v1.VoteRound.dkg_contributions:type_name -> svote.v1.DKGContribution
-	29, // 7: svote.v1.CoordinatorAction.payload:type_name -> google.protobuf.Any
+	29, // 5: svote.v1.VoteRound.ceremony_acks:type_name -> svote.v1.AckEntry
+	27, // 6: svote.v1.VoteRound.dkg_contributions:type_name -> svote.v1.DKGContribution
+	30, // 7: svote.v1.CoordinatorAction.payload:type_name -> google.protobuf.Any
 	1,  // 8: svote.v1.CoordinatorAction.status:type_name -> svote.v1.CoordinatorActionStatus
 	5,  // 9: svote.v1.GenesisState.rounds:type_name -> svote.v1.VoteRound
 	19, // 10: svote.v1.GenesisState.nullifiers:type_name -> svote.v1.NullifierEntry
@@ -2542,20 +2648,21 @@ var file_svote_v1_types_proto_depIdxs = []int32{
 	10, // 17: svote.v1.GenesisState.endorsers:type_name -> svote.v1.Endorser
 	11, // 18: svote.v1.GenesisState.endorsed_rounds:type_name -> svote.v1.EndorsedRound
 	7,  // 19: svote.v1.GenesisState.coordinator_actions:type_name -> svote.v1.CoordinatorAction
-	8,  // 20: svote.v1.GenesisRoundTree.tree_state:type_name -> svote.v1.CommitmentTreeState
-	18, // 21: svote.v1.GenesisRoundTree.commitment_leaves:type_name -> svote.v1.CommitmentLeaf
-	13, // 22: svote.v1.GenesisRoundTree.commitment_roots:type_name -> svote.v1.GenesisCommitmentRoot
-	17, // 23: svote.v1.GenesisRoundTree.block_leaf_indices:type_name -> svote.v1.GenesisBlockLeafIndex
-	23, // 24: svote.v1.ProposalSummary.options:type_name -> svote.v1.OptionSummary
-	2,  // 25: svote.v1.CeremonyState.status:type_name -> svote.v1.CeremonyStatus
-	25, // 26: svote.v1.CeremonyState.validators:type_name -> svote.v1.ValidatorPallasKey
-	28, // 27: svote.v1.CeremonyState.acks:type_name -> svote.v1.AckEntry
-	27, // 28: svote.v1.DKGContribution.payloads:type_name -> svote.v1.DealerPayload
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	26, // 20: svote.v1.GenesisState.p521_keys:type_name -> svote.v1.ValidatorP521Key
+	8,  // 21: svote.v1.GenesisRoundTree.tree_state:type_name -> svote.v1.CommitmentTreeState
+	18, // 22: svote.v1.GenesisRoundTree.commitment_leaves:type_name -> svote.v1.CommitmentLeaf
+	13, // 23: svote.v1.GenesisRoundTree.commitment_roots:type_name -> svote.v1.GenesisCommitmentRoot
+	17, // 24: svote.v1.GenesisRoundTree.block_leaf_indices:type_name -> svote.v1.GenesisBlockLeafIndex
+	23, // 25: svote.v1.ProposalSummary.options:type_name -> svote.v1.OptionSummary
+	2,  // 26: svote.v1.CeremonyState.status:type_name -> svote.v1.CeremonyStatus
+	25, // 27: svote.v1.CeremonyState.validators:type_name -> svote.v1.ValidatorPallasKey
+	29, // 28: svote.v1.CeremonyState.acks:type_name -> svote.v1.AckEntry
+	28, // 29: svote.v1.DKGContribution.payloads:type_name -> svote.v1.DealerPayload
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_svote_v1_types_proto_init() }
@@ -2569,7 +2676,7 @@ func file_svote_v1_types_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_types_proto_rawDesc), len(file_svote_v1_types_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

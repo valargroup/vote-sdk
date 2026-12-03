@@ -10,11 +10,13 @@
 //! delegation circuit (ZKP #1) for production proof verification.
 
 pub mod ffi;
+mod ffi_suite1;
 pub mod nc_root;
 mod proof;
 pub mod redpallas;
 pub mod toy;
 pub mod tx1;
+mod verifier_keys;
 pub mod votetree;
 
 /// Re-export the delegation circuit's prove/verify API from the `voting-circuits` crate.
