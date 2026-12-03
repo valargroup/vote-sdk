@@ -29,11 +29,13 @@ func InitValidatorKeysCmd() *cobra.Command {
   1. Cosmos account key  — stored in the keyring (for signing transactions)
   2. Pallas keypair      — written to <home>/pallas.sk and <home>/pallas.pk
   3. EA keypair          — written to <home>/ea.sk and <home>/ea.pk
+  4. P-521 keypair       — written to <home>/p521.sk and <home>/p521.pk
 
 This is equivalent to running:
   svoted keys add <key-name> --keyring-backend <backend>
   svoted pallas-keygen
-  svoted ea-keygen`,
+  svoted ea-keygen
+  svoted p521-keygen`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			homeDir, _ := cmd.Flags().GetString(flags.FlagHome)
 			keyName, _ := cmd.Flags().GetString("key-name")
@@ -114,6 +116,14 @@ This is equivalent to running:
 				return fmt.Errorf("writing EA public key: %w", err)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "EA keypair generated\n  SK: %s\n  PK: %s\n", eaSkPath, eaPkPath)
+
+			// Step 4: P-521 keypair for suite 1 ceremonies
+			fmt.Fprintln(cmd.OutOrStdout())
+			p521SkPath, p521PkPath, err := writeP521Keypair(homeDir)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "P-521 keypair generated\n  SK: %s\n  PK: %s\n", p521SkPath, p521PkPath)
 
 			return nil
 		},

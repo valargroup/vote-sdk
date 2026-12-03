@@ -1,9 +1,6 @@
 import * as chainApi from "../api/chain";
 import * as votingKey from "../api/votingKey";
-import {
-  assertMatchingRoundAuthV2Response,
-  canonicalPayloadV2,
-} from "./roundAuth";
+import { assertMatchingRoundAuthResponse, roundAuthPayload } from "./roundAuth";
 
 // Intentionally fixed at the authorization point: signing must not depend on a
 // network fetch that could fail or change what the operator is authorizing.
@@ -58,9 +55,12 @@ export function normalizeRoundId(value: string | undefined): string | null {
   }
 }
 
+// validateEaPK accepts a 32-byte Pallas (suite 0) or 67-byte P-521 (suite 1)
+// round key.
 export function validateEaPK(value: string): boolean {
   try {
-    return base64ToBytes(value.trim()).length === 32;
+    const length = base64ToBytes(value.trim()).length;
+    return length === 32 || length === 67;
   } catch {
     return false;
   }
@@ -77,15 +77,11 @@ export async function buildSignedRoundEntry(
   eaPkB64: string,
   key: votingKey.VotingKeyInfo
 ): Promise<SignedRoundEntry> {
-  const expectedPayload = canonicalPayloadV2(
-    roundIdHex,
-    eaPkB64,
-    AUTHORIZATION_PIR_LAYOUT
-  );
+  const expected = roundAuthPayload(roundIdHex, eaPkB64, AUTHORIZATION_PIR_LAYOUT);
   const expectedResponse: chainApi.AttestRoundEntryResponse = {
-    canonical_payload_b64: bytesToBase64(expectedPayload),
-    signed_payload_hash: await sha256Hex(expectedPayload),
-    auth_version: 2,
+    canonical_payload_b64: bytesToBase64(expected.payload),
+    signed_payload_hash: await sha256Hex(expected.payload),
+    auth_version: expected.authVersion,
   };
   let response = expectedResponse;
   let usedLocalFallback = false;
@@ -93,16 +89,18 @@ export async function buildSignedRoundEntry(
     response = await chainApi.attestRoundEntry({
       round_id: roundIdHex,
       ea_pk: eaPkB64,
-      auth_version: 2,
+      auth_version: expected.authVersion,
+      crypto_suite: expected.cryptoSuite,
       pir_layout: AUTHORIZATION_PIR_LAYOUT,
     });
-    assertMatchingRoundAuthV2Response(
+    assertMatchingRoundAuthResponse(
       response,
+      expected.authVersion,
       expectedResponse.canonical_payload_b64,
       expectedResponse.signed_payload_hash
     );
   } catch {
-    // Local fallback builds the same round- and layout-bound v2 preimage;
+    // Local fallback builds the same round- and layout-bound preimage;
     // it must never downgrade to the legacy raw-ea_pk (v1) payload.
     response = expectedResponse;
     usedLocalFallback = true;
@@ -113,7 +111,8 @@ export async function buildSignedRoundEntry(
   );
   return {
     entry: {
-      auth_version: 2,
+      auth_version: expected.authVersion,
+      ...(expected.cryptoSuite ? { crypto_suite: expected.cryptoSuite } : {}),
       ea_pk: eaPkB64,
       signatures: [
         {

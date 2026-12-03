@@ -1,10 +1,12 @@
 package votingconfig
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -293,7 +295,7 @@ func TestAuthenticateStatuses(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Authenticate(tt.cfg, trusted, tt.roundID, tt.chainPK); got != tt.want {
+			if got := Authenticate(tt.cfg, trusted, tt.roundID, tt.chainPK[:]); got != tt.want {
 				t.Fatalf("Authenticate() = %s, want %s", got, tt.want)
 			}
 		})
@@ -412,4 +414,57 @@ func withEntry(cfg *SignedConfig, roundID string, update func(RoundEntry) RoundE
 	}
 	clone.Rounds[roundID] = update(clone.Rounds[roundID])
 	return &clone
+}
+
+// TestRoundAuthV3 pins the v3 preimage layout from the wallet contract and
+// checks that a v3 entry verifies, that its suite and ea_pk are bound, and
+// that Authenticate compares the 67-byte chain key.
+func TestRoundAuthV3(t *testing.T) {
+	roundID := strings.Repeat("ab", 32)
+	layout := PIRLayout{PIRDepth: 20, Tier0Layers: 12, Tier1Layers: 8, PolyLen: PolyLen2048}
+	eaPK := append([]byte{0x02}, bytes.Repeat([]byte{0x11}, 66)...)
+
+	payload, err := CanonicalPayloadV3(roundID, CryptoSuiteP521, eaPK, layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []byte(DomainTagV3)
+	want = append(want, bytes.Repeat([]byte{0xab}, 32)...)
+	want = append(want, 1, 0, 0, 0, 67, 0, 0, 0)
+	want = append(want, eaPK...)
+	want = append(want, 20, 0, 0, 0, 12, 0, 0, 0, 8, 0, 0, 0, 0, 8, 0, 0)
+	if !bytes.Equal(payload, want) {
+		t.Fatalf("v3 preimage mismatch:\n got %x\nwant %x", payload, want)
+	}
+	if len(DomainTagV3) != 33 {
+		t.Fatalf("DomainTagV3 is %d bytes, contract says 33", len(DomainTagV3))
+	}
+
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, suite, err := NewEntryVersion(eaPK)
+	if err != nil || version != AuthVersionV3 || suite != CryptoSuiteP521 {
+		t.Fatalf("NewEntryVersion = %d, %d, %v", version, suite, err)
+	}
+	entry := RoundEntry{
+		AuthVersion: version,
+		CryptoSuite: suite,
+		EaPK:        base64.StdEncoding.EncodeToString(eaPK),
+		Signatures:  []Signature{{KeyID: "k", Alg: AlgEd25519, Sig: base64.StdEncoding.EncodeToString(ed25519.Sign(priv, payload))}},
+	}
+	trusted := []TrustedKey{{KeyID: "k", Alg: AlgEd25519, Pubkey: base64.StdEncoding.EncodeToString(pub)}}
+	cfg := &SignedConfig{PIRLayout: layout, Rounds: map[string]RoundEntry{roundID: entry}}
+	if got := Authenticate(cfg, trusted, roundID, eaPK); got != AuthAuthenticated {
+		t.Fatalf("Authenticate = %s", got)
+	}
+	if got := Authenticate(cfg, trusted, roundID, eaPK[:32]); got != AuthEaPKMismatch {
+		t.Fatalf("Authenticate with a Pallas-sized key = %s", got)
+	}
+	tampered := entry
+	tampered.CryptoSuite = 0
+	if VerifyEntrySignatures(roundID, tampered, trusted, layout) {
+		t.Fatal("v3 entry without crypto_suite verified")
+	}
 }

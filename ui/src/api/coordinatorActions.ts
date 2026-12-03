@@ -459,6 +459,7 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
   let description = "";
   let title = "";
   let discussionURL = "";
+  let cryptoSuite = 0;
   while (!reader.eof()) {
     const field = reader.readField();
     if (!field) break;
@@ -507,6 +508,10 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
         expectWire(field, 2, "discussion_url");
         discussionURL = reader.readString();
         break;
+      case 12:
+        expectWire(field, 0, "crypto_suite");
+        cryptoSuite = reader.readVarint();
+        break;
       default:
         reader.skip(field.wireType);
     }
@@ -517,6 +522,7 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
       detail("Title", title),
       detail("Description", description),
       detail("Discussion URL", discussionURL),
+      ...(cryptoSuite !== 0 ? [detail("Crypto suite", cryptoSuite === 1 ? "1 (P-521 tally)" : String(cryptoSuite))] : []),
       detail("Snapshot height", snapshotHeight),
       detail("Vote end time", formatUnix(voteEndTime)),
       detail("Proposals", describeProposals(proposals)),
@@ -530,6 +536,7 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
       title,
       description,
       discussion_url: discussionURL,
+      ...(cryptoSuite !== 0 ? { crypto_suite: cryptoSuite } : {}),
       snapshot_height: snapshotHeight,
       vote_end_time: voteEndTime,
       proposals: proposals.map((proposal) => ({

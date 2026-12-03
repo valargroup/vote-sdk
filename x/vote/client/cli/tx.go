@@ -16,6 +16,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/client/tx"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	"github.com/valargroup/vote-sdk/x/vote/types"
@@ -36,6 +37,8 @@ func GetTxCmd() *cobra.Command {
 		// Ceremony commands — require standard Cosmos SDK signing by a validator.
 		CmdRegisterPallasKey(),
 		CmdRotatePallasKey(),
+		CmdRegisterP521Key(),
+		CmdRotateP521Key(),
 		CmdCreateValidatorWithPallasKey(),
 		// Coordinator commands — proposal/approval flow for gated actions.
 		CmdUpdateVoteManagers(),
@@ -248,6 +251,51 @@ Example:
 		},
 	}
 
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+// CmdRegisterP521Key broadcasts MsgRegisterP521Key with <home>/p521.pk.
+func CmdRegisterP521Key() *cobra.Command {
+	return p521KeyCmd("register-p521-key", "Register a P-521 public key for suite 1 ceremonies",
+		func(creator string, pk []byte) sdk.Msg {
+			return &types.MsgRegisterP521Key{Creator: creator, P521Pk: pk}
+		})
+}
+
+// CmdRotateP521Key broadcasts MsgRotateP521Key with <home>/p521.pk. The
+// validator must not be in a pending round's ceremony.
+func CmdRotateP521Key() *cobra.Command {
+	return p521KeyCmd("rotate-p521-key", "Replace the registered P-521 public key with <home>/p521.pk",
+		func(creator string, pk []byte) sdk.Msg {
+			return &types.MsgRotateP521Key{Creator: creator, NewP521Pk: pk}
+		})
+}
+
+// p521KeyCmd builds a validator command that signs build(--from, <home>/p521.pk),
+// the key 'svoted p521-keygen' writes.
+func p521KeyCmd(use, short string, build func(creator string, pk []byte) sdk.Msg) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   use,
+		Short: short,
+		Long: short + `.
+
+The public key is read from <home>/p521.pk (written by 'svoted p521-keygen').
+The --from key must correspond to a bonded validator.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			pkPath := filepath.Join(clientCtx.HomeDir, "p521.pk")
+			pk, err := os.ReadFile(pkPath)
+			if err != nil {
+				return fmt.Errorf("reading p521.pk from %s: %w", pkPath, err)
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), build(clientCtx.GetFromAddress().String(), pk))
+		},
+	}
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }
@@ -582,6 +630,7 @@ Example:
 				NcRoot            string `json:"nc_root"`
 				Description       string `json:"description"`
 				Title             string `json:"title"`
+				CryptoSuite       uint32 `json:"crypto_suite"`
 				Proposals         []struct {
 					Id          uint32 `json:"id"`
 					Title       string `json:"title"`
@@ -655,6 +704,7 @@ Example:
 				Proposals:         proposals,
 				Description:       input.Description,
 				Title:             input.Title,
+				CryptoSuite:       input.CryptoSuite,
 			}
 
 			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)

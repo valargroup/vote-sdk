@@ -406,6 +406,8 @@ export interface CreateVotingSessionValue {
   description: string;
   title: string;
   discussionURL: string;
+  // 1 for a suite 1 (P-521 tally) round; 0 is the historical suite.
+  cryptoSuite: number;
 }
 
 // message MsgCreateVotingSession { ... } — see sdk/proto/svote/v1/tx.proto
@@ -427,6 +429,7 @@ const MsgCreateVotingSessionProto = {
     if (m.description !== "")          writer.uint32(74).string(m.description);          // 9 string
     if (m.title !== "")                writer.uint32(82).string(m.title);                // 10 string
     if (m.discussionURL !== "")        writer.uint32(90).string(m.discussionURL);        // 11 string
+    if (m.cryptoSuite !== 0)           writer.uint32(96).uint32(m.cryptoSuite);          // 12 uint32
     return writer;
   },
   decode(): CreateVotingSessionValue {
@@ -445,6 +448,7 @@ const MsgCreateVotingSessionProto = {
       description: object.description ?? "",
       title: object.title ?? "",
       discussionURL: object.discussionURL ?? "",
+      cryptoSuite: object.cryptoSuite ?? 0,
     };
   },
 };
@@ -963,9 +967,11 @@ export async function createVotingSession(
 
   const [account] = await signer.getAccounts();
 
-  // Fetch real snapshot data (nc_root, nullifier_imt_root, blockhash).
-  const [snapshot] = await Promise.all([
+  // Fetch real snapshot data (nc_root, nullifier_imt_root, blockhash) and
+  // the suite the chain requires for new rounds.
+  const [snapshot, cryptoSuite] = await Promise.all([
     fetchSnapshotData(apiBase, params.snapshotHeight),
+    fetchRequiredCryptoSuite(apiBase),
   ]);
   const proposalsHash = computeProposalsHash(params.proposals);
 
@@ -985,8 +991,24 @@ export async function createVotingSession(
       description: params.description,
       title: params.title,
       discussionURL: params.discussionURL,
+      cryptoSuite,
     } satisfies CreateVotingSessionValue),
   );
+}
+
+/**
+ * Returns the crypto suite a round created now must use: suite 1 once the
+ * chain reports a suite 1 activation height, suite 0 before. The activation
+ * height is set by the upgrade at the height it runs, so it is never in the
+ * future here.
+ */
+async function fetchRequiredCryptoSuite(apiBase: string): Promise<number> {
+  const resp = await fetch(`${apiBase}/shielded-vote/v1/protocol-capabilities`);
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch protocol capabilities: HTTP ${resp.status}`);
+  }
+  const data: { suite1_activation_height?: string | number } = await resp.json();
+  return Number(data.suite1_activation_height ?? 0) > 0 ? 1 : 0;
 }
 
 /**

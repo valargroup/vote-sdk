@@ -682,7 +682,8 @@ export interface AttestRoundEntryResponse {
 export async function attestRoundEntry(input: {
   round_id: string;
   ea_pk: string;
-  auth_version: 2;
+  auth_version: 2 | 3;
+  crypto_suite?: number;
   pir_layout: PirLayout;
 }): Promise<AttestRoundEntryResponse> {
   return fetchJson<AttestRoundEntryResponse>("/api/sign-config-entry", {
@@ -699,7 +700,8 @@ export interface ConfigRoundSignature {
 }
 
 export interface ConfigRoundEntry {
-  auth_version: 2;
+  auth_version: 2 | 3;
+  crypto_suite?: number;
   ea_pk: string;
   signatures: ConfigRoundSignature[];
 }

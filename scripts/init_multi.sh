@@ -355,6 +355,13 @@ $BINARY genesis collect-gentxs --home "$HOME_VAL1"
 $BINARY pallas-keygen --home "$HOME_VAL1"
 VAL1_PALLAS_PK_B64=$(base64 < "$HOME_VAL1/pallas.pk" | tr -d '\n')
 
+# Seed val1's P-521 key for suite 1 ceremonies (see init.sh for
+# SVOTE_SUITE1_ACTIVATION_HEIGHT). Later validators register theirs with
+# 'svoted tx vote register-p521-key' once bonded.
+$BINARY p521-keygen --home "$HOME_VAL1"
+VAL1_P521_PK_B64=$(base64 < "$HOME_VAL1/p521.pk" | tr -d '\n')
+SUITE1_ACTIVATION_HEIGHT="${SVOTE_SUITE1_ACTIVATION_HEIGHT:-0}"
+
 # Build the vote_manager_addresses JSON array for the genesis patch.
 VOTE_MANAGER_JSON=$(printf '%s\n' "${VOTE_MANAGER_ADDRS[@]}" | jq -R . | jq -s .)
 
@@ -365,9 +372,13 @@ VOTE_MANAGER_JSON=$(printf '%s\n' "${VOTE_MANAGER_ADDRS[@]}" | jq -R . | jq -s .
 # mirrors Osmosis's wall-clock window adjusted for svoted's observed block time.
 jq --argjson vms "$VOTE_MANAGER_JSON" \
   --arg validator "$VAL1_VALOPER" \
-  --arg pallasPk "$VAL1_PALLAS_PK_B64" '
+  --arg pallasPk "$VAL1_PALLAS_PK_B64" \
+  --arg p521Pk "$VAL1_P521_PK_B64" \
+  --argjson suite1Height "$SUITE1_ACTIVATION_HEIGHT" '
   .app_state.vote.vote_manager_addresses = $vms
   | .app_state.vote.pallas_keys = [{validator_address: $validator, pallas_pk: $pallasPk}]
+  | .app_state.vote.p521_keys = [{validator_address: $validator, p521_pk: $p521Pk}]
+  | .app_state.vote.suite1_activation_height = $suite1Height
   | .app_state.staking.params.historical_entries = 0
   | .app_state.slashing.params.signed_blocks_window = "72800"
   | .app_state.slashing.params.min_signed_per_window = "0.800000000000000000"
@@ -411,6 +422,7 @@ for i in 2 3; do
 
     # Generate Pallas keypair (EA key is generated per-round by auto-deal).
     $BINARY pallas-keygen --home "$home"
+    $BINARY p521-keygen --home "$home"
 
     # Configure ports.
     configure_config_toml "$home" "${P2P_PORTS[$idx]}" "${RPC_PORTS[$idx]}" "${PPROF_PORTS[$idx]}"

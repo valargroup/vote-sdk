@@ -417,17 +417,13 @@ func validateConfigPRRound(in configPRRoundInput, layout votingconfig.PIRLayout)
 	if err := votingconfig.ValidateRoundID(in.RoundID); err != nil {
 		return fmt.Errorf("round_id must be 64 lowercase hex characters")
 	}
-	// New entries must be auth_version 2: v1 signatures do not bind the round
-	// id and are replayable across rounds.
-	if in.Entry.AuthVersion != votingconfig.AuthVersionV2 {
-		return fmt.Errorf("unsupported auth_version; new entries must use auth_version 2")
+	// New entries must be auth_version 2 (suite 0) or 3 (suite 1): v1
+	// signatures do not bind the round id and are replayable across rounds.
+	if in.Entry.AuthVersion != votingconfig.AuthVersionV2 && in.Entry.AuthVersion != votingconfig.AuthVersionV3 {
+		return fmt.Errorf("unsupported auth_version; new entries must use auth_version 2 or 3")
 	}
 	if in.Entry.EaPK == "" {
 		return fmt.Errorf("entry.ea_pk is required")
-	}
-	eaPKBytes, err := votingconfig.DecodeBase64Fixed(in.Entry.EaPK, 32, "entry.ea_pk")
-	if err != nil {
-		return fmt.Errorf("entry.ea_pk must be base64-encoded 32 bytes")
 	}
 	if len(in.Entry.Signatures) == 0 {
 		return fmt.Errorf("entry.signatures must contain at least one signature")
@@ -443,11 +439,9 @@ func validateConfigPRRound(in configPRRoundInput, layout votingconfig.PIRLayout)
 			return fmt.Errorf("entry.signatures.sig must be base64-encoded 64 bytes")
 		}
 	}
-	var eaPK [32]byte
-	copy(eaPK[:], eaPKBytes)
-	payload, err := votingconfig.CanonicalPayloadV2(in.RoundID, eaPK, layout)
+	payload, err := votingconfig.EntryPayload(in.RoundID, in.Entry, layout)
 	if err != nil {
-		return fmt.Errorf("failed to build canonical payload")
+		return fmt.Errorf("entry does not form a canonical payload: %v", err)
 	}
 	hash := votingconfig.SignedPayloadHash(payload)
 	if in.SignedPayloadHash != hex.EncodeToString(hash[:]) {
@@ -676,15 +670,9 @@ func mergeConfigPREntry(dynamicContent, staticContent []byte, roundID string, en
 }
 
 func resolveConfigPREntrySignatureKeyIDs(roundID string, entry votingconfig.RoundEntry, trusted []votingconfig.TrustedKey, layout votingconfig.PIRLayout) (votingconfig.RoundEntry, error) {
-	entryEaPK, err := votingconfig.DecodeBase64Fixed(entry.EaPK, 32, "entry.ea_pk")
+	payload, err := votingconfig.EntryPayload(roundID, entry, layout)
 	if err != nil {
-		return entry, fmt.Errorf("entry.ea_pk must be base64-encoded 32 bytes")
-	}
-	var eaPK [32]byte
-	copy(eaPK[:], entryEaPK)
-	payload, err := votingconfig.CanonicalPayload(entry.AuthVersion, roundID, eaPK, layout)
-	if err != nil {
-		return entry, fmt.Errorf("failed to build canonical payload")
+		return entry, fmt.Errorf("entry does not form a canonical payload: %v", err)
 	}
 
 	resolved := entry

@@ -250,6 +250,8 @@ jobs:
         run: mise run chain:init-multi
         env:
           VM_PRIVKEYS: ${{ secrets.VM_PRIVKEYS }}
+          # Every round is suite 1 (P-521 tally), which the E2E tests exercise.
+          SVOTE_SUITE1_ACTIVATION_HEIGHT: "1"
       - name: Start 3 validators in background
         run: |
           home="$HOME/.svoted-val1"
@@ -302,7 +304,14 @@ jobs:
           done
           echo "Only ${VALS}/3 validators bonded after 120s"
           exit 1
-      - name: Verify bonded validators have Pallas keys
+      - name: Register P-521 keys for val2 and val3
+        run: |
+          for i in 2 3; do
+            svoted tx vote register-p521-key --from validator --home ~/.svoted-val$i \
+              --keyring-backend test --chain-id svote-1 --node tcp://localhost:26157 --yes
+            sleep 6
+          done
+      - name: Verify bonded validators have Pallas and P-521 keys
         run: |
           set -euo pipefail
           bonded=$(curl -sf "http://localhost:1418/cosmos/staking/v1beta1/validators?status=BOND_STATUS_BONDED&pagination.limit=200" \
@@ -317,6 +326,15 @@ jobs:
           fi
           count=$(printf '%s\n' "$bonded" | sed '/^$/d' | wc -l | tr -d ' ')
           echo "All ${count} bonded validators have Pallas keys"
+          registered=$(curl -sf "http://localhost:1418/shielded-vote/v1/p521-keys" \
+            | jq -r '.validators[].validator_address' | sort)
+          missing=$(comm -23 <(printf '%s\n' "$bonded") <(printf '%s\n' "$registered"))
+          if [ -n "$missing" ]; then
+            echo "Bonded validators missing P-521 keys:"
+            printf '%s\n' "$missing"
+            exit 1
+          fi
+          echo "All ${count} bonded validators have P-521 keys"
       - name: Smoke test admin UI and API
         run: |
           echo "Checking UI is served..."
