@@ -124,7 +124,20 @@ func (k *Keeper) InitGenesis(kvStore store.KVStore, genesis *types.GenesisState)
 		}
 	}
 
-	// Restore tally accumulators (raw ElGamal ciphertexts).
+	// Restore the P-521 key registry and the suite 1 activation height.
+	for _, key := range genesis.P521Keys {
+		if err := k.SetP521Key(kvStore, key); err != nil {
+			return err
+		}
+	}
+	if genesis.Suite1ActivationHeight != 0 {
+		if err := k.SetSuite1ActivationHeight(kvStore, genesis.Suite1ActivationHeight); err != nil {
+			return err
+		}
+	}
+
+	// Restore tally accumulators as stored: suite 0 ElGamal ciphertexts or
+	// suite 1 p521.MarshalAccumulator encodings.
 	for _, acc := range genesis.TallyAccumulators {
 		key, err := types.TallyKey(acc.RoundId, acc.ProposalId, acc.VoteDecision)
 		if err != nil {
@@ -261,6 +274,17 @@ func (k *Keeper) ExportGenesis(kvStore store.KVStore) (*types.GenesisState, erro
 		return false
 	}); err != nil {
 		return nil, fmt.Errorf("export pallas keys: %w", err)
+	}
+
+	// P-521 key registry (0x1A prefix) and suite 1 activation height.
+	if err := k.IterateAllP521Keys(kvStore, func(key *types.ValidatorP521Key) bool {
+		gs.P521Keys = append(gs.P521Keys, key)
+		return false
+	}); err != nil {
+		return nil, fmt.Errorf("export p521 keys: %w", err)
+	}
+	if gs.Suite1ActivationHeight, err = k.GetSuite1ActivationHeight(kvStore); err != nil {
+		return nil, fmt.Errorf("export suite 1 activation height: %w", err)
 	}
 
 	// Tally accumulators (0x05 prefix).

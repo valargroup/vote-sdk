@@ -62,6 +62,7 @@ func (h *Handler) RegisterQueryRoutes(router *mux.Router, clientCtx client.Conte
 	router.Handle("/shielded-vote/v1/vote-summary/{round_id}", trace(http.HandlerFunc(qh.handleVoteSummary))).Methods("GET")
 	router.Handle("/shielded-vote/v1/ceremony", trace(http.HandlerFunc(qh.handleCeremonyState))).Methods("GET")
 	router.Handle("/shielded-vote/v1/pallas-keys", trace(http.HandlerFunc(qh.handlePallasKeys))).Methods("GET")
+	router.Handle("/shielded-vote/v1/p521-keys", trace(http.HandlerFunc(qh.handleP521Keys))).Methods("GET")
 	router.Handle("/shielded-vote/v1/vote-managers", trace(http.HandlerFunc(qh.handleVoteManagers))).Methods("GET")
 	router.Handle("/shielded-vote/v1/coordinator-actions", trace(http.HandlerFunc(qh.handlePendingCoordinatorActions))).Methods("GET")
 	router.Handle("/shielded-vote/v1/coordinator-actions/{id}", trace(http.HandlerFunc(qh.handleCoordinatorAction))).Methods("GET")
@@ -314,6 +315,15 @@ func (qh *queryHandler) handlePallasKeys(w http.ResponseWriter, _ *http.Request)
 		return
 	}
 
+	writeProtoJSON(w, resp)
+}
+
+func (qh *queryHandler) handleP521Keys(w http.ResponseWriter, _ *http.Request) {
+	resp := &types.QueryP521KeysResponse{}
+	if err := qh.abciQuery("/svote.v1.Query/P521Keys", &types.QueryP521KeysRequest{}, resp); err != nil {
+		writeQueryError(w, err)
+		return
+	}
 	writeProtoJSON(w, resp)
 }
 

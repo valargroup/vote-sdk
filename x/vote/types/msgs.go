@@ -42,6 +42,9 @@ func (msg *MsgCreateVotingSession) ValidateBasic() error {
 	if len(msg.NcRoot) != 32 {
 		return fmt.Errorf("%w: nc_root must be 32 bytes, got %d", ErrInvalidField, len(msg.NcRoot))
 	}
+	if err := validateCryptoSuite(msg.CryptoSuite); err != nil {
+		return err
+	}
 	if len(msg.Proposals) == 0 || len(msg.Proposals) > MaxProposals {
 		return fmt.Errorf("%w: proposals count must be between 1 and %d, got %d", ErrInvalidField, MaxProposals, len(msg.Proposals))
 	}

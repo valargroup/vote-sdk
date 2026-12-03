@@ -66,8 +66,20 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		return nil, fmt.Errorf("%w: another round ceremony is already in progress", types.ErrCeremonySessionActive)
 	}
 
-	// Snapshot eligible validators (bonded + have Pallas PK).
-	eligible, err := ms.k.GetEligibleValidators(goCtx, kvStore)
+	// The suite is checked when the creation executes, not when it was
+	// proposed, so a coordinator action approved after the activation height
+	// must carry suite 1.
+	requiredSuite, err := ms.k.RequiredCryptoSuite(kvStore, createdAtHeight)
+	if err != nil {
+		return nil, err
+	}
+	if msg.CryptoSuite != requiredSuite {
+		return nil, fmt.Errorf("%w: rounds created at height %d must use crypto_suite %d, got %d",
+			types.ErrCryptoSuiteMismatch, createdAtHeight, requiredSuite, msg.CryptoSuite)
+	}
+
+	// Snapshot eligible validators (bonded + a registered key of the round's suite).
+	eligible, err := ms.k.GetEligibleValidatorsForSuite(goCtx, kvStore, msg.CryptoSuite)
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +88,8 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		return nil, err
 	}
 	if uint32(len(eligible)) < minVal {
-		return nil, fmt.Errorf("%w: at least %d validators with registered Pallas keys required, got %d",
-			types.ErrInsufficientValidators, minVal, len(eligible))
+		return nil, fmt.Errorf("%w: at least %d validators with registered suite %d keys required, got %d",
+			types.ErrInsufficientValidators, minVal, msg.CryptoSuite, len(eligible))
 	}
 
 	// Assign each validator their immutable 1-based Shamir evaluation point
@@ -120,6 +132,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		CeremonyValidators:   ceremonyValidators,
 		CeremonyPhaseStart:   uint64(ctx.BlockTime().Unix()),
 		CeremonyPhaseTimeout: types.DefaultContributionTimeout,
+		CryptoSuite:          msg.CryptoSuite,
 	}
 
 	AppendCeremonyLog(round, uint64(ctx.BlockHeight()),
@@ -133,6 +146,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		types.EventTypeCreateVotingSession,
 		sdk.NewAttribute(types.AttributeKeyRoundID, fmt.Sprintf("%x", roundID)),
 		sdk.NewAttribute(types.AttributeKeyCreator, msg.Creator),
+		sdk.NewAttribute(types.AttributeKeyCryptoSuite, strconv.FormatUint(uint64(msg.CryptoSuite), 10)),
 	))
 
 	return &types.MsgCreateVotingSessionResponse{VoteRoundId: roundID}, nil

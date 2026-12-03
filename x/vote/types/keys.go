@@ -205,6 +205,18 @@ var (
 	// NextCoordinatorActionIDKey stores the next allocated coordinator action ID:
 	//   single key -> big-endian uint64. IDs start at 1.
 	NextCoordinatorActionIDKey = []byte{0x19}
+
+	// P521KeyPrefix stores the global P-521 PK registry for suite 1 ceremonies:
+	//   0x1A || valoper_address_bytes -> ValidatorP521Key (protobuf)
+	P521KeyPrefix = []byte{0x1A}
+
+	// p521KeyReverseLookupPrefix enforces cross-validator P-521 PK uniqueness:
+	//   0x1B || pk_bytes -> valoper_address_bytes
+	p521KeyReverseLookupPrefix = []byte{0x1B}
+
+	// Suite1ActivationHeightKey stores the height from which created rounds
+	// must be suite 1: single key -> uint64 big-endian. Absent means inactive.
+	Suite1ActivationHeightKey = []byte{0x1C}
 )
 
 // NullifierKey returns the store key for a nullifier scoped by type and round.
@@ -527,6 +539,18 @@ func PallasKeyReverseLookupKey(pk []byte) []byte {
 	copy(key, PallasKeyReverseLookupPrefix)
 	copy(key[len(PallasKeyReverseLookupPrefix):], pk)
 	return key
+}
+
+// P521KeyKey returns the store key for a validator's registered P-521 PK.
+// Format: 0x1A || valoper_address_bytes
+func P521KeyKey(valoperAddr string) []byte {
+	return append(append([]byte{}, P521KeyPrefix...), valoperAddr...)
+}
+
+// P521KeyReverseLookupKey returns the store key for the P-521 PK -> validator
+// reverse index. Format: 0x1B || pk_bytes
+func P521KeyReverseLookupKey(pk []byte) []byte {
+	return append(append([]byte{}, p521KeyReverseLookupPrefix...), pk...)
 }
 
 // ShardKey returns the store key for a vote commitment tree shard.
