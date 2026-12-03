@@ -8,6 +8,20 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- Add suite 1 rounds, which keep Pallas share commitments but encrypt shares
+  and run the ceremony and tally on P-521. The `v1.8.0` upgrade sets the
+  activation height: every round created from then on must set
+  `MsgCreateVotingSession.crypto_suite = 1`, including coordinator actions
+  approved later. Validators register a P-521 key with `svoted p521-keygen`
+  and `svoted tx vote register-p521-key` (secret key at `vote.p521_sk_path`,
+  default `p521.sk` next to the Pallas key). Suite 1 casts carry
+  `ea_pk_digest`, bound into the cast sighash; suite 1 reveals carry
+  `p521_ciphertext`, `share_commitment` and `bridge_proof`; the helper takes
+  `p521_share` (wire v2) and verifies the bridge before acknowledging; round
+  authorization `auth_version: 3` signs the 67-byte P-521 `ea_pk`.
+  Validators now warm verifier-only Halo2 keys for both suites. Suite 0
+  rounds are unchanged. See [docs/suite1-p521-tally.md](docs/suite1-p521-tally.md).
+
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket
   sizes.
