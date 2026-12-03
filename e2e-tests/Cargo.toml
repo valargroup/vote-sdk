@@ -8,11 +8,22 @@ description = "Rust E2E API tests for Shielded-Vote voting flow (replaces TypeSc
 # Keep the independent E2E graph on the upstream backend.
 shielded-vote-circuits = { path = "../circuits", default-features = false, features = ["upstream"] }
 
-orchard = { version = "0.15", features = ["unstable-voting-circuits"] }
-voting-circuits = { version = "=0.12.0", default-features = false, features = ["lrz"] }
-vote-commitment-tree = { version = "=0.6.1", default-features = false, features = ["lrz"] }
-vote-commitment-tree-client = { version = "=0.8.1", default-features = false, features = ["http", "lrz"] }
-zcash_voting = { version = "=4.0.0-rc.1", default-features = false, features = ["lrz"] }
+voting-crypto-deps = { version = "=0.5.0", default-features = false, features = ["lrz"] }
+voting-circuits = { version = "=0.15.0", default-features = false, features = ["lrz"] }
+vote-commitment-tree = { version = "=0.9.0", default-features = false, features = ["lrz"] }
+vote-commitment-tree-client = { version = "=0.11.0", default-features = false, features = ["http", "lrz"] }
+zcash_voting = { version = "=5.4.0", default-features = false, features = ["lrz"] }
+
+# The upstream (LRZ) crypto family selected by voting-crypto-deps' `lrz`
+# feature, named directly so the tests use the same types.
+orchard = { version = "0.16", features = ["circuit", "unstable-voting-circuits"] }
+pasta_curves = "0.6"
+ff = "0.14"
+group = "0.14"
+halo2_gadgets = { version = "0.6", default-features = false }
+
+# The wallet database the zcash_voting path writes delegation state into.
+rusqlite = "0.37"
 
 # HTTP and JSON
 reqwest = { version = "0.12", features = ["blocking", "json"] }
@@ -23,33 +34,27 @@ serde_json = "1"
 base64 = "0.22"
 hex = "0.4"
 
-# Round ID derivation (Poseidon hash)
-halo2_gadgets = "=0.5.0"
-
 # Blake2b (used by the voter throughput fixture)
 blake2b_simd = "1"
-
-# ElGamal on Pallas
-pasta_curves = "0.5"
-ff = "0.13"
-group = "0.13"
 
 # ECIES encryption (matching Go's sdk/crypto/ecies)
 sha2 = "0.10"
 chacha20poly1305 = "0.10"
 
-# RNG
-rand = "0.8"
-rand_core = "0.6"
-
-# Delegation setup (Merkle tree)
-incrementalmerkletree = "0.8"
-
 [dev-dependencies]
-rand = "0.8"
-rand_chacha = "0.3"
-reddsa = "0.5"
-zcash_keys = { version = "0.16.1", features = ["orchard"] }
-zip32 = "0.2.1"
+rand_chacha = "0.10"
+reddsa = "0.6"
 
 [workspace]
+
+# Suite 1 (P-521 tally) circuits and the suite 1 wallet are not released yet.
+# Patch each crate family to one unreleased revision: the circuits branch
+# (as circuits/Cargo.toml does) and the zcash_voting workspace, whose
+# commitment-tree crates come from the same revision so there is one copy of
+# each.
+[patch.crates-io]
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "07f36ad7722ba4809ab64dea49590929afcfd6c1" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "07f36ad7722ba4809ab64dea49590929afcfd6c1" }
+zcash_voting = { git = "https://github.com/valargroup/zcash_voting", rev = "043a3d008bcd9bed74a59d66f222a14c6aa41fd3" }
+vote-commitment-tree = { git = "https://github.com/valargroup/zcash_voting", rev = "043a3d008bcd9bed74a59d66f222a14c6aa41fd3" }
+vote-commitment-tree-client = { git = "https://github.com/valargroup/zcash_voting", rev = "043a3d008bcd9bed74a59d66f222a14c6aa41fd3" }

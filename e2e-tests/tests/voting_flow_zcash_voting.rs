@@ -1,794 +1,309 @@
-//! E2E test exercising the full voting flow: VotingDb → TreeClient →
-//! real ZKP #2 → cast-vote → helper (ZKP #3) → tally → finalize.
+//! E2E test of a suite 1 (P-521 tally) round through the zcash_voting wallet
+//! library: ceremony → delegation (ZKP #1) → tree sync → ZKP2' casts in single
+//! and batch form plus a last-moment single-share vote → helper wire v2
+//! (bridge checks, ZKP3', reveal) → threshold tally → finalize.
 //!
-//! Validates that the full library stack works: DB persistence of delegation
-//! data, HTTP tree sync, witness generation, and proof generation all through
-//! the zcash_voting / vote-commitment-tree-client APIs.
+//! Each voter is its own wallet database driven through the public API, so
+//! the chain checks the wallet's proofs, bridges and `ea_pk_digest`-bound
+//! signatures, and the helper accepts and reveals the wallet's shares.
 //!
-//! Share payloads are sent to the helper (integrated into svoted), which
-//! generates ZKP #3 and submits reveal-share TXs to the chain.
+//! Requires a chain whose new rounds are suite 1
+//! (`SVOTE_SUITE1_ACTIVATION_HEIGHT=1`) with every validator's P-521 key
+//! registered, and the helper enabled.
 
-use base64::Engine;
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use e2e_tests::{
     api::{
-        self, broadcast_cosmos_msg, commitment_tree_next_index, default_cosmos_tx_config, get_json,
-        get_round, helper_server_url, import_first_vote_manager_key, post_helper_json,
-        post_json_accept_committed, tally_has_proposal, wait_for_create_round_id,
-        wait_for_round_status, FIRST_VOTE_MANAGER_KEY_NAME, SESSION_STATUS_ACTIVE,
-        SESSION_STATUS_FINALIZED, SESSION_STATUS_TALLYING,
+        self, accepted_tx_hash, create_round_via_coordinator, get_round, helper_server_url,
+        leaf_indices, post_helper_json, post_json, tally_results, wait_for_round_status,
+        SESSION_STATUS_ACTIVE, SESSION_STATUS_FINALIZED, SESSION_STATUS_TALLYING,
     },
-    payloads::{
-        cast_vote_payload_real, coordinator_action_proposal_payload, create_voting_session_payload,
-        delegate_vote_payload, helper_share_payload,
-    },
-    setup::prepare_delegation_bundle_for_hotkey,
+    payloads::delegate_vote_payload,
+    setup::prepare_hotkey_delegations,
     tree_transport::ReqwestTreeTransport,
+    wallet::{van_witness, Voter},
 };
-use ff::PrimeField;
-use group::{Curve, GroupEncoding};
-use pasta_curves::{arithmetic::CurveAffine, pallas};
+use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use vote_commitment_tree::TreeClient;
 use vote_commitment_tree_client::http_sync_api::HttpTreeSyncApi;
-use zcash_voting::vote::{commit as commit_vote, DraftVote, VanWitness, VoteSigner};
-use zcash_voting::{Network, NoopProgressReporter, VotingHotkey, VotingRoundParams};
+use zcash_voting::vote::{commit_atomic_vote_batch, CommittedVote};
+use zcash_voting::wire::{DraftVote, VoteCommitmentWire};
+use zcash_voting::{NoopProgressReporter, VotingHotkey, BALLOT_DIVISOR};
 
-const BLOCK_WAIT_MS: u64 = 6000;
+const P521_KEY_BYTES: usize = 67;
 
 fn log_step(step: &str, msg: &str) {
-    eprintln!("[E2E-lib] {}: {}", step, msg);
+    eprintln!("[E2E-suite1] {}: {}", step, msg);
 }
 
-fn block_wait() {
-    std::thread::sleep(std::time::Duration::from_millis(BLOCK_WAIT_MS));
-}
-
-/// E2E test: delegation → tree sync → ZKP #2 → cast-vote → helper server → tally,
-/// all through the zcash_voting VotingDb + vote-commitment-tree-client path.
-#[test]
-#[ignore = "requires running chain + helper server"]
-fn voting_flow_zcash_voting_path() {
-    let hotkey = VotingHotkey::from_stored_secret(&[0x42; 64], Network::Testnet)
-        .expect("reconstruct voting hotkey");
-
-    // ---- Step 0: Ensure Pallas key registered + import vote manager key ----
-    e2e_tests::setup::ensure_pallas_key_registered();
-    log_step("Step 0", "importing vote manager key into keyring...");
-    let config = default_cosmos_tx_config();
-    let vote_manager_address = import_first_vote_manager_key(&config.home_dir);
-    log_step(
-        "Step 0",
-        &format!("vote manager address: {}", vote_manager_address),
-    );
-
-    // The proof must be built after the create tx emits the round ID.
-    log_step("Setup", "preparing typed-hotkey delegation inputs...");
-    let vote_end = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs()
-        + 300;
-    let (prepared_delegation, session_fields) =
-        prepare_delegation_bundle_for_hotkey(&hotkey, Some(vote_end))
-            .expect("prepare_delegation_bundle_for_hotkey");
-    log_step("Setup", "delegation inputs ready");
-
-    // Save fields we need for DB before session_fields is consumed
-    let fields_for_db = session_fields.clone();
-    let (mut body, _, _) =
-        create_voting_session_payload(&vote_manager_address, 120, Some(session_fields));
-
-    // ---- Step 1: Create voting session ----
-    log_step("Step 1", "propose create voting session coordinator action");
-    body = coordinator_action_proposal_payload(
-        &vote_manager_address,
-        body,
-        "/svote.v1.MsgCreateVotingSession",
-    );
-    let vm_config = e2e_tests::api::CosmosTxConfig {
-        key_name: FIRST_VOTE_MANAGER_KEY_NAME.to_string(),
-        home_dir: config.home_dir.clone(),
-        chain_id: config.chain_id.clone(),
-        node_url: config.node_url.clone(),
-    };
-    let (status, json) =
-        broadcast_cosmos_msg(&body, &vm_config).expect("broadcast create-voting-session");
-    assert_eq!(
-        status, 200,
-        "create session: HTTP {}, body={:?}",
-        status, json
-    );
-    assert_eq!(
-        json.get("code").and_then(|c| c.as_i64()).unwrap_or(-1),
-        0,
-        "create session rejected: {:?}",
-        json.get("log")
-    );
-    let round_id_hex = wait_for_create_round_id(&json).expect("create tx should emit round_id");
-    let round_id = hex::decode(&round_id_hex).expect("round_id should be hex");
-
-    log_step(
-        "Step 1c",
-        "building delegation bundle for emitted round ID (K=12 proof)...",
-    );
-    let (delegation_bundle, vote_proof_data) = prepared_delegation
-        .build_for_round_id(&round_id)
-        .expect("build delegation bundle for emitted round_id");
-    log_step("Step 1c", "delegation bundle ready");
-
-    // Wait for the round to become ACTIVE. The round starts as PENDING and
-    // transitions to ACTIVE once the per-round ceremony completes (auto-deal +
-    // auto-ack via PrepareProposal, typically 2-3 blocks).
-    log_step(
-        "Step 1b",
-        &format!(
-            "waiting for round {} to become ACTIVE (per-round ceremony)...",
-            &round_id_hex
-        ),
-    );
-    wait_for_round_status(&round_id_hex, SESSION_STATUS_ACTIVE, 180_000, 2_000)
-        .expect("round should become ACTIVE via per-round ceremony");
-
-    // Read the EA public key from the round (auto-generated during ceremony).
-    let ea_pk_bytes =
-        api::get_round_ea_pk(&round_id_hex).expect("ACTIVE round should have ea_pk set");
-    assert_eq!(ea_pk_bytes.len(), 32, "ea_pk must be 32 bytes");
-    log_step(
-        "Step 1b",
-        &format!("ea_pk from round: {}", hex::encode(&ea_pk_bytes)),
-    );
-
-    // Verify DKG fields when multiple validators are present.
-    let round_json = get_round(&round_id_hex).expect("should be able to query ACTIVE round");
-    let threshold = round_json
-        .get("threshold")
-        .and_then(|t| t.as_u64())
-        .unwrap_or(0);
-    let feldman_count = round_json
-        .get("feldmanCommitments")
-        .or_else(|| round_json.get("feldman_commitments"))
-        .and_then(|v| v.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    let n_validators = round_json
-        .get("ceremonyValidators")
-        .or_else(|| round_json.get("ceremony_validators"))
-        .and_then(|v| v.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
-    if n_validators >= 2 {
-        assert!(
-            threshold >= 2,
-            "threshold should be >= 2 for {} validators, got {}",
-            n_validators,
-            threshold
-        );
-        assert_eq!(
-            feldman_count, threshold as usize,
-            "feldman_commitments count should equal threshold (got {}, threshold={})",
-            feldman_count, threshold
-        );
-        log_step(
-            "Step 1b",
-            &format!(
-                "DKG mode: threshold={}, feldman_commitments={}, validators={}",
-                threshold, feldman_count, n_validators
-            ),
-        );
-    } else {
-        log_step(
-            "Step 1b",
-            &format!(
-                "Single-validator mode: threshold={}, validators={}",
-                threshold, n_validators
-            ),
-        );
-    }
-
-    // ---- Step 2: Delegate vote (real ZKP #1) ----
-    // The commitment tree is global across rounds/tests. Capture the current
-    // next_index so we can compute our VAN/VC positions relative to it.
-    let pre_delegate_next_index = commitment_tree_next_index(&round_id_hex).unwrap_or(0);
-    let van_position = pre_delegate_next_index;
-    log_step("Step 2", "delegate vote (ZKP #1)");
-    let deleg_body = delegate_vote_payload(&round_id, &delegation_bundle);
-    let (status, json) =
-        post_json_accept_committed("/shielded-vote/v1/delegate-vote", &deleg_body, || {
-            commitment_tree_next_index(&round_id_hex)
-                .map(|n| n >= pre_delegate_next_index + 1)
-                .unwrap_or(false)
-        })
-        .expect("POST delegate-vote");
-    assert_eq!(
-        status, 200,
-        "delegate-vote: HTTP {}, body={:?}",
-        status, json
-    );
-    assert_eq!(
-        json.get("code").and_then(|c| c.as_i64()).unwrap_or(-1),
-        0,
-        "delegation rejected: {:?}",
-        json.get("log")
-    );
-    block_wait();
-
-    // ---- Step 3: Wait for tree to include this delegation's VAN ----
-    // Only van_cmx is appended to the tree (cmx_new is not included), so this
-    // tx contributes exactly one new leaf at `van_position`.
-    log_step(
-        "Step 3",
-        &format!(
-            "waiting for commitment tree to include VAN at position {}",
-            van_position
-        ),
-    );
-    let mut anchor_height: u32 = 0;
-    for _ in 0..30 {
-        let (status, json) = get_json(&format!(
-            "/shielded-vote/v1/commitment-tree/{}/latest",
-            round_id_hex
-        ))
-        .expect("GET tree latest");
-        assert_eq!(status, 200);
-        if let Some(tree) = json.get("tree") {
-            let h = tree.get("height").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
-            let next_idx = tree.get("next_index").and_then(|x| x.as_u64()).unwrap_or(0);
-            if h > 0 && next_idx >= pre_delegate_next_index + 1 {
-                anchor_height = h;
-                assert!(tree.get("root").is_some());
-                break;
-            }
-        }
-        std::thread::sleep(std::time::Duration::from_secs(2));
-    }
-    assert!(
-        anchor_height > 0,
-        "tree never included delegated VAN leaf after delegation"
-    );
-
-    let tx1_sighash = shielded_vote_circuits::tx1::sighash(&delegation_bundle.tx1_effects)
-        .expect("delegation TX1 effects should be canonical");
-    let create_voting_db = || {
-        let db = zcash_voting::storage::VotingDb::open(":memory:").expect("open VotingDb");
-        db.set_wallet_id("test");
-        db.init_round(
-            Network::Testnet,
-            &VotingRoundParams {
-                vote_round_id: round_id_hex.clone(),
-                snapshot_height: fields_for_db.snapshot_height,
-                ea_pk: ea_pk_bytes.to_vec(),
-                nc_root: fields_for_db.nc_root.to_vec(),
-                nullifier_imt_root: fields_for_db.nullifier_imt_root.to_vec(),
-            },
-            None,
-        )
-        .expect("init_round");
-
-        // Create a single bundle (bundle_index = 0) and store ZKP #2 fields.
-        // Other store_delegation_data fields (rho_signed, alpha, etc.) are only needed
-        // for delegation proof reconstruction, not ZKP #2.
-        {
-            let conn = db.conn();
-            zcash_voting::storage::queries::insert_bundle(&conn, &round_id_hex, "test", 0, &[])
-                .expect("insert_bundle");
-            zcash_voting::storage::queries::store_delegation_data(
-                &conn,
-                &round_id_hex,
-                "test", // wallet_id
-                0,      // bundle_index
-                vote_proof_data.van_comm_rand.to_repr().as_ref(),
-                &[],        // dummy_nullifiers (not needed for ZKP #2)
-                &[0u8; 32], // rho_signed
-                &[],        // padded_cmx
-                &[0u8; 32], // nf_signed
-                &delegation_bundle.cmx_new,
-                &[0u8; 32], // alpha
-                &[0u8; 32], // rseed_signed
-                &[0u8; 32], // rseed_output
-                &delegation_bundle.van_cmx,
-                vote_proof_data.total_note_value,
-                hotkey.address_index(),
-                &[], // padded_note_secrets (not needed for ZKP #2 test)
-                &tx1_sighash,
-                &delegation_bundle.tx1_effects,
-            )
-            .expect("store_delegation_data");
-        }
-
-        // VAN position is global tree index captured before delegation.
-        db.store_van_position(
-            &round_id_hex,
-            0, // bundle_index
-            u32::try_from(van_position).expect("van_position fits in u32"),
-        )
-        .expect("store_van_position");
-        db
-    };
-
-    // ---- Step 4: Create VotingDb and persist delegation data ----
-    log_step("Step 4", "creating VotingDb, persisting delegation data");
-    let db = create_voting_db();
-
-    // ---- Step 5: Sync tree via TreeClient + HttpTreeSyncApi ----
-    log_step("Step 5", "syncing vote commitment tree from chain");
-    let base_url = api::base_url();
-    let mut tree_client = TreeClient::empty();
-    tree_client.mark_position(van_position);
-    let sync_api = HttpTreeSyncApi::new(&base_url, &round_id_hex, Arc::new(ReqwestTreeTransport));
-    tree_client
-        .sync(&sync_api)
-        .expect("TreeClient sync from chain");
-    assert!(
-        tree_client.size() >= van_position + 1,
-        "tree should include VAN leaf after sync"
-    );
-    log_step(
-        "Step 5",
-        &format!(
-            "synced {} leaves, last height {}",
-            tree_client.size(),
-            tree_client.last_synced_height().unwrap_or(0)
-        ),
-    );
-
-    // ---- Step 6: Generate VAN witness ----
-    log_step(
-        "Step 6",
-        &format!("generating VAN witness at position {}", van_position),
-    );
-    let witness = tree_client
-        .witness(van_position, anchor_height)
-        .expect("generate VAN witness");
-    assert_eq!(
-        witness.position(),
-        u32::try_from(van_position).expect("van_position fits in u32")
-    );
-
-    // Verify local root matches on-chain root
-    let local_root = tree_client
-        .root_at_height(anchor_height)
-        .expect("local root at anchor height");
-    {
-        let (status, json) = get_json(&format!(
-            "/shielded-vote/v1/commitment-tree/{}/{}",
-            round_id_hex, anchor_height
-        ))
-        .expect("GET tree at height");
-        assert_eq!(status, 200);
-        let on_chain_root_b64 = json
-            .get("tree")
-            .and_then(|t| t.get("root"))
-            .and_then(|r| r.as_str())
-            .expect("on-chain tree root");
-        let on_chain_root_bytes = base64::engine::general_purpose::STANDARD
-            .decode(on_chain_root_b64)
-            .expect("decode on-chain root");
-        let local_root_bytes = local_root.to_repr();
-        assert_eq!(
-            on_chain_root_bytes.as_slice(),
-            &local_root_bytes[..],
-            "TreeClient root does not match on-chain root"
-        );
-    }
-
-    let auth_path: Vec<Vec<u8>> = witness
-        .auth_path()
-        .iter()
-        .map(|hash| hash.to_bytes().to_vec())
-        .collect();
-    let van_witness = VanWitness::from_wire(
-        &auth_path,
-        u32::try_from(van_position).expect("van_position fits in u32"),
-        anchor_height,
-    )
-    .expect("construct VAN witness");
-    let vc_position = van_position + 2;
-    let draft = DraftVote {
-        proposal_id: 1,
-        choice: 1,
-        num_options: 2,
-        vc_tree_position: vc_position,
-        single_share: false,
-    };
-
-    // ---- Step 7: Build vote commitment through the public API ----
-    log_step("Step 7", "building vote commitment (K=11 proof)...");
-    let bundle = commit_vote(
-        &db,
-        &round_id_hex,
-        0,
-        &draft,
-        &van_witness,
-        VoteSigner::hotkey(&hotkey),
-        &NoopProgressReporter,
-    )
-    .expect("commit vote");
-    log_step("Step 7", "vote commitment built successfully");
-
-    // Verify the bundle looks reasonable
-    assert_eq!(bundle.van_nullifier.len(), 32);
-    assert_eq!(bundle.vote_authority_note_new.len(), 32);
-    assert_eq!(bundle.vote_commitment.len(), 32);
-    assert_eq!(bundle.proposal_id, 1);
-    assert!(!bundle.proof.is_empty());
-    assert_eq!(
-        bundle.encrypted_shares.len(),
-        16,
-        "should have 16 encrypted shares"
-    );
-    assert_eq!(bundle.share_payloads.len(), 16);
-    assert_eq!(bundle.share_payloads[0].shares_hash.len(), 32);
-
-    // ---- Step 7b: Local proof verification (same binary = same VK) ----
-    {
-        log_step("Step 7b", "verifying vote proof locally...");
-        let van_nf: pallas::Base = Option::from(pallas::Base::from_repr(
-            bundle.van_nullifier.as_slice().try_into().unwrap(),
-        ))
-        .expect("van_nullifier");
-        let r_vpk_affine: pallas::Affine =
-            Option::from(pallas::Affine::from_bytes(&bundle.r_vpk)).expect("decompress r_vpk");
-        let r_vpk_coords = r_vpk_affine.coordinates().unwrap();
-        let van_new: pallas::Base = Option::from(pallas::Base::from_repr(
-            bundle
-                .vote_authority_note_new
-                .as_slice()
-                .try_into()
-                .unwrap(),
-        ))
-        .expect("van_new");
-        let vc: pallas::Base = Option::from(pallas::Base::from_repr(
-            bundle.vote_commitment.as_slice().try_into().unwrap(),
-        ))
-        .expect("vote_commitment");
-        // vote_round_id is now a canonical Pallas Fp element (Poseidon hash output).
-        let vri: pallas::Base = Option::from(pallas::Base::from_repr(
-            round_id.as_slice().try_into().unwrap(),
-        ))
-        .expect("vote_round_id not canonical Fp");
-
-        // EA PK coordinates
-        let ea_pk_arr: [u8; 32] = ea_pk_bytes.as_slice().try_into().expect("ea_pk 32 bytes");
-        let ea_pk_point: pallas::Point =
-            Option::from(pallas::Point::from_bytes(&ea_pk_arr)).expect("ea_pk point");
-        let ea_pk_affine = ea_pk_point.to_affine();
-        let ea_coords = ea_pk_affine.coordinates().unwrap();
-
-        let instance = voting_circuits::vote_proof::Instance::from_parts(
-            van_nf,
-            *r_vpk_coords.x(),
-            *r_vpk_coords.y(),
-            van_new,
-            vc,
-            local_root,
-            pallas::Base::from(anchor_height as u64),
-            pallas::Base::from(1u64), // proposal_id
-            vri,
-            *ea_coords.x(),
-            *ea_coords.y(),
-        );
-        voting_circuits::vote_proof::verify_vote_proof(&bundle.proof, &instance)
-            .expect("LOCAL vote proof verification must pass");
-        log_step("Step 7b", "local verification PASSED");
-    }
-
-    // ---- Step 8: Submit cast-vote TX ----
-    log_step("Step 8", "submitting signed cast-vote TX");
-    let cast_body = cast_vote_payload_real(
-        &round_id,
-        anchor_height,
-        &bundle.van_nullifier,
-        &bundle.vote_authority_note_new,
-        &bundle.vote_commitment,
-        1, // proposal_id
-        &bundle.proof,
-        &bundle.r_vpk,
-        &bundle.vote_auth_sig,
-    );
-    let cast_target_next_index = van_position + 3; // delegation leaf + 2 cast leaves
-
-    let (status, json) = {
-        let mut last = None;
-        for attempt in 1..=3 {
-            let result =
-                post_json_accept_committed("/shielded-vote/v1/cast-vote", &cast_body, || {
-                    commitment_tree_next_index(&round_id_hex)
-                        .map(|n| n >= cast_target_next_index)
-                        .unwrap_or(false)
-                })
-                .expect("POST cast-vote");
-            let code = result.1.get("code").and_then(|c| c.as_i64()).unwrap_or(-1);
-            if result.0 == 200 && code == 0 {
-                last = Some(result);
-                break;
-            }
-            eprintln!(
-                "[E2E-lib] Step 8 attempt {}: status={} code={} log={:?}",
-                attempt,
-                result.0,
-                code,
-                result.1.get("log").or(result.1.get("error"))
-            );
-            last = Some(result);
-            if attempt < 3 {
-                block_wait();
-            }
-        }
-        last.expect("cast-vote: 3 attempts")
-    };
-    assert_eq!(status, 200, "cast-vote: HTTP {}, body={:?}", status, json);
-    assert_eq!(
-        json.get("code").and_then(|c| c.as_i64()).unwrap_or(-1),
-        0,
-        "cast-vote rejected: code={:?} log={:?}",
-        json.get("code"),
-        json.get("log").or(json.get("error"))
-    );
-    log_step(
-        "Step 8b",
-        &format!(
-            "waiting for commitment tree to include cast-vote leaves (next_index >= {})",
-            cast_target_next_index
-        ),
-    );
-    let cast_committed = {
-        let mut ok = false;
-        for _ in 0..30 {
-            if commitment_tree_next_index(&round_id_hex)
-                .map(|n| n >= cast_target_next_index)
-                .unwrap_or(false)
-            {
-                ok = true;
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(2));
-        }
-        ok
-    };
-    assert!(
-        cast_committed,
-        "cast-vote leaves never appeared in commitment tree (waited 60s)"
-    );
-
-    // ---- Step 9: Validate share payloads built by the public API ----
-    let payloads = bundle.share_payloads.clone();
-    assert_eq!(payloads.len(), 16, "should have 16 share payloads");
-    let shares_hash = payloads[0].shares_hash.clone();
-    for (i, p) in payloads.iter().enumerate() {
-        assert_eq!(p.shares_hash, shares_hash);
-        assert_eq!(p.proposal_id, 1);
-        assert_eq!(p.vote_decision, 1);
-        assert_eq!(p.tree_position, vc_position);
-        assert_eq!(p.enc_share.share_index, i as u32);
-    }
-    log_step("Step 9", "share payloads built and validated");
-
-    // ---- Step 9b: Verify single_share=true produces valid proof + 1 payload ----
-    // In single-share mode, all voting weight goes into share 0 ([num_ballots, 0, ..., 0])
-    // instead of splitting evenly across 16 shares. The ZKP #2 circuit accepts both.
-    // We can't submit this to chain (same VAN nullifier as above), so use an isolated
-    // DB. The primary DB intentionally retains proposal 1's pending recovery state
-    // because this test broadcasts directly instead of recording SDK confirmation.
-    // The isolated DB lets us verify the proof and payload without creating a
-    // competing pending vote chain in that primary state.
-    log_step(
-        "Step 9b",
-        "building vote commitment with single_share=true (K=11 proof)...",
-    );
-    let single_share_db = create_voting_db();
-    let single_draft = DraftVote {
-        proposal_id: 2,
-        choice: 1,
-        num_options: 2,
-        vc_tree_position: vc_position,
-        single_share: true,
-    };
-    let single_bundle = commit_vote(
-        &single_share_db,
-        &round_id_hex,
-        0,
-        &single_draft,
-        &van_witness,
-        VoteSigner::hotkey(&hotkey),
-        &NoopProgressReporter,
-    )
-    .expect("commit single-share vote");
-    log_step("Step 9b", "single-share vote commitment built successfully");
-
-    // Basic bundle sanity checks
-    assert_eq!(
-        single_bundle.encrypted_shares.len(),
-        16,
-        "circuit always produces 16 encrypted shares"
-    );
-    assert_eq!(single_bundle.share_payloads[0].shares_hash.len(), 32);
-
-    // Verify the proof locally — the circuit must accept [num_ballots, 0, ..., 0] shares
-    {
-        log_step("Step 9b", "verifying single-share vote proof locally...");
-        let van_nf: pallas::Base = Option::from(pallas::Base::from_repr(
-            single_bundle.van_nullifier.as_slice().try_into().unwrap(),
-        ))
-        .expect("van_nullifier");
-        let r_vpk_affine: pallas::Affine =
-            Option::from(pallas::Affine::from_bytes(&single_bundle.r_vpk))
-                .expect("decompress r_vpk");
-        let r_vpk_coords = r_vpk_affine.coordinates().unwrap();
-        let van_new: pallas::Base = Option::from(pallas::Base::from_repr(
-            single_bundle
-                .vote_authority_note_new
-                .as_slice()
-                .try_into()
-                .unwrap(),
-        ))
-        .expect("van_new");
-        let vc_field: pallas::Base = Option::from(pallas::Base::from_repr(
-            single_bundle.vote_commitment.as_slice().try_into().unwrap(),
-        ))
-        .expect("vote_commitment");
-        let vri: pallas::Base = Option::from(pallas::Base::from_repr(
-            round_id.as_slice().try_into().unwrap(),
-        ))
-        .expect("vote_round_id not canonical Fp");
-
-        let ea_pk_arr: [u8; 32] = ea_pk_bytes.as_slice().try_into().expect("ea_pk 32 bytes");
-        let ea_pk_point: pallas::Point =
-            Option::from(pallas::Point::from_bytes(&ea_pk_arr)).expect("ea_pk point");
-        let ea_pk_affine = ea_pk_point.to_affine();
-        let ea_coords = ea_pk_affine.coordinates().unwrap();
-
-        let instance = voting_circuits::vote_proof::Instance::from_parts(
-            van_nf,
-            *r_vpk_coords.x(),
-            *r_vpk_coords.y(),
-            van_new,
-            vc_field,
-            local_root,
-            pallas::Base::from(anchor_height as u64),
-            pallas::Base::from(2u64), // proposal_id
-            vri,
-            *ea_coords.x(),
-            *ea_coords.y(),
-        );
-        voting_circuits::vote_proof::verify_vote_proof(&single_bundle.proof, &instance)
-            .expect("single-share vote proof verification must pass");
-        log_step("Step 9b", "single-share local verification PASSED");
-    }
-
-    let single_payloads = &single_bundle.share_payloads;
-    assert_eq!(
-        single_payloads.len(),
-        1,
-        "single_share=true should produce exactly 1 payload, got {}",
-        single_payloads.len()
-    );
-    assert_eq!(
-        single_payloads[0].enc_share.share_index, 0,
-        "single payload must be share 0"
-    );
-    assert_eq!(single_payloads[0].proposal_id, 2);
-    assert_eq!(single_payloads[0].vote_decision, 1);
-    log_step(
-        "Step 9b",
-        "single_share=true: proof valid, 1 payload produced ✓",
-    );
-
-    // ---- Step 10: Send share payloads to helper server ----
-    let helper_url = helper_server_url();
-    log_step(
-        "Step 10",
-        &format!(
-            "sending 16 share payloads to helper server at {}",
-            helper_url
-        ),
-    );
-
-    for (i, p) in payloads.iter().enumerate() {
-        let body = helper_share_payload(
-            &round_id,
-            &p.shares_hash,
-            p.proposal_id,
-            p.vote_decision,
-            &p.enc_share.c1,
-            &p.enc_share.c2,
-            p.enc_share.share_index,
-            p.tree_position,
-            &p.share_comms,
-            &p.primary_blind,
-        );
-        let (status, json) = post_helper_json("/shielded-vote/v1/shares", &body)
-            .unwrap_or_else(|e| panic!("POST helper share {}: {}", i, e));
-        assert_eq!(
-            status, 200,
-            "helper share {}: HTTP {}, body={:?}",
-            i, status, json
-        );
-        log_step("Step 10", &format!("share {} accepted by helper server", i));
-    }
-
-    // Wait for helper server to process at least one share (tally appears on chain).
-    log_step(
-        "Step 10",
-        "waiting for helper server to process shares and submit to chain...",
-    );
-    let tally_deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
-    while std::time::Instant::now() < tally_deadline {
-        if tally_has_proposal(&round_id_hex, 1) {
-            log_step(
-                "Step 10",
-                "tally has entry — helper server submitted at least one share",
-            );
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_secs(3));
-    }
-    assert!(
-        tally_has_proposal(&round_id_hex, 1),
-        "helper server never submitted shares to chain within timeout"
-    );
-
-    // ---- Step 11: Verify tally has the encrypted ciphertext ----
-    log_step("Step 11", "verifying tally has ciphertext");
-    block_wait();
-    let (status, json) =
-        get_json(&format!("/shielded-vote/v1/tally/{}/1", round_id_hex)).expect("GET tally");
-    assert_eq!(status, 200);
-    let tally = json.get("tally").expect("tally");
-    assert!(
-        tally.get("1").is_some(),
-        "tally should have entry for proposal 1"
-    );
-
-    // ---- Step 12: Wait for TALLYING ----
-    let now_secs = std::time::SystemTime::now()
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("system clock before unix epoch")
-        .as_secs();
-    let secs_until_vote_end = fields_for_db.vote_end_time.saturating_sub(now_secs);
-    let wait_for_tallying_ms = (secs_until_vote_end.saturating_add(120))
-        .saturating_mul(1000)
-        .clamp(120_000, 900_000);
+        .as_secs()
+}
+
+#[test]
+#[ignore = "requires running suite 1 chain + helper server"]
+fn voting_flow_zcash_voting_path() {
+    // Distinct weights so every tally bucket identifies its votes.
+    let mut voters = [
+        Voter::new("single", 0x42, 2),
+        Voter::new("batch", 0x43, 3),
+        Voter::new("last-moment", 0x44, 5),
+    ];
+
+    // ---- Step 0: The suite this chain requires ----
+    if api::required_crypto_suite() == 0 {
+        eprintln!("skipping: the chain has not activated suite 1, which this test needs");
+        return;
+    }
+
+    let window_secs: u64 = std::env::var("SVOTE_E2E_VOTE_WINDOW_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(420);
+    let vote_end = now_secs() + window_secs;
+    let hotkeys: Vec<(&VotingHotkey, u64)> = voters
+        .iter()
+        .map(|voter| (&voter.hotkey, voter.ballots * BALLOT_DIVISOR))
+        .collect();
+    let (prepared, session_fields) =
+        prepare_hotkey_delegations(&hotkeys, vote_end).expect("prepare delegations");
+
+    // ---- Step 1: Create the round through the coordinator flow ----
+    log_step("Step 1", "propose create voting session coordinator action");
+    let round_id_hex = create_round_via_coordinator(session_fields.clone(), None);
+    let round_id = hex::decode(&round_id_hex).expect("round_id should be hex");
+
+    // ---- Step 2: Ceremony to ACTIVE on P-521 ----
+    let ceremony_start = std::time::Instant::now();
+    wait_for_round_status(&round_id_hex, SESSION_STATUS_ACTIVE, 180_000, 1_000)
+        .expect("round should become ACTIVE via per-round ceremony");
     log_step(
-        "Step 12",
+        "Step 2",
+        &format!("ACTIVE after {:?} (ceremony)", ceremony_start.elapsed()),
+    );
+    let round = get_round(&round_id_hex).expect("ACTIVE round");
+    assert_eq!(round.get("crypto_suite").and_then(Value::as_u64), Some(1));
+    let ea_pk = api::get_round_ea_pk(&round_id_hex).expect("ACTIVE round has ea_pk");
+    assert_eq!(ea_pk.len(), P521_KEY_BYTES, "suite 1 ea_pk is SEC1 P-521");
+    let validators = round
+        .get("ceremony_validators")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    let threshold = round.get("threshold").and_then(Value::as_u64).unwrap_or(0);
+    let feldman = round
+        .get("feldman_commitments")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    log_step(
+        "Step 2",
+        &format!("validators={validators} threshold={threshold} feldman={feldman}"),
+    );
+    if validators >= 2 {
+        assert!(
+            threshold >= 2,
+            "threshold should be >= 2 for {validators} validators"
+        );
+        assert_eq!(feldman, threshold as usize);
+    }
+
+    // ---- Step 3: Delegate each voter (ZKP #1) ----
+    log_step(
+        "Step 3",
+        "building delegation proofs for the emitted round ID",
+    );
+    let delegations = prepared
+        .build_for_round_id(&round_id)
+        .expect("build delegation bundles");
+    for (voter, (delegation, data)) in voters.iter_mut().zip(&delegations) {
+        let (status, json) = post_json(
+            "/shielded-vote/v1/delegate-vote",
+            &delegate_vote_payload(&round_id, delegation),
+        )
+        .expect("POST delegate-vote");
+        let tx_hash = accepted_tx_hash("delegate-vote", status, &json);
+        let position = leaf_indices(&tx_hash, "delegate_vote", "leaf_index")[0];
+        voter.store_delegation(
+            &round_id_hex,
+            &ea_pk,
+            &session_fields,
+            delegation,
+            data,
+            position,
+        );
+        log_step("Step 3", &format!("{} VAN at {position}", voter.name));
+    }
+
+    // ---- Step 4: Sync the tree and witness each VAN ----
+    let (anchor_height, _, _) =
+        api::commitment_tree_latest(&round_id_hex).expect("tree after delegations");
+    let anchor_height = anchor_height as u32;
+    let mut tree_client = TreeClient::empty();
+    for voter in &voters {
+        tree_client.mark_position(voter.van_position);
+    }
+    let sync_api = HttpTreeSyncApi::new(
+        &api::base_url(),
+        &round_id_hex,
+        Arc::new(ReqwestTreeTransport),
+    );
+    tree_client.sync(&sync_api).expect("TreeClient sync");
+    let witness = |position: u64| van_witness(&tree_client, position, anchor_height);
+    let draft = |proposal_id, choice, single_share| DraftVote {
+        proposal_id,
+        choice,
+        num_options: 2,
+        vc_tree_position: 0,
+        single_share,
+    };
+    let mut expected: BTreeMap<(u32, u32), u64> = BTreeMap::new();
+    let mut shares_sent = 0;
+
+    // ---- Step 5: Single cast (ZKP2', 16 bridged shares) ----
+    let [single, batch, last_moment] = &voters;
+    let cast_single = |voter: &Voter, draft: DraftVote| -> u64 {
+        let committed = CommittedVote::commit(
+            &voter.db,
+            &round_id_hex,
+            0,
+            &draft,
+            &witness(voter.van_position),
+            voter.signer(),
+            &NoopProgressReporter,
+        )
+        .expect("commit suite 1 vote");
+        let signed = committed
+            .signed_commitment(&voter.db)
+            .expect("signed commitment");
+        assert!(signed.ea_pk_digest.is_some(), "suite 1 commitment");
+        let wire = VoteCommitmentWire::try_from(&signed).expect("cast wire");
+        assert!(
+            wire.ea_pk_digest.is_some(),
+            "suite 1 casts carry ea_pk_digest"
+        );
+        let body = serde_json::to_value(&wire).expect("cast JSON");
+        let (status, json) = post_json("/shielded-vote/v1/cast-vote", &body).expect("cast-vote");
+        let tx_hash = accepted_tx_hash("cast-vote", status, &json);
+        let vc = leaf_indices(&tx_hash, "cast_vote", "leaf_index")[1];
+        let sent = if draft.single_share { 1 } else { 16 };
+        assert_eq!(
+            voter
+                .share_requests(&round_id_hex, draft.proposal_id, vc, 0)
+                .len(),
+            sent
+        );
+        vc
+    };
+    log_step("Step 5", "single cast: proposal 1, choice 1");
+    let vc = cast_single(single, draft(1, 1, false));
+    // A share whose bridge does not verify is refused at intake, before the
+    // helper acknowledges it.
+    let mut tampered = single.share_requests(&round_id_hex, 1, vc, 0).remove(0);
+    let mut proof = BASE64
+        .decode(tampered["p521_share"]["bridge_proof"].as_str().unwrap())
+        .unwrap();
+    proof[0] ^= 1;
+    tampered["p521_share"]["bridge_proof"] = BASE64.encode(proof).into();
+    let (status, json) =
+        post_helper_json("/shielded-vote/v1/shares", &tampered).expect("POST tampered share");
+    assert_eq!(status, 400, "tampered bridge must be refused: {json:?}");
+    shares_sent += single.send_shares(&round_id_hex, 1, vc, 0);
+    *expected.entry((1, 1)).or_default() += single.ballots;
+
+    // ---- Step 6: Batch cast (two ZKP2' actions in one transaction) ----
+    log_step(
+        "Step 6",
+        "batch cast: proposal 1 choice 0, proposal 2 choice 1",
+    );
+    let drafts = [draft(1, 0, false), draft(2, 1, false)];
+    let signed = commit_atomic_vote_batch(
+        &batch.db,
+        &round_id_hex,
+        0,
+        &drafts,
+        &witness(batch.van_position),
+        batch.signer(),
+        &NoopProgressReporter,
+    )
+    .expect("commit suite 1 batch");
+    assert!(signed
+        .commitments
+        .iter()
+        .all(|vote| vote.ea_pk_digest.is_some()));
+    let body: Value = serde_json::from_str(&signed.batch_json).expect("batch JSON");
+    let (status, json) =
+        post_json("/shielded-vote/v1/cast-vote-batch", &body).expect("cast-vote-batch");
+    let tx_hash = accepted_tx_hash("cast-vote-batch", status, &json);
+    let vcs = leaf_indices(&tx_hash, "cast_vote_batch", "vote_commitment_leaf_indices");
+    assert_eq!(vcs.len(), drafts.len());
+    for (draft, vc) in drafts.iter().zip(vcs) {
+        let sent = batch.send_shares(&round_id_hex, draft.proposal_id, vc, 0);
+        assert_eq!(sent, 16);
+        shares_sent += sent;
+        *expected
+            .entry((draft.proposal_id, draft.choice))
+            .or_default() += batch.ballots;
+    }
+
+    // ---- Step 7: Last-moment single-share vote (share 0 carries the weight) ----
+    log_step(
+        "Step 7",
+        "last-moment single-share vote: proposal 2, choice 0",
+    );
+    let vc = cast_single(last_moment, draft(2, 0, true));
+    shares_sent += last_moment.send_shares(&round_id_hex, 2, vc, 0);
+    *expected.entry((2, 0)).or_default() += last_moment.ballots;
+    log_step(
+        "Step 7",
         &format!(
-            "waiting for TALLYING (up to {}s)",
-            wait_for_tallying_ms / 1000
+            "{shares_sent} shares accepted by helper {}",
+            helper_server_url()
         ),
     );
-    wait_for_round_status(
-        &round_id_hex,
-        SESSION_STATUS_TALLYING,
-        wait_for_tallying_ms,
-        3_000,
-    )
-    .expect("wait for TALLYING");
 
-    // ---- Step 13: Wait for FINALIZED (auto-tally via PrepareProposal) ----
+    // ---- Step 8: Threshold tally ----
+    let wait_ms = (vote_end.saturating_sub(now_secs()) + 120) * 1000;
     log_step(
-        "Step 13",
-        "waiting for FINALIZED via auto-tally (up to 120s)",
+        "Step 8",
+        &format!("waiting up to {}s for TALLYING", wait_ms / 1000),
     );
-    wait_for_round_status(&round_id_hex, SESSION_STATUS_FINALIZED, 120_000, 2_000)
-        .expect("wait for FINALIZED (auto-tally)");
-
-    // ---- Step 14: Tally results queryable ----
-    log_step("Step 14", "tally results queryable");
-    let (status, json) = get_json(&format!("/shielded-vote/v1/tally-results/{}", round_id_hex))
-        .expect("GET tally-results");
-    assert_eq!(
-        status, 200,
-        "GET tally-results: expected 200, got {} body={:?}",
-        status, json
+    wait_for_round_status(&round_id_hex, SESSION_STATUS_TALLYING, wait_ms, 3_000)
+        .expect("wait for TALLYING");
+    let tally_start = std::time::Instant::now();
+    wait_for_round_status(&round_id_hex, SESSION_STATUS_FINALIZED, 180_000, 1_000)
+        .expect("wait for FINALIZED (threshold tally)");
+    log_step(
+        "Step 8",
+        &format!(
+            "FINALIZED {:?} after TALLYING was observed",
+            tally_start.elapsed()
+        ),
     );
-    let results = json
-        .get("results")
-        .and_then(|r| r.as_array())
-        .expect("results");
-    assert!(!results.is_empty(), "tally results should not be empty");
-    log_step("Step 14", &format!("tally results: {:?}", results));
 
+    let results = tally_results(&round_id_hex);
+    log_step(
+        "Step 8",
+        &format!("tally {results:?}, expected {expected:?}"),
+    );
+    for (bucket, ballots) in &expected {
+        assert_eq!(
+            results.get(bucket).copied(),
+            Some(*ballots),
+            "tally for (proposal, decision) {bucket:?}"
+        );
+    }
+    assert!(
+        results
+            .iter()
+            .all(|(bucket, total)| expected.contains_key(bucket) || *total == 0),
+        "unexpected nonzero tally entries: {results:?}"
+    );
     log_step(
         "Done",
-        "zcash_voting path: VotingDb → TreeClient → ZKP #2 → helper-server → tally ✓",
+        "suite 1 wallet path: delegate → casts → helper → tally ✓",
     );
 }

@@ -350,6 +350,7 @@ fn create_round_for_zashi() {
         "vote_end_time": vote_end_time,
         "nullifier_imt_root": to_base64(&nullifier_imt_root),
         "nc_root": to_base64(&nc_root),
+        "crypto_suite": api::required_crypto_suite(),
         "proposals": proposals(),
     });
     let body = coordinator_action_proposal_payload(

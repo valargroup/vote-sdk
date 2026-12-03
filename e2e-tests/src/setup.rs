@@ -7,7 +7,6 @@ use crate::payloads::{DelegationBundlePayload, SetupRoundFields};
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use ff::{Field, PrimeField};
 use group::GroupEncoding;
-use incrementalmerkletree::{Hashable, Level};
 use orchard::{
     keys::{FullViewingKey, Scope, SpendAuthorizingKey, SpendingKey},
     note::{ExtractedNoteCommitment, Note, NoteVersion, Rho},
@@ -17,12 +16,13 @@ use orchard::{
 };
 use pasta_curves::arithmetic::CurveAffine;
 use pasta_curves::pallas;
-use rand::rngs::OsRng;
 use serde::Deserialize;
 use voting_circuits::delegation::{
     build_delegation_bundle, create_delegation_proof, verify_delegation_proof, ImtProofData,
     ImtProvider, RealNoteInput, SpacedLeafImtProvider,
 };
+use voting_crypto_deps::incrementalmerkletree::{Hashable, Level};
+use voting_crypto_deps::rand::rngs::OsRng;
 use zcash_voting::VotingHotkey;
 
 /// Far-future vote_end_time (Jan 1 2100 UTC) for long-running E2E tests.
@@ -212,32 +212,9 @@ fn rk_bytes_from_instance(instance: &voting_circuits::delegation::Instance) -> [
 /// `Some(now + secs)` when the test needs the round to transition to TALLYING
 /// within a specific window.
 ///
-/// If `sk_override` is Some, uses that SpendingKey (e.g. derived from a hotkey seed
-/// via ZIP-32, for testing the zcash_voting path). Otherwise generates a random key.
+/// If `sk_override` is Some, uses that SpendingKey. Otherwise generates a random key.
 pub fn prepare_delegation_bundle_for_test(
     sk_override: Option<SpendingKey>,
-    vote_end_time_override: Option<u64>,
-) -> Result<(PreparedDelegationBundle, SetupRoundFields), Box<dyn std::error::Error + Send + Sync>>
-{
-    prepare_delegation_bundle_with_recipient(sk_override, None, vote_end_time_override)
-}
-
-/// Prepare a delegation whose output belongs to the typed voting hotkey.
-pub fn prepare_delegation_bundle_for_hotkey(
-    voting_hotkey: &VotingHotkey,
-    vote_end_time_override: Option<u64>,
-) -> Result<(PreparedDelegationBundle, SetupRoundFields), Box<dyn std::error::Error + Send + Sync>>
-{
-    let output_recipient = Option::<orchard::Address>::from(
-        orchard::Address::from_raw_address_bytes(voting_hotkey.raw_orchard_address()),
-    )
-    .ok_or("invalid voting hotkey address")?;
-    prepare_delegation_bundle_with_recipient(None, Some(output_recipient), vote_end_time_override)
-}
-
-fn prepare_delegation_bundle_with_recipient(
-    sk_override: Option<SpendingKey>,
-    output_recipient_override: Option<orchard::Address>,
     vote_end_time_override: Option<u64>,
 ) -> Result<(PreparedDelegationBundle, SetupRoundFields), Box<dyn std::error::Error + Send + Sync>>
 {
@@ -245,8 +222,7 @@ fn prepare_delegation_bundle_with_recipient(
 
     let sk = sk_override.unwrap_or_else(|| SpendingKey::random(&mut rng));
     let fvk: FullViewingKey = (&sk).into();
-    let output_recipient =
-        output_recipient_override.unwrap_or_else(|| fvk.address_at(1u32, Scope::External));
+    let output_recipient = fvk.address_at(1u32, Scope::External);
     let alpha = pallas::Scalar::random(&mut rng);
     let van_comm_rand = pallas::Base::random(&mut rng);
 
@@ -470,6 +446,8 @@ fn build_nc_auth_path(
 struct DelegationInput {
     sk: SpendingKey,
     fvk: FullViewingKey,
+    recipient: orchard::Address,
+    total_note_value: u64,
     note_ext: Note,
     note_int: Note,
     ext_pos: u32,
@@ -484,7 +462,6 @@ struct DelegationInput {
 pub struct PreparedMultiDelegationBundles {
     inputs: Vec<DelegationInput>,
     nc_root: pallas::Base,
-    total_note_value: u64,
 }
 
 impl PreparedMultiDelegationBundles {
@@ -497,12 +474,7 @@ impl PreparedMultiDelegationBundles {
         Box<dyn std::error::Error + Send + Sync>,
     > {
         let vote_round_id = vote_round_id_from_bytes(round_id)?;
-        build_multi_delegation_payloads(
-            self.inputs,
-            self.nc_root,
-            self.total_note_value,
-            vote_round_id,
-        )
+        build_multi_delegation_payloads(self.inputs, self.nc_root, vote_round_id)
     }
 }
 
@@ -516,21 +488,54 @@ pub fn prepare_multi_delegation_bundles(
     (PreparedMultiDelegationBundles, SetupRoundFields),
     Box<dyn std::error::Error + Send + Sync>,
 > {
-    assert!(count > 0, "need at least one delegation");
+    prepare_shared_tree_delegations(vec![(None, 15_000_000); count], FAR_FUTURE_VOTE_END_TIME)
+}
 
-    let note_value_ext = 8_000_000u64;
-    let note_value_int = 7_000_000u64;
-    let total_note_value = note_value_ext + note_value_int;
+/// Prepare one delegation per `(hotkey, total_note_value)` in a shared note
+/// commitment tree, each delegating `total_note_value` zatoshi to its hotkey.
+///
+/// The bundles are built in this order by `build_for_round_id`.
+pub fn prepare_hotkey_delegations(
+    voters: &[(&VotingHotkey, u64)],
+    vote_end_time: u64,
+) -> Result<
+    (PreparedMultiDelegationBundles, SetupRoundFields),
+    Box<dyn std::error::Error + Send + Sync>,
+> {
+    let mut specs = Vec::with_capacity(voters.len());
+    for (hotkey, total_note_value) in voters {
+        let recipient = Option::<orchard::Address>::from(orchard::Address::from_raw_address_bytes(
+            hotkey.raw_orchard_address(),
+        ))
+        .ok_or("invalid voting hotkey address")?;
+        specs.push((Some(recipient), *total_note_value));
+    }
+    prepare_shared_tree_delegations(specs, vote_end_time)
+}
+
+/// Prepares delegations from `(recipient, total_note_value)` specs. A delegation
+/// without a recipient delegates to a fresh address of its own key.
+fn prepare_shared_tree_delegations(
+    specs: Vec<(Option<orchard::Address>, u64)>,
+    vote_end_time: u64,
+) -> Result<
+    (PreparedMultiDelegationBundles, SetupRoundFields),
+    Box<dyn std::error::Error + Send + Sync>,
+> {
+    let count = specs.len();
+    assert!(count > 0, "need at least one delegation");
 
     // ---- Generate N spending keys and 2N notes ----
     let mut rng = OsRng;
-    let mut per_delegation_data: Vec<(SpendingKey, Note, Note, FullViewingKey)> =
-        Vec::with_capacity(count);
+    let mut per_delegation_data = Vec::with_capacity(count);
     let mut all_cmxs: Vec<MerkleHashOrchard> = Vec::with_capacity(2 * count);
 
-    for _ in 0..count {
+    for (recipient, total_note_value) in specs {
+        let note_value_int = total_note_value / 2;
+        let note_value_ext = total_note_value - note_value_int;
         let sk = SpendingKey::random(&mut rng);
         let fvk: FullViewingKey = (&sk).into();
+        let recipient = recipient.unwrap_or_else(|| fvk.address_at(1u32, Scope::External));
         let recipient_ext = fvk.address_at(0u32, Scope::External);
         let recipient_int = fvk.address_at(0u32, Scope::Internal);
 
@@ -558,7 +563,7 @@ pub fn prepare_multi_delegation_bundles(
             note_int.commitment(),
         )));
 
-        per_delegation_data.push((sk, note_ext, note_int, fvk));
+        per_delegation_data.push((sk, note_ext, note_int, fvk, recipient, total_note_value));
     }
 
     // ---- Build shared NC tree (2N leaves -> shared nc_root) ----
@@ -577,13 +582,15 @@ pub fn prepare_multi_delegation_bundles(
         snapshot_height,
         snapshot_blockhash,
         proposals_hash,
-        vote_end_time: FAR_FUTURE_VOTE_END_TIME,
+        vote_end_time,
         nullifier_imt_root: nf_imt_root.to_repr(),
         nc_root: nc_root.to_repr(),
     };
     // ---- Prepare per-delegation inputs (auth paths + IMT proofs for real notes) ----
     let mut inputs: Vec<DelegationInput> = Vec::with_capacity(count);
-    for (i, (sk, note_ext, note_int, fvk)) in per_delegation_data.into_iter().enumerate() {
+    for (i, (sk, note_ext, note_int, fvk, recipient, total_note_value)) in
+        per_delegation_data.into_iter().enumerate()
+    {
         let ext_pos = (2 * i) as u32;
         let int_pos = (2 * i + 1) as u32;
 
@@ -601,6 +608,8 @@ pub fn prepare_multi_delegation_bundles(
         inputs.push(DelegationInput {
             sk,
             fvk,
+            recipient,
+            total_note_value,
             note_ext,
             note_int,
             ext_pos,
@@ -613,11 +622,7 @@ pub fn prepare_multi_delegation_bundles(
     }
 
     Ok((
-        PreparedMultiDelegationBundles {
-            inputs,
-            nc_root,
-            total_note_value,
-        },
+        PreparedMultiDelegationBundles { inputs, nc_root },
         round_fields,
     ))
 }
@@ -625,7 +630,6 @@ pub fn prepare_multi_delegation_bundles(
 fn build_multi_delegation_payloads(
     inputs: Vec<DelegationInput>,
     nc_root: pallas::Base,
-    total_note_value: u64,
     vote_round_id: pallas::Base,
 ) -> Result<
     Vec<(DelegationBundlePayload, VoteProofDelegationData)>,
@@ -664,7 +668,7 @@ fn build_multi_delegation_payloads(
                 let imt = SpacedLeafImtProvider::new();
                 let alpha = pallas::Scalar::random(&mut rng);
                 let van_comm_rand = pallas::Base::random(&mut rng);
-                let output_recipient = input.fvk.address_at(1u32, Scope::External);
+                let output_recipient = input.recipient;
 
                 let note_inputs = vec![
                     RealNoteInput {
@@ -736,7 +740,7 @@ fn build_multi_delegation_payloads(
                     sk: input.sk,
                     van_comm_rand,
                     vote_round_id,
-                    total_note_value,
+                    total_note_value: input.total_note_value,
                     van_comm: bundle.instance.van_comm,
                     cmx_new: bundle.instance.cmx_new,
                 };

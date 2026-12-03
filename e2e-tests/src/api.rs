@@ -1071,3 +1071,98 @@ pub fn wait_for_round_status(
     )
     .into())
 }
+
+/// Returns the crypto suite the chain requires for a new round: 1 once suite 1
+/// has an activation height (it is set when the upgrade runs, so it is never in
+/// the future), 0 otherwise.
+pub fn required_crypto_suite() -> u32 {
+    let (status, json) =
+        get_json("/shielded-vote/v1/protocol-capabilities").expect("GET protocol-capabilities");
+    assert_eq!(status, 200, "protocol-capabilities: {json:?}");
+    let activation = json
+        .get("suite1_activation_height")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    u32::from(activation > 0)
+}
+
+/// Returns the finalized tally as `(proposal_id, vote_decision) -> total_value`.
+pub fn tally_results(round_id_hex: &str) -> std::collections::BTreeMap<(u32, u32), u64> {
+    let (status, json) = get_json(&format!("/shielded-vote/v1/tally-results/{round_id_hex}"))
+        .expect("GET tally-results");
+    assert_eq!(status, 200, "tally-results: {json:?}");
+    let field = |result: &Value, key: &str| result.get(key).and_then(Value::as_u64).unwrap_or(0);
+    json.get("results")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|result| {
+            (
+                (
+                    field(result, "proposal_id") as u32,
+                    field(result, "vote_decision") as u32,
+                ),
+                field(result, "total_value"),
+            )
+        })
+        .collect()
+}
+
+/// Asserts a broadcast succeeded and returns its transaction hash.
+pub fn accepted_tx_hash(what: &str, status: u16, json: &Value) -> String {
+    assert_eq!(status, 200, "{what}: HTTP {status}, body={json:?}");
+    assert_eq!(
+        json.get("code").and_then(Value::as_i64),
+        Some(0),
+        "{what} rejected: {json:?}"
+    );
+    json.get("tx_hash")
+        .and_then(Value::as_str)
+        .filter(|hash| !hash.is_empty())
+        .unwrap_or_else(|| panic!("{what}: response has no tx_hash: {json:?}"))
+        .to_string()
+}
+
+/// Waits for a committed transaction and parses an event attribute holding a
+/// comma-separated list of leaf indices.
+pub fn leaf_indices(tx_hash: &str, event: &str, key: &str) -> Vec<u64> {
+    wait_for_committed_event_attr(tx_hash, event, key, 90)
+        .unwrap_or_else(|e| panic!("{event}.{key}: {e}"))
+        .split(',')
+        .map(|index| index.parse().expect("numeric leaf index"))
+        .collect()
+}
+
+/// Creates a round for `fields` through a coordinator action signed by the
+/// first vote manager, replacing the default proposals when `proposals` is
+/// set, and returns the emitted round ID in hex.
+pub fn create_round_via_coordinator(
+    fields: crate::payloads::SetupRoundFields,
+    proposals: Option<Value>,
+) -> String {
+    let config = default_cosmos_tx_config();
+    let manager = import_first_vote_manager_key(&config.home_dir);
+    let (mut session, _, _) =
+        crate::payloads::create_voting_session_payload(&manager, 0, Some(fields));
+    if let Some(proposals) = proposals {
+        session["proposals"] = proposals;
+    }
+    let body = crate::payloads::coordinator_action_proposal_payload(
+        &manager,
+        session,
+        "/svote.v1.MsgCreateVotingSession",
+    );
+    let manager_config = CosmosTxConfig {
+        key_name: FIRST_VOTE_MANAGER_KEY_NAME.to_string(),
+        ..config
+    };
+    let (status, json) = broadcast_cosmos_msg(&body, &manager_config).expect("broadcast create");
+    assert_eq!(status, 200, "create session: HTTP {status}, body={json:?}");
+    assert_eq!(
+        json.get("code").and_then(Value::as_i64),
+        Some(0),
+        "{json:?}"
+    );
+    wait_for_create_round_id(&json).expect("create tx should emit round_id")
+}
