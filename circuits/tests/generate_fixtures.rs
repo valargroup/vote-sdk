@@ -7,6 +7,7 @@
 //!   ffi/zkp/testdata/toy_valid_input.bin      - correct public input (Fp, 32-byte LE)
 //!   ffi/zkp/testdata/toy_wrong_input.bin      - wrong public input for negative tests
 //!   ffi/zkp/testdata/vote_max_proposal.bin    - real ZKP #2 proof and public inputs for proposal 50
+//!   ffi/zkp/testdata/suite1_vote.json         - suite 1 cast (ZKP2') and one reveal (ZKP3', bridge)
 //!   ffi/redpallas/testdata/valid_rk.bin       - 32-byte RedPallas verification key
 //!   ffi/redpallas/testdata/valid_sighash.bin  - 32-byte sighash (message)
 //!   ffi/redpallas/testdata/valid_sig.bin      - 64-byte valid RedPallas signature
@@ -37,7 +38,15 @@ fn generate_fixtures() {
     write_vote_max_proposal_fixture();
     generate_redpallas_fixtures();
     generate_share_reveal_fixtures();
+    write_suite1_fixture();
     println!("\nAll fixtures generated and validated successfully.");
+}
+
+/// Regenerate only the suite 1 cast and reveal fixture.
+#[test]
+#[ignore]
+fn generate_suite1_fixture() {
+    write_suite1_fixture();
 }
 
 /// Regenerate only the proposal-50 ZKP #2 fixture used by Go FFI and ante tests.
@@ -461,4 +470,161 @@ fn generate_share_reveal_fixtures() {
     );
 
     println!("Share reveal fixtures generated.");
+}
+
+/// Builds one suite 1 vote and a reveal of one of its shares, with every
+/// proof checked, as JSON with hex fields.
+///
+/// The round key is `[7]G'`. The cast's VAN path is all zeros, as in the
+/// proposal-50 fixture, and the vote commitment sits alone at position 0 of
+/// the tree the reveal opens.
+fn build_suite1_fixture() -> serde_json::Value {
+    use p521::elliptic_curve::sec1::ToEncodedPoint;
+    use shielded_vote_circuits::votetree;
+    use voting_circuits::{
+        share_reveal::share_nullifier_hash,
+        share_reveal_suite1,
+        suite1::{self, BridgeStatement, BridgeWitness},
+        vote_proof_suite1,
+    };
+    use voting_crypto_deps::orchard::keys::SpendingKey;
+    use voting_crypto_deps::pasta_curves::pallas;
+
+    const ANCHOR_HEIGHT: u32 = 123;
+    const PROPOSAL_ID: u32 = 2;
+    const VOTE_DECISION: u32 = 1;
+    const SHARE_INDEX: u32 = 3;
+
+    let round_key: [u8; 67] = (p521::ProjectivePoint::GENERATOR * p521::Scalar::from_u64(7))
+        .to_affine()
+        .to_encoded_point(true)
+        .as_bytes()
+        .try_into()
+        .unwrap();
+    let sk = SpendingKey::from_bytes([0x42; 32]).expect("valid test spending key");
+    let round_id = pallas::Base::from(0xCAFE_u64);
+    let vote = vote_proof_suite1::build_vote_proof(
+        &sk,
+        1,
+        12_500_000,
+        pallas::Base::from(0xDEAD_u64),
+        round_id,
+        [pallas::Base::zero(); voting_circuits::VOTE_COMM_TREE_DEPTH],
+        0,
+        ANCHOR_HEIGHT,
+        PROPOSAL_ID,
+        VOTE_DECISION,
+        &round_key,
+        pallas::Scalar::from(7u64),
+        voting_circuits::MAX_PROPOSAL_AUTHORITY,
+        false,
+    )
+    .expect("suite 1 vote proof should build");
+    vote_proof_suite1::verify_vote_proof(&vote.proof, &vote.instance)
+        .expect("suite 1 vote proof should verify");
+
+    let index = SHARE_INDEX as usize;
+    let share = &vote.shares[index];
+    let blind = vote.share_blinds[index];
+    let vote_commitment = vote.instance.vote_commitment;
+    let leaf = vote_commitment.to_repr();
+    let merkle_path =
+        unsafe { votetree::compute_path_from_raw(leaf.as_ptr(), 1, 0) }.expect("single-leaf path");
+    let mut auth_path = [pallas::Base::zero(); voting_circuits::VOTE_COMM_TREE_DEPTH];
+    for (i, node) in auth_path.iter_mut().enumerate() {
+        let bytes: [u8; 32] = merkle_path[4 + i * 32..4 + (i + 1) * 32]
+            .try_into()
+            .unwrap();
+        *node = pallas::Base::from_repr(bytes).unwrap();
+    }
+
+    let nullifier = share_nullifier_hash(
+        vote_commitment,
+        pallas::Base::from(u64::from(SHARE_INDEX)),
+        blind,
+    );
+    let statement = BridgeStatement {
+        suite_id: suite1::SUITE_ID,
+        round_id: round_id.to_repr(),
+        proposal_id: PROPOSAL_ID,
+        vote_decision: VOTE_DECISION,
+        nullifier: nullifier.to_repr(),
+        commitment: share.commitment,
+        a: share.a,
+        b: share.b,
+        round_key,
+    };
+    let bridge = suite1::prove_bridge(
+        &BridgeWitness {
+            value: share.value,
+            rho: share.rho,
+            r: share.r,
+        },
+        &statement,
+    )
+    .expect("bridge proof");
+    suite1::verify_bridge(&statement, &bridge).expect("bridge proof should verify");
+
+    let reveal = share_reveal_suite1::build_share_reveal(
+        auth_path,
+        0,
+        vote.share_comms,
+        blind,
+        &share.commitment,
+        &share.a,
+        &share.b,
+        SHARE_INDEX,
+        pallas::Base::from(u64::from(PROPOSAL_ID)),
+        pallas::Base::from(u64::from(VOTE_DECISION)),
+        round_id,
+    )
+    .expect("reveal bundle");
+    assert_eq!(reveal.instance.share_nullifier, nullifier);
+    let reveal_proof =
+        share_reveal_suite1::create_share_reveal_proof(reveal.circuit, &reveal.instance)
+            .expect("ZKP3' proof");
+    share_reveal_suite1::verify_share_reveal_proof(&reveal_proof, &reveal.instance)
+        .expect("ZKP3' proof should verify");
+
+    let mut ciphertext = share.a.to_vec();
+    ciphertext.extend_from_slice(&share.b);
+    serde_json::json!({
+        "round_id": hex::encode(round_id.to_repr()),
+        "round_key": hex::encode(round_key),
+        "ea_pk_digest": hex::encode(suite1::ea_pk_digest(suite1::SUITE_ID, &round_key)),
+        "proposal_id": PROPOSAL_ID,
+        "vote_decision": VOTE_DECISION,
+        "anchor_height": ANCHOR_HEIGHT,
+        "vote_proof": hex::encode(&vote.proof),
+        "van_nullifier": hex::encode(vote.instance.van_nullifier.to_repr()),
+        "r_vpk": hex::encode(vote.r_vpk_bytes),
+        "vote_authority_note_new": hex::encode(vote.instance.vote_authority_note_new.to_repr()),
+        "vote_commitment": hex::encode(leaf),
+        "van_tree_root": hex::encode(vote.instance.vote_comm_tree_root.to_repr()),
+        "share_index": SHARE_INDEX,
+        "share_comms": vote.share_comms.iter().map(|c| hex::encode(c.to_repr())).collect::<Vec<_>>(),
+        "shares_hash": hex::encode(vote.shares_hash.to_repr()),
+        "primary_blind": hex::encode(blind.to_repr()),
+        "share_commitment": hex::encode(share.commitment),
+        "ciphertext": hex::encode(ciphertext),
+        "share_nullifier": hex::encode(nullifier.to_repr()),
+        "bridge_proof": hex::encode(bridge),
+        "merkle_path": hex::encode(&merkle_path),
+        "reveal_tree_root": hex::encode(reveal.instance.vote_comm_tree_root.to_repr()),
+        "reveal_proof": hex::encode(&reveal_proof),
+    })
+}
+
+fn write_suite1_fixture() {
+    let fixture = build_suite1_fixture();
+    let fixture_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("ffi/zkp/testdata/suite1_vote.json");
+    fs::write(
+        &fixture_path,
+        serde_json::to_string_pretty(&fixture).unwrap() + "\n",
+    )
+    .expect("failed to write suite 1 fixture");
+    println!("Wrote suite 1 fixture to {}", fixture_path.display());
 }

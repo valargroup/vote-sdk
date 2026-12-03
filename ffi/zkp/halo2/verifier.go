@@ -37,3 +37,18 @@ func (h Halo2Verifier) VerifyVoteCommitment(proof []byte, inputs zkp.VoteCommitm
 func (h Halo2Verifier) VerifyVoteShare(proof []byte, inputs zkp.VoteShareInputs) error {
 	return VerifyShareRevealProof(proof, inputs)
 }
+
+// VerifyVoteCommitmentSuite1 verifies ZKP2' using the real suite 1 vote proof circuit.
+func (h Halo2Verifier) VerifyVoteCommitmentSuite1(proof []byte, inputs zkp.VoteCommitmentInputs) error {
+	return VerifyVoteProofSuite1(proof, inputs)
+}
+
+// VerifyVoteShareSuite1 verifies ZKP3' using the real suite 1 share reveal circuit.
+func (h Halo2Verifier) VerifyVoteShareSuite1(proof []byte, inputs zkp.Suite1RevealInputs) error {
+	return VerifyShareRevealProofSuite1(proof, inputs)
+}
+
+// VerifyBridge verifies a suite 1 bridge proof with the Rust verifier.
+func (h Halo2Verifier) VerifyBridge(proof []byte, inputs zkp.Suite1RevealInputs) error {
+	return VerifyBridgeProof(proof, inputs)
+}

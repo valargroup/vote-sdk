@@ -509,16 +509,109 @@ int32_t sv_generate_share_reveal(
 /*
  * Warm all real verifier caches used by the vote chain.
  *
- * This initializes deterministic Halo2 params and verifying keys for the
- * delegation, vote commitment, and share reveal circuits without verifying a
- * proof. Operators can call this during readiness warm-up so the first live
- * transaction does not pay the cold-cache cost.
+ * This initializes deterministic Halo2 params and verifying keys (never
+ * proving keys) for the delegation, vote commitment, and share reveal
+ * circuits of both crypto suites without verifying a proof. Operators can
+ * call this during readiness warm-up so the first live transaction does not
+ * pay the cold-cache cost.
  *
  * Returns:
  *    0  on success.
- *   -6  if cache initialization panics.
+ *   -6  if cache initialization fails or panics.
  */
 int32_t sv_warm_verifier_caches(void);
+
+/* -----------------------------------------------------------------------
+ * Suite 1 (P-521 tally) verification, intake checks and helper proving
+ *
+ * Status codes: 0 success, -1 invalid argument, -2 proof rejected,
+ * -3 decoding error, -4 relationship mismatch, -5 proof generation
+ * failure, -6 internal error. Points: Pallas 32-byte compressed, P-521
+ * 67-byte SEC1 compressed; a ciphertext is A || B (134 bytes).
+ * ----------------------------------------------------------------------- */
+
+/*
+ * Verify a ZKP2' proof. public_inputs is 256 bytes laid out as slots 0..7
+ * of sv_verify_vote_proof (ZKP2' has no ea_pk input).
+ */
+int32_t sv_verify_vote_proof_suite1(
+    const uint8_t* proof_ptr,
+    size_t proof_len,
+    const uint8_t* public_inputs_ptr,
+    size_t public_inputs_len
+);
+
+/*
+ * Verify a ZKP3' proof. P is decoded from share_commitment (32 bytes) and
+ * ct_digest is computed from the 134-byte ciphertext. tree_root and round_id
+ * are 32-byte canonical Pallas Fp elements.
+ */
+int32_t sv_verify_share_reveal_suite1(
+    const uint8_t* proof_ptr,
+    size_t proof_len,
+    const uint8_t* share_nullifier_ptr,
+    const uint8_t* commitment_ptr,
+    const uint8_t* ciphertext_ptr,
+    uint32_t proposal_id,
+    uint32_t vote_decision,
+    const uint8_t* tree_root_ptr,
+    const uint8_t* round_id_ptr
+);
+
+/*
+ * Verify a 144-byte bridge proof tying P to the ciphertext under the round's
+ * 67-byte ea_pk. Returns -2 if the proof or any input is rejected.
+ */
+int32_t sv_verify_bridge(
+    const uint8_t* round_id_ptr,
+    uint32_t proposal_id,
+    uint32_t vote_decision,
+    const uint8_t* nullifier_ptr,
+    const uint8_t* commitment_ptr,
+    const uint8_t* ciphertext_ptr,
+    const uint8_t* round_key_ptr,
+    const uint8_t* proof_ptr,
+    size_t proof_len
+);
+
+/*
+ * Check that Poseidon(blind, P.x, P.y, ct_digest(A, B)) equals
+ * share_comms[share_index] and that the 16 commitments (512 bytes) hash to
+ * shares_hash. Returns -4 on a mismatch.
+ */
+int32_t sv_validate_share_payload_suite1(
+    const uint8_t* shares_hash_ptr,
+    const uint8_t* share_comms_ptr,
+    size_t share_comms_len,
+    const uint8_t* primary_blind_ptr,
+    const uint8_t* commitment_ptr,
+    const uint8_t* ciphertext_ptr,
+    uint32_t share_index
+);
+
+/*
+ * Generate a ZKP3' proof for a helper reveal. Parameters mirror
+ * sv_generate_share_reveal, with the revealed share given as the 32-byte
+ * commitment P and the 134-byte ciphertext.
+ */
+int32_t sv_generate_share_reveal_suite1(
+    const uint8_t* merkle_path_ptr,
+    size_t merkle_path_len,
+    const uint8_t* share_comms_ptr,
+    size_t share_comms_len,
+    const uint8_t* primary_blind_ptr,
+    const uint8_t* commitment_ptr,
+    const uint8_t* ciphertext_ptr,
+    uint32_t share_index,
+    uint32_t proposal_id,
+    uint32_t vote_decision,
+    const uint8_t* round_id_ptr,
+    uint8_t* proof_out,
+    size_t proof_out_capacity,
+    size_t* proof_len_out,
+    uint8_t* nullifier_out,
+    uint8_t* tree_root_out
+);
 
 /* -----------------------------------------------------------------------
  * Ironwood note commitment tree root extraction

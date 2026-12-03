@@ -94,3 +94,54 @@ func GenerateShareRevealProof(
 		return nil, nullifier, treeRoot, fmt.Errorf("share reveal: unknown error code %d", rc)
 	}
 }
+
+// GenerateShareRevealProofSuite1 generates a ZKP3' proof for a suite 1
+// reveal. It takes the same arguments as GenerateShareRevealProof, with the
+// revealed share given as its 32-byte commitment P and its 134-byte
+// ciphertext A || B.
+func GenerateShareRevealProofSuite1(
+	merklePath []byte,
+	shareComms [16][32]byte,
+	primaryBlind [32]byte,
+	commitment [32]byte,
+	ciphertext [types.P521CiphertextSize]byte,
+	shareIndex uint32,
+	proposalID, voteDecision uint32,
+	roundID [32]byte,
+) (proof []byte, nullifier [32]byte, treeRoot [32]byte, err error) {
+	if len(merklePath) != 772 {
+		return nil, nullifier, treeRoot, fmt.Errorf("merklePath must be 772 bytes, got %d", len(merklePath))
+	}
+	var commsBuf [512]byte
+	for i := range shareComms {
+		copy(commsBuf[i*32:], shareComms[i][:])
+	}
+	const proofCapacity = types.MaxProofSize
+	var proofBuf [proofCapacity]byte
+	var proofLen C.size_t
+
+	rc := C.sv_generate_share_reveal_suite1(
+		(*C.uint8_t)(unsafe.Pointer(&merklePath[0])),
+		C.size_t(len(merklePath)),
+		(*C.uint8_t)(unsafe.Pointer(&commsBuf[0])),
+		C.size_t(len(commsBuf)),
+		(*C.uint8_t)(unsafe.Pointer(&primaryBlind[0])),
+		(*C.uint8_t)(unsafe.Pointer(&commitment[0])),
+		(*C.uint8_t)(unsafe.Pointer(&ciphertext[0])),
+		C.uint32_t(shareIndex),
+		C.uint32_t(proposalID),
+		C.uint32_t(voteDecision),
+		(*C.uint8_t)(unsafe.Pointer(&roundID[0])),
+		(*C.uint8_t)(unsafe.Pointer(&proofBuf[0])),
+		C.size_t(proofCapacity),
+		&proofLen,
+		(*C.uint8_t)(unsafe.Pointer(&nullifier[0])),
+		(*C.uint8_t)(unsafe.Pointer(&treeRoot[0])),
+	)
+	if rc != 0 {
+		return nil, nullifier, treeRoot, fmt.Errorf("suite 1 share reveal: error code %d: %s", rc, rustLastError())
+	}
+	proof = make([]byte, int(proofLen))
+	copy(proof, proofBuf[:int(proofLen)])
+	return proof, nullifier, treeRoot, nil
+}

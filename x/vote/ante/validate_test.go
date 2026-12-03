@@ -102,8 +102,21 @@ func (errZKPVerifier) VerifyVoteShare(_ []byte, _ zkp.VoteShareInputs) error {
 	return fmt.Errorf("mock: vote share proof verification failed")
 }
 
+func (errZKPVerifier) VerifyVoteCommitmentSuite1(_ []byte, _ zkp.VoteCommitmentInputs) error {
+	return fmt.Errorf("mock: suite 1 vote commitment proof verification failed")
+}
+
+func (errZKPVerifier) VerifyVoteShareSuite1(_ []byte, _ zkp.Suite1RevealInputs) error {
+	return fmt.Errorf("mock: suite 1 vote share proof verification failed")
+}
+
+func (errZKPVerifier) VerifyBridge(_ []byte, _ zkp.Suite1RevealInputs) error {
+	return fmt.Errorf("mock: bridge proof verification failed")
+}
+
 // spyZKPVerifier captures the DelegationInputs passed to VerifyDelegation.
 type spyZKPVerifier struct {
+	zkp.MockVerifier
 	capturedDelegationInputs *zkp.DelegationInputs
 	capturedVoteInputs       []zkp.VoteCommitmentInputs
 }
