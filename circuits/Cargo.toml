@@ -14,22 +14,26 @@ upstream = [
     "voting-circuits/lrz",
     "imt-tree/upstream",
     "vote-commitment-tree/lrz",
+    "dep:lrz-zcash-protocol",
 ]
 zakura = [
     "voting-crypto-deps/validator",
     "voting-circuits/default",
     "imt-tree/zakura",
     "vote-commitment-tree/zakura",
+    "dep:zcash_protocol",
 ]
 
 [dependencies]
-voting-crypto-deps = { version = "=0.2.3", default-features = false }
-vote-commitment-tree = { version = "=0.6.1", default-features = false }
-voting-circuits = { version = "=0.12.0", default-features = false }
-imt-tree = { version = "=0.5.3", default-features = false }
+voting-crypto-deps = { version = "=0.5.0", default-features = false }
+vote-commitment-tree = { version = "=0.9.0", default-features = false }
+voting-circuits = { version = "=0.15.0", default-features = false }
+imt-tree = { version = "=0.8.0", default-features = false }
 incrementalmerkletree = "0.8"
 nonempty = "0.11"
-zcash_protocol = "0.10"
+# Each crypto family pairs with its own protocol crate (see tx1.rs).
+zcash_protocol = { package = "zakura-protocol", version = "=5.4.0", optional = true }
+lrz-zcash-protocol = { package = "zcash_protocol", version = "0.11", optional = true }
 hex = "0.4"
 blake2b_simd = "1"
 
@@ -39,3 +43,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [workspace]
+
+# Suite 1 (P-521 tally) circuits are not released yet. Patch the whole
+# voting-circuits crate family to one unreleased revision.
+[patch.crates-io]
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "07f36ad7722ba4809ab64dea49590929afcfd6c1" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "07f36ad7722ba4809ab64dea49590929afcfd6c1" }

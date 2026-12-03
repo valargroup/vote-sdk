@@ -18,6 +18,8 @@ use voting_crypto_deps::zcash_primitives::transaction::{
     txid::{to_txid, TxIdDigester},
     TransactionDigest, TxDigests, TxVersion,
 };
+#[cfg(all(feature = "upstream", not(feature = "zakura")))]
+use lrz_zcash_protocol as zcash_protocol;
 use zcash_protocol::{
     consensus::{BlockHeight, BranchId},
     value::ZatBalance,
