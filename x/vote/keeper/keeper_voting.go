@@ -1,6 +1,7 @@
 package keeper
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 
@@ -345,4 +346,32 @@ func (k *Keeper) ValidateRoundForVoting(ctx context.Context, roundID []byte) err
 // Kept as a thin wrapper to minimize churn in existing callers.
 func (k *Keeper) ValidateRoundActive(ctx context.Context, roundID []byte) error {
 	return k.ValidateRoundForVoting(ctx, roundID)
+}
+
+// ValidateCastSuite checks a cast's ea_pk_digest against its round: suite 0
+// casts carry none, and suite 1 casts carry EaPkDigest(round.ea_pk), which
+// binds the key the wallet encrypted to into the signed cast.
+func ValidateCastSuite(round *types.VoteRound, eaPkDigest []byte) error {
+	if round.CryptoSuite != types.CryptoSuiteP521 {
+		if len(eaPkDigest) != 0 {
+			return fmt.Errorf("%w: suite 0 casts carry no ea_pk_digest", types.ErrCryptoSuiteMismatch)
+		}
+		return nil
+	}
+	if !bytes.Equal(eaPkDigest, types.EaPkDigest(round.EaPk)) {
+		return fmt.Errorf("%w: ea_pk_digest does not match the round's ea_pk", types.ErrCryptoSuiteMismatch)
+	}
+	return nil
+}
+
+// ValidateRevealSuite checks that a reveal has its round's shape: enc_share
+// for suite 0, or the P-521 ciphertext, share commitment and bridge proof for
+// suite 1. ValidateBasic has already checked that the message has exactly one
+// of the two shapes.
+func ValidateRevealSuite(round *types.VoteRound, msg *types.MsgRevealShare) error {
+	if msg.CryptoSuite() != round.CryptoSuite {
+		return fmt.Errorf("%w: suite %d reveal for a suite %d round",
+			types.ErrCryptoSuiteMismatch, msg.CryptoSuite(), round.CryptoSuite)
+	}
+	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cosmossdk.io/core/store"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"google.golang.org/protobuf/proto"
 
@@ -191,6 +192,10 @@ func (ms msgServer) CastVote(goCtx context.Context, msg *types.MsgCastVote) (*ty
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
 
+	if err := ms.k.validateCastsSuite(kvStore, msg.VoteRoundId, msg); err != nil {
+		return nil, err
+	}
+
 	// Validate proposal_id against session proposals.
 	if err := ms.k.ValidateProposalId(kvStore, msg.VoteRoundId, msg.ProposalId); err != nil {
 		return nil, err
@@ -239,6 +244,9 @@ func (ms msgServer) CastVoteBatch(goCtx context.Context, msg *types.MsgCastVoteB
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
 	first := msg.Votes[0]
+	if err := ms.k.validateCastsSuite(kvStore, first.VoteRoundId, msg.Votes...); err != nil {
+		return nil, err
+	}
 
 	root, err := ms.k.GetCommitmentRootAtHeight(kvStore, first.VoteRoundId, first.VoteCommTreeAnchorHeight)
 	if err != nil {
@@ -311,6 +319,9 @@ func (ms msgServer) DelegateAndCastVoteBatch(goCtx context.Context, msg *types.M
 
 	// Complete every fallible semantic check before mutating either nullifier
 	// set or the commitment tree.
+	if err := ms.k.validateCastsSuite(kvStore, roundID, msg.Batch.Votes...); err != nil {
+		return nil, err
+	}
 	for _, vote := range msg.Batch.Votes {
 		if err := ms.k.ValidateProposalId(kvStore, roundID, vote.ProposalId); err != nil {
 			return nil, err
@@ -425,4 +436,19 @@ func deriveRoundID(msg *types.MsgCreateVotingSession, createdAtHeight uint64) ([
 		return nil, err
 	}
 	return rid[:], nil
+}
+
+// validateCastsSuite loads the round and checks every cast's ea_pk_digest
+// against it (see ValidateCastSuite).
+func (k *Keeper) validateCastsSuite(kvStore store.KVStore, roundID []byte, votes ...*types.MsgCastVote) error {
+	round, err := k.GetVoteRound(kvStore, roundID)
+	if err != nil {
+		return err
+	}
+	for i, vote := range votes {
+		if err := ValidateCastSuite(round, vote.EaPkDigest); err != nil {
+			return fmt.Errorf("votes[%d]: %w", i, err)
+		}
+	}
+	return nil
 }
