@@ -138,8 +138,10 @@ func initAppConfig() (string, interface{}) {
 		Vote: VoteConfig{
 			EASkPath:     "$HOME/.svoted/ea.sk",
 			PallasSkPath: "$HOME/.svoted/pallas.sk",
-			P521SkPath:   "$HOME/.svoted/p521.sk",
-			CometRPC:     "http://localhost:26657",
+			// Empty reads p521.sk next to pallas_sk_path, which the init
+			// and join scripts point at the node's home.
+			P521SkPath: "",
+			CometRPC:   "http://localhost:26657",
 		},
 	}
 
