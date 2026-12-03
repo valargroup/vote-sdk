@@ -456,6 +456,12 @@ func (app *SvoteApp) RegisterAPIRoutes(apiSvr *api.Server, apiConfig config.APIC
 			return nil
 		}
 		return h.ChoiceValidator
+	}, func() *helper.Suite1Deps {
+		h := app.GetHelper()
+		if h == nil {
+			return nil
+		}
+		return h.Suite1
 	}, app.Logger().With("module", "helper"))
 
 	// Register admin server routes (voting-config proxy from GitHub Pages CDN).

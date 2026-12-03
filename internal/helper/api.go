@@ -20,6 +20,7 @@ import (
 	"github.com/mikelodder7/curvey/native/pasta/fp"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
+	"github.com/valargroup/vote-sdk/ffi/zkp"
 	"github.com/valargroup/vote-sdk/internal/restingress"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -59,6 +60,14 @@ var ErrInvalidSharePayload = errors.New("invalid share payload")
 // ErrInvalidRoundChoice is returned when a proposal or vote decision is not
 // part of the submitted share's authenticated voting round.
 var ErrInvalidRoundChoice = errors.New("invalid voting round choice")
+
+// errWrongShareSuite is returned when a share's shape (enc_share or
+// p521_share) does not match its round's crypto suite.
+var errWrongShareSuite = errors.New("share does not match the round's crypto suite")
+
+// errInvalidBridge is returned when a suite 1 share's bridge proof does not
+// verify under the round's ea_pk.
+var errInvalidBridge = errors.New("invalid bridge proof")
 
 // ErrShareValidationUnavailable means a configured ingress validator cannot
 // currently run. Production registration treats this as service unavailability
@@ -119,6 +128,7 @@ func RegisterRoutesWithQueueSummaryGetters(
 		nil,
 		nil,
 		nil,
+		nil,
 		logger,
 	)
 }
@@ -139,6 +149,7 @@ func RegisterRoutesWithValidationGetters(
 	getRoundStatus func() RoundStatusChecker,
 	getPayloadValidator func() SharePayloadValidator,
 	getChoiceValidator func() ShareChoiceValidator,
+	getSuite1 func() *Suite1Deps,
 	logger log.Logger,
 ) {
 	h := &apiHandler{
@@ -153,6 +164,7 @@ func RegisterRoutesWithValidationGetters(
 		getRoundStatus:        getRoundStatus,
 		getPayloadValidator:   getPayloadValidator,
 		getChoiceValidator:    getChoiceValidator,
+		getSuite1:             getSuite1,
 		logger:                logger,
 		metrics:               defaultHelperMetrics,
 	}
@@ -179,6 +191,7 @@ type apiHandler struct {
 	getRoundStatus        func() RoundStatusChecker
 	getPayloadValidator   func() SharePayloadValidator
 	getChoiceValidator    func() ShareChoiceValidator
+	getSuite1             func() *Suite1Deps
 	logger                log.Logger
 	metrics               *helperMetrics
 }
@@ -264,7 +277,28 @@ func (h *apiHandler) handleSubmitShare(w http.ResponseWriter, r *http.Request) {
 	h.metrics.observeSubmissionStage("field_validation", stageStart, nil)
 
 	stageStart = time.Now()
-	if err := h.validatePayloadConsistency(&payload); err != nil {
+	suite1, eaPk, err := h.roundSuite(&payload)
+	if err != nil {
+		h.metrics.observeSubmissionStage("round_suite", stageStart, err)
+		switch {
+		case errors.Is(err, errWrongShareSuite):
+			observation.recordOutcome("rejected", "wrong_suite")
+			jsonError(w, err.Error(), http.StatusBadRequest)
+		case errors.Is(err, ErrUnknownRound) || errors.Is(err, types.ErrRoundNotFound):
+			observation.recordOutcome("rejected", "unknown_round")
+			jsonError(w, ErrUnknownRound.Error(), http.StatusBadRequest)
+		default:
+			h.logger.Error("round suite lookup failed", "error", err)
+			CaptureErr(err, map[string]string{"stage": "round_suite"})
+			observation.recordOutcome("unavailable", "round_suite")
+			jsonError(w, "helper unavailable", http.StatusServiceUnavailable)
+		}
+		return
+	}
+	h.metrics.observeSubmissionStage("round_suite", stageStart, nil)
+
+	stageStart = time.Now()
+	if err := h.validatePayloadConsistency(&payload, suite1); err != nil {
 		h.metrics.observeSubmissionStage("payload_consistency", stageStart, err)
 		if errors.Is(err, ErrInvalidSharePayload) {
 			observation.recordOutcome("rejected", "inconsistent_payload")
@@ -364,7 +398,8 @@ func (h *apiHandler) handleSubmitShare(w http.ResponseWriter, r *http.Request) {
 	// payload and compare against the on-chain leaf at tree_position. This
 	// rejects fabricated shares before they enter the queue (microsecond cost).
 	stageStart = time.Now()
-	if err := h.verifyCommitment(&payload); err != nil {
+	vc, err := h.verifyCommitment(&payload)
+	if err != nil {
 		h.metrics.observeSubmissionStage("commitment", stageStart, err)
 		if errors.Is(err, ErrInvalidCommitment) {
 			observation.recordOutcome("rejected", "invalid_commitment")
@@ -389,6 +424,25 @@ func (h *apiHandler) handleSubmitShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.metrics.observeSubmissionStage("commitment", stageStart, nil)
+
+	if suite1 != nil {
+		stageStart = time.Now()
+		if err := verifyBridgeAtIntake(&payload, suite1, eaPk, vc); err != nil {
+			h.metrics.observeSubmissionStage("bridge", stageStart, err)
+			if errors.Is(err, errInvalidBridge) {
+				h.logger.Info("suite 1 share rejected: bridge proof", "round_id", payload.VoteRoundID, "error", err)
+				observation.recordOutcome("rejected", "invalid_bridge")
+				jsonError(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			h.logger.Error("bridge verification failed", "error", err)
+			CaptureErr(err, map[string]string{"stage": "bridge"})
+			observation.recordOutcome("failed", "bridge")
+			jsonError(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		h.metrics.observeSubmissionStage("bridge", stageStart, nil)
+	}
 
 	h.logger.Info("share received",
 		"round_id", payload.VoteRoundID,
@@ -626,28 +680,29 @@ func (h *apiHandler) ensureIngressAllowed(w http.ResponseWriter) bool {
 
 // verifyCommitment recomputes the vote commitment Poseidon hash from the
 // payload fields and compares it against the on-chain leaf at tree_position.
-// Legacy route registrations that provide neither dependency skip this check.
-// A configured getter returning nil is treated as service unavailability.
-func (h *apiHandler) verifyCommitment(p *SharePayload) error {
+// It returns the matched commitment, or nil for legacy route registrations
+// that provide neither dependency and skip this check. A configured getter
+// returning nil is treated as service unavailability.
+func (h *apiHandler) verifyCommitment(p *SharePayload) (*[32]byte, error) {
 	if h.getVCHash == nil && h.getTree == nil {
-		return nil
+		return nil, nil
 	}
 	if h.getVCHash == nil || h.getTree == nil {
-		return fmt.Errorf("%w: incomplete commitment validator", ErrShareValidationUnavailable)
+		return nil, fmt.Errorf("%w: incomplete commitment validator", ErrShareValidationUnavailable)
 	}
 	vcHash := h.getVCHash()
 	if vcHash == nil {
-		return fmt.Errorf("%w: vote commitment hash", ErrShareValidationUnavailable)
+		return nil, fmt.Errorf("%w: vote commitment hash", ErrShareValidationUnavailable)
 	}
 	tree := h.getTree()
 	if tree == nil {
-		return fmt.Errorf("%w: commitment tree", ErrShareValidationUnavailable)
+		return nil, fmt.Errorf("%w: commitment tree", ErrShareValidationUnavailable)
 	}
 
 	var roundID [32]byte
 	roundBytes, err := hex.DecodeString(p.VoteRoundID)
 	if err != nil {
-		return fmt.Errorf("vote_round_id: %w", err)
+		return nil, fmt.Errorf("vote_round_id: %w", err)
 	}
 	copy(roundID[:], roundBytes)
 
@@ -656,45 +711,112 @@ func (h *apiHandler) verifyCommitment(p *SharePayload) error {
 	var sharesHash [32]byte
 	shBytes, err := base64.StdEncoding.DecodeString(p.SharesHash)
 	if err != nil {
-		return fmt.Errorf("shares_hash: %w", err)
+		return nil, fmt.Errorf("shares_hash: %w", err)
 	}
 	copy(sharesHash[:], shBytes)
 
 	computed, err := vcHash(roundID, sharesHash, p.ProposalID, p.VoteDecision)
 	if err != nil {
-		return fmt.Errorf("compute vote commitment: %w", err)
+		return nil, fmt.Errorf("compute vote commitment: %w", err)
 	}
 
 	onChain, err := tree.LeafAt(p.TreePosition)
 	if err != nil {
-		return fmt.Errorf("read commitment tree leaf: %w", err)
+		return nil, fmt.Errorf("read commitment tree leaf: %w", err)
 	}
 	if onChain == nil {
-		return fmt.Errorf("%w: no leaf at position %d", ErrInvalidCommitment, p.TreePosition)
+		return nil, fmt.Errorf("%w: no leaf at position %d", ErrInvalidCommitment, p.TreePosition)
 	}
 
 	if !bytes.Equal(computed[:], onChain) {
-		return fmt.Errorf("%w: hash mismatch at position %d", ErrInvalidCommitment, p.TreePosition)
+		return nil, fmt.Errorf("%w: hash mismatch at position %d", ErrInvalidCommitment, p.TreePosition)
+	}
+	return &computed, nil
+}
+
+// roundSuite checks that the share's shape matches its round's crypto suite.
+// For a suite 1 round it returns the suite 1 hooks and the round's ea_pk; for
+// suite 0 it returns nil. A helper without suite 1 hooks only accepts suite 0
+// shares.
+func (h *apiHandler) roundSuite(p *SharePayload) (*Suite1Deps, []byte, error) {
+	var deps *Suite1Deps
+	if h.getSuite1 != nil {
+		deps = h.getSuite1()
+	}
+	if deps == nil {
+		if p.P521Share != nil {
+			return nil, nil, fmt.Errorf("%w: this helper accepts no suite 1 shares", errWrongShareSuite)
+		}
+		return nil, nil, nil
+	}
+	suite, eaPk, err := deps.RoundKey(p.VoteRoundID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if (suite == types.CryptoSuiteP521) != (p.P521Share != nil) {
+		return nil, nil, fmt.Errorf("%w: round uses crypto suite %d", errWrongShareSuite, suite)
+	}
+	if suite != types.CryptoSuiteP521 {
+		return nil, nil, nil
+	}
+	return deps, eaPk, nil
+}
+
+// verifyBridgeAtIntake recomputes the share nullifier from vc, the vote
+// commitment verifyCommitment matched against the tree leaf, and verifies
+// the bridge proof under the round's ea_pk before the share is acknowledged
+// (voting-circuits docs/suite1.md, section 5).
+func verifyBridgeAtIntake(p *SharePayload, deps *Suite1Deps, eaPk []byte, vc *[32]byte) error {
+	if vc == nil || deps.ShareNullifier == nil || deps.VerifyBridge == nil {
+		return fmt.Errorf("%w: bridge verifier", ErrShareValidationUnavailable)
+	}
+	roundID, err := decodeShareRoundID(p.VoteRoundID)
+	if err != nil {
+		return err
+	}
+	blind, err := decodeBase64Array32(p.PrimaryBlind, "primary_blind")
+	if err != nil {
+		return err
+	}
+	nullifier, err := deps.ShareNullifier(*vc, p.P521Share.ShareIndex, blind)
+	if err != nil {
+		return fmt.Errorf("compute share nullifier: %w", err)
+	}
+	commitment, _ := base64.StdEncoding.DecodeString(p.P521Share.Commitment)
+	ciphertext, _ := base64.StdEncoding.DecodeString(p.P521Share.Ciphertext)
+	proof, _ := base64.StdEncoding.DecodeString(p.P521Share.BridgeProof)
+	if err := deps.VerifyBridge(proof, zkp.Suite1RevealInputs{
+		ShareNullifier:  nullifier[:],
+		ShareCommitment: commitment,
+		Ciphertext:      ciphertext,
+		ProposalId:      p.ProposalID,
+		VoteDecision:    p.VoteDecision,
+		VoteRoundId:     roundID[:],
+		RoundKey:        eaPk,
+	}); err != nil {
+		return fmt.Errorf("%w: %v", errInvalidBridge, err)
 	}
 	return nil
 }
 
-func (h *apiHandler) validatePayloadConsistency(p *SharePayload) error {
+// validatePayloadConsistency checks the share's commitment relationships with
+// the suite 0 validator, or the suite 1 one when suite1 is set.
+func (h *apiHandler) validatePayloadConsistency(p *SharePayload, suite1 *Suite1Deps) error {
+	if suite1 != nil {
+		return checkPayloadConsistency(p, nil, suite1.PayloadValidator)
+	}
 	if h.getPayloadValidator == nil {
 		return nil
 	}
-	validator := h.getPayloadValidator()
-	if validator == nil {
-		return fmt.Errorf("%w: share payload validator", ErrShareValidationUnavailable)
-	}
-	return checkPayloadConsistency(p, validator)
+	return checkPayloadConsistency(p, h.getPayloadValidator(), nil)
 }
 
 // checkPayloadConsistency validates the commitment relationships in a
-// structurally decoded payload. A false validator result is caller-owned;
-// validator execution failures remain helper-owned.
-func checkPayloadConsistency(p *SharePayload, validator SharePayloadValidator) error {
-	if validator == nil {
+// structurally decoded payload, with validator for an enc_share or suite1
+// for a p521_share. A false validator result is caller-owned; validator
+// execution failures remain helper-owned.
+func checkPayloadConsistency(p *SharePayload, validator SharePayloadValidator, suite1 suite1PayloadValidator) error {
+	if (p.P521Share == nil && validator == nil) || (p.P521Share != nil && suite1 == nil) {
 		return fmt.Errorf("%w: share payload validator", ErrShareValidationUnavailable)
 	}
 	sharesHash, err := decodeBase64Array32(p.SharesHash, "shares_hash")
@@ -705,14 +827,6 @@ func checkPayloadConsistency(p *SharePayload, validator SharePayloadValidator) e
 	if err != nil {
 		return fmt.Errorf("decode validated primary_blind: %w", err)
 	}
-	encC1, err := decodeBase64Array32(p.EncShare.C1, "enc_share.c1")
-	if err != nil {
-		return fmt.Errorf("decode validated enc_share.c1: %w", err)
-	}
-	encC2, err := decodeBase64Array32(p.EncShare.C2, "enc_share.c2")
-	if err != nil {
-		return fmt.Errorf("decode validated enc_share.c2: %w", err)
-	}
 	var shareComms [types.VoteCommitmentShareCount][32]byte
 	for i, encoded := range p.ShareComms {
 		shareComms[i], err = decodeBase64Array32(encoded, fmt.Sprintf("share_comms[%d]", i))
@@ -721,7 +835,27 @@ func checkPayloadConsistency(p *SharePayload, validator SharePayloadValidator) e
 		}
 	}
 
-	valid, err := validator(sharesHash, shareComms, primaryBlind, encC1, encC2, p.EncShare.ShareIndex)
+	var valid bool
+	if share := p.P521Share; share != nil {
+		var commitment [32]byte
+		var ciphertext []byte
+		if commitment, err = decodeBase64Array32(share.Commitment, "p521_share.commitment"); err != nil {
+			return fmt.Errorf("decode validated p521_share.commitment: %w", err)
+		}
+		if ciphertext, err = base64.StdEncoding.DecodeString(share.Ciphertext); err != nil {
+			return fmt.Errorf("decode validated p521_share.ciphertext: %w", err)
+		}
+		valid, err = suite1(sharesHash, shareComms, primaryBlind, commitment, ciphertext, share.ShareIndex)
+	} else {
+		var encC1, encC2 [32]byte
+		if encC1, err = decodeBase64Array32(p.EncShare.C1, "enc_share.c1"); err != nil {
+			return fmt.Errorf("decode validated enc_share.c1: %w", err)
+		}
+		if encC2, err = decodeBase64Array32(p.EncShare.C2, "enc_share.c2"); err != nil {
+			return fmt.Errorf("decode validated enc_share.c2: %w", err)
+		}
+		valid, err = validator(sharesHash, shareComms, primaryBlind, encC1, encC2, p.EncShare.ShareIndex)
+	}
 	if err != nil {
 		return fmt.Errorf("validate share payload consistency: %w", err)
 	}
@@ -743,6 +877,9 @@ func (h *apiHandler) validateShareChoice(p *SharePayload) error {
 }
 
 // validatePayload checks required fields and canonicalizes vote_round_id.
+// The share is enc_share (suite 0) or p521_share (suite 1, which also sets
+// EncShare.ShareIndex to its share index); roundSuite later checks it
+// against the round.
 func validatePayload(p *SharePayload) error {
 	if err := validateB64Field(p.SharesHash, 32, "shares_hash"); err != nil {
 		return err
@@ -750,6 +887,42 @@ func validatePayload(p *SharePayload) error {
 	if err := validateCanonicalB64Field(p.SharesHash, "shares_hash"); err != nil {
 		return err
 	}
+	if p.P521Share != nil {
+		if err := validateP521Share(p); err != nil {
+			return err
+		}
+	} else if err := validateEncShare(p); err != nil {
+		return err
+	}
+	return validatePayloadCommon(p)
+}
+
+// validateP521Share checks a suite 1 share's sizes and that the payload
+// carries no enc_share.
+func validateP521Share(p *SharePayload) error {
+	share := p.P521Share
+	if p.EncShare.C1 != "" || p.EncShare.C2 != "" ||
+		(p.EncShare.ShareIndex != 0 && p.EncShare.ShareIndex != share.ShareIndex) {
+		return fmt.Errorf("%w: a p521_share payload carries no enc_share", errWrongShareSuite)
+	}
+	if share.ShareIndex > types.MaxShareIndex {
+		return fmt.Errorf("p521_share.share_index must be 0..%d", types.MaxShareIndex)
+	}
+	if err := validateB64Field(share.Commitment, types.ShareCommitmentSize, "p521_share.commitment"); err != nil {
+		return err
+	}
+	if err := validateB64Field(share.Ciphertext, types.P521CiphertextSize, "p521_share.ciphertext"); err != nil {
+		return err
+	}
+	if err := validateB64Field(share.BridgeProof, types.BridgeProofSize, "p521_share.bridge_proof"); err != nil {
+		return err
+	}
+	p.EncShare.ShareIndex = share.ShareIndex
+	return nil
+}
+
+// validateEncShare checks a suite 0 share's ciphertext and index.
+func validateEncShare(p *SharePayload) error {
 	if err := validateB64Field(p.EncShare.C1, 32, "enc_share.c1"); err != nil {
 		return err
 	}
@@ -768,6 +941,11 @@ func validatePayload(p *SharePayload) error {
 	if p.EncShare.ShareIndex > types.MaxShareIndex {
 		return fmt.Errorf("enc_share.share_index must be 0..%d", types.MaxShareIndex)
 	}
+	return nil
+}
+
+// validatePayloadCommon checks the fields both suites share.
+func validatePayloadCommon(p *SharePayload) error {
 	// Protocol allows up to 8 options per proposal (indices 0-7).
 	// The chain keeper validates the exact range per-proposal.
 	if p.VoteDecision >= types.MaxVoteOptions {

@@ -143,6 +143,7 @@ type Processor struct {
 	store             *ShareStore
 	tree              TreeReader
 	prover            ProofGenerator
+	suite1Prover      suite1ProofGenerator
 	submitter         *ChainSubmitter
 	logger            log.Logger
 	metrics           *helperMetrics
@@ -817,6 +818,30 @@ func (p *Processor) processShare(ctx context.Context, share QueuedShare) error {
 	}
 	copy(primaryBlind[:], pbBytes)
 
+	if share.Payload.P521Share != nil {
+		suite1, err := decodeSuite1Share(share.Payload.P521Share)
+		p.metrics.observeProcessingStage("payload_decode", stageStart, err)
+		if err != nil {
+			return failedShareAttemptError(failureStageDecodePayload, err)
+		}
+		return p.proveAndSubmit(ctx, share, tree, roundID, anchorHeight, blockHeight, retry, previousAttempts,
+			func() ([]byte, [32]byte, error) {
+				if p.suite1Prover == nil {
+					return nil, [32]byte{}, errors.New("helper has no suite 1 prover")
+				}
+				proof, nullifier, _, err := p.suite1Prover.GenerateShareRevealProofSuite1(
+					merklePath, shareComms, primaryBlind, suite1.commitment, suite1.ciphertext,
+					share.Payload.EncShare.ShareIndex, share.Payload.ProposalID, share.Payload.VoteDecision, roundID,
+				)
+				return proof, nullifier, err
+			},
+			func(msg *MsgRevealShareJSON) {
+				msg.P521Ciphertext = share.Payload.P521Share.Ciphertext
+				msg.ShareCommitment = share.Payload.P521Share.Commitment
+				msg.BridgeProof = share.Payload.P521Share.BridgeProof
+			})
+	}
+
 	// Decode the revealed share's C1/C2 once, reused for both the prover and the message.
 	c1Bytes, err := base64.StdEncoding.DecodeString(share.Payload.EncShare.C1)
 	if err != nil {
@@ -843,6 +868,46 @@ func (p *Processor) processShare(ctx context.Context, share QueuedShare) error {
 	copy(encC2[:], c2Bytes)
 	p.metrics.observeProcessingStage("payload_decode", stageStart, nil)
 
+	return p.proveAndSubmit(ctx, share, tree, roundID, anchorHeight, blockHeight, retry, previousAttempts,
+		func() ([]byte, [32]byte, error) {
+			proof, nullifier, _, err := p.prover.GenerateShareRevealProof(
+				merklePath,
+				shareComms,
+				primaryBlind,
+				encC1,
+				encC2,
+				share.Payload.EncShare.ShareIndex,
+				share.Payload.ProposalID,
+				share.Payload.VoteDecision,
+				roundID,
+			)
+			return proof, nullifier, err
+		},
+		func(msg *MsgRevealShareJSON) {
+			// Build enc_share: C1 || C2 (64 bytes).
+			encShareBytes := make([]byte, 64)
+			copy(encShareBytes[:32], c1Bytes)
+			copy(encShareBytes[32:], c2Bytes)
+			msg.EncShare = base64.StdEncoding.EncodeToString(encShareBytes)
+		})
+}
+
+// proveAndSubmit reserves a proof attempt, generates the share's ZKP 3 with
+// prove, builds MsgRevealShare (setShare adds the suite's share fields) and
+// broadcasts it. Both crypto suites share this path.
+func (p *Processor) proveAndSubmit(
+	ctx context.Context,
+	share QueuedShare,
+	tree TreeReader,
+	roundID [32]byte,
+	anchorHeight uint64,
+	blockHeight uint64,
+	retry *retryState,
+	previousAttempts int,
+	prove func() ([]byte, [32]byte, error),
+	setShare func(*MsgRevealShareJSON),
+) error {
+	roundBytes := roundID[:]
 	// Reserve the proof attempt durably after cheap validation. Crashes and
 	// ambiguous submissions consume the slot rather than repeating proof work.
 	now := p.now()
@@ -878,17 +943,7 @@ func (p *Processor) processShare(ctx context.Context, share QueuedShare) error {
 		"share_index": share.Payload.EncShare.ShareIndex,
 		"proposal_id": share.Payload.ProposalID,
 	})
-	proof, nullifier, _, err := p.prover.GenerateShareRevealProof(
-		merklePath,
-		shareComms,
-		primaryBlind,
-		encC1,
-		encC2,
-		share.Payload.EncShare.ShareIndex,
-		share.Payload.ProposalID,
-		share.Payload.VoteDecision,
-		roundID,
-	)
+	proof, nullifier, err := prove()
 	proofDuration := time.Since(proofStart)
 	p.metrics.observeProcessingStage("proof_generation", proofStart, err)
 	span.SetData("duration_ms", proofDuration.Milliseconds())
@@ -903,20 +958,15 @@ func (p *Processor) processShare(ctx context.Context, share QueuedShare) error {
 		"duration", proofDuration,
 	)
 
-	// Build enc_share: C1 || C2 (64 bytes).
-	encShareBytes := make([]byte, 64)
-	copy(encShareBytes[:32], c1Bytes)
-	copy(encShareBytes[32:], c2Bytes)
-
 	msg := &MsgRevealShareJSON{
 		ShareNullifier:           base64.StdEncoding.EncodeToString(nullifier[:]),
-		EncShare:                 base64.StdEncoding.EncodeToString(encShareBytes),
 		ProposalID:               share.Payload.ProposalID,
 		VoteDecision:             share.Payload.VoteDecision,
 		Proof:                    base64.StdEncoding.EncodeToString(proof),
 		VoteRoundID:              base64.StdEncoding.EncodeToString(roundBytes),
 		VoteCommTreeAnchorHeight: anchorHeight,
 	}
+	setShare(msg)
 
 	// Proof generation may cross a block boundary, so claim the height again
 	// immediately before the outbound request.
@@ -929,7 +979,7 @@ func (p *Processor) processShare(ctx context.Context, share QueuedShare) error {
 	}
 
 	// Submit to chain.
-	stageStart = time.Now()
+	stageStart := time.Now()
 	result, err := p.submitter.SubmitRevealShareContext(ctx, msg)
 	if err != nil {
 		p.metrics.observeProcessingStage("chain_broadcast", stageStart, err)
@@ -1128,5 +1178,27 @@ func decodeBase64Array32(value string, field string) ([32]byte, error) {
 		return out, fmt.Errorf("%s must be 32 bytes, got %d", field, len(decoded))
 	}
 	copy(out[:], decoded)
+	return out, nil
+}
+
+// suite1Share is a decoded suite 1 share's commitment and ciphertext.
+type suite1Share struct {
+	commitment [32]byte
+	ciphertext [types.P521CiphertextSize]byte
+}
+
+// decodeSuite1Share decodes a queued suite 1 share's P and A || B.
+func decodeSuite1Share(share *P521ShareWire) (suite1Share, error) {
+	var out suite1Share
+	commitment, err := decodeBase64Array32(share.Commitment, "p521_share.commitment")
+	if err != nil {
+		return out, err
+	}
+	out.commitment = commitment
+	ciphertext, err := base64.StdEncoding.DecodeString(share.Ciphertext)
+	if err != nil || len(ciphertext) != types.P521CiphertextSize {
+		return out, fmt.Errorf("p521_share.ciphertext must be %d base64 bytes", types.P521CiphertextSize)
+	}
+	copy(out.ciphertext[:], ciphertext)
 	return out, nil
 }

@@ -283,6 +283,18 @@ func migrate(db *sql.DB) error {
 		}
 	}
 
+	// p521_share holds a suite 1 share's P, (A, B) and bridge proof as JSON
+	// (see encodeP521Column); suite 0 rows leave it empty.
+	hasP521Share, err := tableHasColumn(db, "shares", "p521_share")
+	if err != nil {
+		return fmt.Errorf("check shares schema: %w", err)
+	}
+	if !hasP521Share {
+		if _, err := db.Exec("ALTER TABLE shares ADD COLUMN p521_share TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("add shares.p521_share: %w", err)
+		}
+	}
+
 	hasRetryState, err := tableHasColumn(db, "shares", "retry_state")
 	if err != nil {
 		return fmt.Errorf("check retry state schema: %w", err)
@@ -449,6 +461,10 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 	if err != nil {
 		return EnqueueConflict, fmt.Errorf("marshal share_comms: %w", err)
 	}
+	p521Column, err := encodeP521Column(payload.P521Share)
+	if err != nil {
+		return EnqueueConflict, err
+	}
 
 	// Fetch round metadata before acquiring the lock (direct keeper KV read).
 	roundInfo, err := s.getRoundInfo(payload.VoteRoundID)
@@ -476,8 +492,8 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 	res, err := s.db.Exec(
 		`INSERT INTO shares
 		 (round_id, share_index, shares_hash, proposal_id, vote_decision,
-		  enc_share_c1, enc_share_c2, tree_position, share_comms, primary_blind, state, attempts, vote_end_time, submit_at, original_submit_at, received_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)
+		  enc_share_c1, enc_share_c2, p521_share, tree_position, share_comms, primary_blind, state, attempts, vote_end_time, submit_at, original_submit_at, received_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)
 		 ON CONFLICT(round_id, share_index, proposal_id, tree_position) DO NOTHING`,
 		payload.VoteRoundID,
 		payload.EncShare.ShareIndex,
@@ -486,6 +502,7 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 		payload.VoteDecision,
 		payload.EncShare.C1,
 		payload.EncShare.C2,
+		p521Column,
 		payload.TreePosition,
 		string(commsJSON),
 		payload.PrimaryBlind,
@@ -569,7 +586,7 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 
 	replaced, err := s.db.Exec(
 		`UPDATE shares SET
-		   shares_hash = ?, vote_decision = ?, enc_share_c1 = ?, enc_share_c2 = ?,
+		   shares_hash = ?, vote_decision = ?, enc_share_c1 = ?, enc_share_c2 = ?, p521_share = ?,
 		   share_comms = ?, primary_blind = ?, state = 0, attempts = 0,
 		   vote_end_time = ?, submit_at = ?, original_submit_at = ?, received_at = ?
 		 WHERE round_id = ? AND share_index = ? AND proposal_id = ? AND tree_position = ?`,
@@ -577,6 +594,7 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 		payload.VoteDecision,
 		payload.EncShare.C1,
 		payload.EncShare.C2,
+		p521Column,
 		string(commsJSON),
 		payload.PrimaryBlind,
 		roundInfo.VoteEndTime,
@@ -855,6 +873,7 @@ func (s *ShareStore) failCorruptCandidateLocked(roundID string, shareIndex, prop
 		`UPDATE shares SET state = 3, attempts = attempts + 1,
 		        enc_share_c1 = CASE WHEN vote_end_time = 0 THEN '' ELSE enc_share_c1 END,
 		        enc_share_c2 = CASE WHEN vote_end_time = 0 THEN '' ELSE enc_share_c2 END,
+		        p521_share = CASE WHEN vote_end_time = 0 THEN '' ELSE p521_share END,
 		        share_comms = CASE WHEN vote_end_time = 0 THEN '[]' ELSE share_comms END,
 		        primary_blind = CASE WHEN vote_end_time = 0 THEN '' ELSE primary_blind END
 		  WHERE round_id = ? AND share_index = ? AND proposal_id = ? AND tree_position = ?`,
@@ -892,7 +911,7 @@ func (s *ShareStore) MarkSubmitted(roundID string, shareIndex, proposalID uint32
 	}
 	res, err := s.db.Exec(
 		`UPDATE shares SET state = 2,
-		        enc_share_c1 = '', enc_share_c2 = '',
+		        enc_share_c1 = '', enc_share_c2 = '', p521_share = '',
 		        share_comms = '[]', primary_blind = ''
 		 WHERE round_id = ? AND share_index = ? AND proposal_id = ? AND tree_position = ? AND state = 0`,
 		roundID, shareIndex, proposalID, treePosition,
@@ -1080,11 +1099,13 @@ func (s *ShareStore) recordFailedAttemptLocked(roundID string, shareIndex, propo
 		        state = CASE WHEN attempts + 1 >= ? THEN 3 ELSE 0 END,
 		        enc_share_c1 = CASE WHEN attempts + 1 >= ? AND vote_end_time = 0 THEN '' ELSE enc_share_c1 END,
 		        enc_share_c2 = CASE WHEN attempts + 1 >= ? AND vote_end_time = 0 THEN '' ELSE enc_share_c2 END,
+		        p521_share = CASE WHEN attempts + 1 >= ? AND vote_end_time = 0 THEN '' ELSE p521_share END,
 		        share_comms = CASE WHEN attempts + 1 >= ? AND vote_end_time = 0 THEN '[]' ELSE share_comms END,
 		        primary_blind = CASE WHEN attempts + 1 >= ? AND vote_end_time = 0 THEN '' ELSE primary_blind END
 		  WHERE round_id = ? AND share_index = ? AND proposal_id = ? AND tree_position = ?
 		    AND state = 0
 		  RETURNING state, attempts, vote_end_time`,
+		shareFailedMaxAttempts,
 		shareFailedMaxAttempts,
 		shareFailedMaxAttempts,
 		shareFailedMaxAttempts,
@@ -1272,7 +1293,7 @@ func (s *ShareStore) ExportQueue(roundID string, now time.Time) (QueueExport, er
 
 	rows, err := s.db.Query(
 		`SELECT share_index, shares_hash, proposal_id, vote_decision,
-		        enc_share_c1, enc_share_c2, tree_position, share_comms,
+		        enc_share_c1, enc_share_c2, p521_share, tree_position, share_comms,
 		        primary_blind, state, attempts, vote_end_time, submit_at,
 		        original_submit_at, received_at
 		   FROM shares
@@ -1289,6 +1310,7 @@ func (s *ShareStore) ExportQueue(roundID string, now time.Time) (QueueExport, er
 		var row QueueExportRow
 		var state int
 		var commsJSON []byte
+		var p521Column string
 		if err := rows.Scan(
 			&row.ShareIndex,
 			&row.SharesHash,
@@ -1296,6 +1318,7 @@ func (s *ShareStore) ExportQueue(roundID string, now time.Time) (QueueExport, er
 			&row.VoteDecision,
 			&row.EncShare.C1,
 			&row.EncShare.C2,
+			&p521Column,
 			&row.TreePosition,
 			&commsJSON,
 			&row.PrimaryBlind,
@@ -1311,6 +1334,11 @@ func (s *ShareStore) ExportQueue(roundID string, now time.Time) (QueueExport, er
 		row.EncShare.ShareIndex = row.ShareIndex
 		row.State = ShareState(state)
 		row.Processable = isProcessableShareState(row.State)
+		if row.P521Share, err = decodeP521Column(p521Column, row.ShareIndex); err != nil {
+			row.Corrupt = true
+			row.CorruptionReason = "invalid_p521_share_json"
+			row.Processable = false
+		}
 		if row.OriginalSubmitAt == 0 {
 			row.OriginalSubmitAt = row.SubmitAt
 		}
@@ -1393,13 +1421,17 @@ func (s *ShareStore) ImportQueue(export QueueExport, opts QueueImportOptions) (Q
 		if err != nil {
 			return QueueImportResult{}, fmt.Errorf("marshal share_comms for share_index %d: %w", row.ShareIndex, err)
 		}
+		p521Column, err := encodeP521Column(row.P521Share)
+		if err != nil {
+			return QueueImportResult{}, fmt.Errorf("share_index %d: %w", row.ShareIndex, err)
+		}
 
 		res, err := tx.Exec(
 			`INSERT INTO shares
 			 (round_id, share_index, shares_hash, proposal_id, vote_decision,
-			  enc_share_c1, enc_share_c2, tree_position, share_comms, primary_blind,
+			  enc_share_c1, enc_share_c2, p521_share, tree_position, share_comms, primary_blind,
 			  state, attempts, vote_end_time, submit_at, original_submit_at, received_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
 			 ON CONFLICT(round_id, share_index, proposal_id, tree_position) DO NOTHING`,
 			export.RoundID,
 			row.ShareIndex,
@@ -1408,6 +1440,7 @@ func (s *ShareStore) ImportQueue(export QueueExport, opts QueueImportOptions) (Q
 			row.VoteDecision,
 			row.EncShare.C1,
 			row.EncShare.C2,
+			p521Column,
 			row.TreePosition,
 			string(commsJSON),
 			row.PrimaryBlind,
@@ -1523,10 +1556,10 @@ func forceReadyExistingImportRow(tx *sql.Tx, roundID string, row QueueExportRow,
 // importRowMatchesExisting compares an import row against the existing queue row.
 func importRowMatchesExisting(tx *sql.Tx, roundID string, row QueueExportRow) (bool, ShareState, error) {
 	var existing SharePayload
-	var commsJSON string
+	var commsJSON, p521Column string
 	var state int
 	err := tx.QueryRow(
-		`SELECT shares_hash, vote_decision, enc_share_c1, enc_share_c2,
+		`SELECT shares_hash, vote_decision, enc_share_c1, enc_share_c2, p521_share,
 		        share_comms, primary_blind, state
 		   FROM shares
 		  WHERE round_id = ? AND share_index = ? AND proposal_id = ? AND tree_position = ?`,
@@ -1539,6 +1572,7 @@ func importRowMatchesExisting(tx *sql.Tx, roundID string, row QueueExportRow) (b
 		&existing.VoteDecision,
 		&existing.EncShare.C1,
 		&existing.EncShare.C2,
+		&p521Column,
 		&commsJSON,
 		&existing.PrimaryBlind,
 		&state,
@@ -1550,6 +1584,9 @@ func importRowMatchesExisting(tx *sql.Tx, roundID string, row QueueExportRow) (b
 	existing.ProposalID = row.ProposalID
 	existing.EncShare.ShareIndex = row.ShareIndex
 	existing.TreePosition = row.TreePosition
+	if existing.P521Share, err = decodeP521Column(p521Column, row.ShareIndex); err != nil {
+		return false, 0, fmt.Errorf("decode existing p521_share for share_index %d: %w", row.ShareIndex, err)
+	}
 	if commsJSON != "" {
 		if err := json.Unmarshal([]byte(commsJSON), &existing.ShareComms); err != nil {
 			return false, 0, fmt.Errorf("decode existing share_comms for share_index %d: %w", row.ShareIndex, err)
@@ -1565,6 +1602,7 @@ func importRowMatchesExisting(tx *sql.Tx, roundID string, row QueueExportRow) (b
 			C2:         row.EncShare.C2,
 			ShareIndex: row.ShareIndex,
 		},
+		P521Share:    row.P521Share,
 		TreePosition: row.TreePosition,
 		VoteRoundID:  roundID,
 		ShareComms:   row.ShareComms,
@@ -2018,12 +2056,12 @@ func (s *ShareStore) loadShare(roundID string, shareIndex, proposalID uint32, tr
 
 func loadShareFrom(queryer shareRowQuerier, roundID string, shareIndex, proposalID uint32, treePosition uint64) (QueuedShare, error) {
 	var share QueuedShare
-	var sharesHash, voteDecision, encC1, encC2 any
+	var sharesHash, voteDecision, encC1, encC2, p521Share any
 	var commsJSON, primaryBlind, stateValue, attemptsValue any
 	var voteEndTime, submitAt, retryState any
 
 	err := queryer.QueryRow(
-		`SELECT shares_hash, vote_decision, enc_share_c1, enc_share_c2,
+		`SELECT shares_hash, vote_decision, enc_share_c1, enc_share_c2, p521_share,
 		        share_comms, primary_blind, state, attempts, vote_end_time, submit_at, retry_state
 		 FROM shares WHERE round_id = ? AND share_index = ? AND proposal_id = ? AND tree_position = ?`,
 		roundID, shareIndex, proposalID, treePosition,
@@ -2032,6 +2070,7 @@ func loadShareFrom(queryer shareRowQuerier, roundID string, shareIndex, proposal
 		&voteDecision,
 		&encC1,
 		&encC2,
+		&p521Share,
 		&commsJSON,
 		&primaryBlind,
 		&stateValue,
@@ -2059,6 +2098,13 @@ func loadShareFrom(queryer shareRowQuerier, roundID string, shareIndex, proposal
 	share.Payload.EncShare.C2, err = decodeRowText("enc_share_c2", encC2)
 	if err != nil {
 		return share, err
+	}
+	p521Text, err := decodeRowText("p521_share", p521Share)
+	if err != nil {
+		return share, err
+	}
+	if share.Payload.P521Share, err = decodeP521Column(p521Text, shareIndex); err != nil {
+		return share, fmt.Errorf("%w: %v", errCorruptShareRow, err)
 	}
 	commsText, err := decodeRowText("share_comms", commsJSON)
 	if err != nil {
@@ -2181,8 +2227,46 @@ func payloadEqual(existing, incoming SharePayload) bool {
 	if existing.PrimaryBlind != incoming.PrimaryBlind {
 		return false
 	}
+	if (existing.P521Share == nil) != (incoming.P521Share == nil) ||
+		existing.P521Share != nil && *existing.P521Share != *incoming.P521Share {
+		return false
+	}
 
 	return true
+}
+
+// p521Column is the stored form of a suite 1 share: everything in
+// P521ShareWire except share_index, which has its own column.
+type p521Column struct {
+	Commitment  string `json:"commitment"`
+	Ciphertext  string `json:"ciphertext"`
+	BridgeProof string `json:"bridge_proof"`
+}
+
+// encodeP521Column returns the p521_share column for a payload: JSON for a
+// suite 1 share and the empty string for suite 0.
+func encodeP521Column(share *P521ShareWire) (string, error) {
+	if share == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(p521Column{Commitment: share.Commitment, Ciphertext: share.Ciphertext, BridgeProof: share.BridgeProof})
+	if err != nil {
+		return "", fmt.Errorf("marshal p521_share: %w", err)
+	}
+	return string(b), nil
+}
+
+// decodeP521Column reverses encodeP521Column; an empty column is a suite 0
+// share.
+func decodeP521Column(column string, shareIndex uint32) (*P521ShareWire, error) {
+	if column == "" {
+		return nil, nil
+	}
+	var c p521Column
+	if err := json.Unmarshal([]byte(column), &c); err != nil {
+		return nil, fmt.Errorf("decode p521_share: %w", err)
+	}
+	return &P521ShareWire{ShareIndex: shareIndex, Commitment: c.Commitment, Ciphertext: c.Ciphertext, BridgeProof: c.BridgeProof}, nil
 }
 
 // getRoundInfo returns cached round metadata, fetching from SQLite or the
