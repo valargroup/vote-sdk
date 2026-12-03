@@ -135,6 +135,32 @@ func TestSubmitShareSuite1Intake(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code)
 }
 
+// TestSubmitShareSuite1BadCommitment checks that a p521_share commitment
+// that is not a strict, non-identity Pallas point gets 400 at wire
+// validation instead of reaching the payload validator, whose decode
+// failure would be a 500.
+func TestSubmitShareSuite1BadCommitment(t *testing.T) {
+	leaf := [32]byte{0xAB}
+	vcHash := func([32]byte, [32]byte, uint32, uint32) ([32]byte, error) { return leaf, nil }
+	var seen zkp.Suite1RevealInputs
+	deps := passingSuite1Deps(&seen, nil)
+	deps.PayloadValidator = func([32]byte, [16][32]byte, [32]byte, [32]byte, []byte, uint32) (bool, error) {
+		return false, errors.New("commitment is not a valid Pallas point")
+	}
+	router, _ := suite1TestRouter(t, types.CryptoSuiteP521, testRoundKey, deps, leaf, vcHash)
+
+	for name, commitment := range map[string][]byte{
+		"identity":      make([]byte, 32),
+		"non-canonical": bytes.Repeat([]byte{0xFF}, 32),
+	} {
+		payload := suite1Payload(1)
+		payload.P521Share.Commitment = base64.StdEncoding.EncodeToString(commitment)
+		w := postShare(t, router, payload)
+		require.Equal(t, http.StatusBadRequest, w.Code, name)
+		require.Contains(t, w.Body.String(), "p521_share.commitment", name)
+	}
+}
+
 // TestSuite1ShareExportImport checks that the rescue export carries a suite
 // 1 share and import restores it.
 func TestSuite1ShareExportImport(t *testing.T) {

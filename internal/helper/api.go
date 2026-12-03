@@ -897,8 +897,8 @@ func validatePayload(p *SharePayload) error {
 	return validatePayloadCommon(p)
 }
 
-// validateP521Share checks a suite 1 share's sizes and that the payload
-// carries no enc_share.
+// validateP521Share checks a suite 1 share's sizes, that its commitment is a
+// non-identity Pallas point, and that the payload carries no enc_share.
 func validateP521Share(p *SharePayload) error {
 	share := p.P521Share
 	if p.EncShare.C1 != "" || p.EncShare.C2 != "" ||
@@ -910,6 +910,14 @@ func validateP521Share(p *SharePayload) error {
 	}
 	if err := validateB64Field(share.Commitment, types.ShareCommitmentSize, "p521_share.commitment"); err != nil {
 		return err
+	}
+	commitment, _ := base64.StdEncoding.DecodeString(share.Commitment)
+	point, err := elgamal.UnmarshalPoint(commitment)
+	if err != nil {
+		return fmt.Errorf("p521_share.commitment: invalid Pallas point encoding")
+	}
+	if point.IsIdentity() {
+		return fmt.Errorf("p521_share.commitment: the identity is not a valid commitment")
 	}
 	if err := validateB64Field(share.Ciphertext, types.P521CiphertextSize, "p521_share.ciphertext"); err != nil {
 		return err
