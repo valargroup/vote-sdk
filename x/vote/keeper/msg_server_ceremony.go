@@ -209,12 +209,8 @@ func (ms msgServer) ContributeDKG(goCtx context.Context, msg *types.MsgContribut
 		return nil, fmt.Errorf("%w: expected %d Feldman commitments, got %d",
 			types.ErrInvalidThreshold, expectedThreshold, len(msg.FeldmanCommitments))
 	}
-	// Validate the Feldman commitments are valid Pallas points.
-	for i, c := range msg.FeldmanCommitments {
-		if _, err := elgamal.UnmarshalPublicKey(c); err != nil {
-			return nil, fmt.Errorf("%w: feldman_commitment[%d]: %v",
-				types.ErrInvalidPallasPoint, i, err)
-		}
+	if err := validateDKGCommitments(round.CryptoSuite, msg.FeldmanCommitments); err != nil {
+		return nil, err
 	}
 
 	// Validate the number of payloads.
@@ -245,13 +241,15 @@ func (ms msgServer) ContributeDKG(goCtx context.Context, msg *types.MsgContribut
 		// Mark the payload as covered.
 		covered[p.ValidatorAddress] = true
 
-		// Validate the ephemeral public key is a valid Pallas point.
-		if _, err := elgamal.UnmarshalPublicKey(p.EphemeralPk); err != nil {
-			return nil, fmt.Errorf("%w: ephemeral_pk for %s: %v",
-				types.ErrInvalidPallasPoint, p.ValidatorAddress, err)
+		if err := validateDealerPayload(round.CryptoSuite, p); err != nil {
+			return nil, err
 		}
 	}
-	if err := elgamal.VerifyConstantTermProof(msg.ConstantTermProof, ctx.ChainID(),
+	verifyProof := elgamal.VerifyConstantTermProof
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		verifyProof = p521.VerifyConstantTermProof
+	}
+	if err := verifyProof(msg.ConstantTermProof, ctx.ChainID(),
 		msg.VoteRoundId, msg.Creator, msg.FeldmanCommitments); err != nil {
 		return nil, fmt.Errorf("%w: %v", types.ErrInvalidField, err)
 	}
@@ -289,10 +287,91 @@ func (ms msgServer) ContributeDKG(goCtx context.Context, msg *types.MsgContribut
 	return &types.MsgContributeDKGResponse{}, nil
 }
 
+// validateDKGCommitments checks that every Feldman commitment is a valid,
+// non-identity point of the round's suite.
+func validateDKGCommitments(suite uint32, commitments [][]byte) error {
+	for i, c := range commitments {
+		if suite == types.CryptoSuiteP521 {
+			if _, err := new(p521.Point).SetBytes(c); err != nil {
+				return fmt.Errorf("%w: feldman_commitment[%d]: %v", types.ErrInvalidP521Point, i, err)
+			}
+		} else if _, err := elgamal.UnmarshalPublicKey(c); err != nil {
+			return fmt.Errorf("%w: feldman_commitment[%d]: %v", types.ErrInvalidPallasPoint, i, err)
+		}
+	}
+	return nil
+}
+
+// validateDealerPayload checks a deal's shape for the round's suite: a
+// Pallas ephemeral key for suite 0 ECIES, or an HPKE enc and sealed share of
+// the fixed suite 1 sizes. The recipient authenticates the deal itself when
+// it opens it.
+func validateDealerPayload(suite uint32, p *types.DealerPayload) error {
+	if suite == types.CryptoSuiteP521 {
+		if len(p.EphemeralPk) != p521.DealEncSize || len(p.Ciphertext) != p521.DealCiphertextSize {
+			return fmt.Errorf("%w: deal for %s must be a %d-byte enc and a %d-byte ciphertext",
+				types.ErrPayloadMismatch, p.ValidatorAddress, p521.DealEncSize, p521.DealCiphertextSize)
+		}
+		return nil
+	}
+	if _, err := elgamal.UnmarshalPublicKey(p.EphemeralPk); err != nil {
+		return fmt.Errorf("%w: ephemeral_pk for %s: %v", types.ErrInvalidPallasPoint, p.ValidatorAddress, err)
+	}
+	return nil
+}
+
+// finalizeDKGSuite1 combines the suite 1 commitment vectors into the round's
+// P-521 ea_pk and Feldman commitments. Every validator's verification key
+// must be a non-identity point, as in suite 0.
+func finalizeDKGSuite1(round *types.VoteRound) error {
+	all := make([][]*p521.Point, len(round.DkgContributions))
+	for i, contrib := range round.DkgContributions {
+		pts, err := DecodeSuite1Commitments(contrib.FeldmanCommitments)
+		if err != nil {
+			return fmt.Errorf("contribution %d: %w", i, err)
+		}
+		all[i] = pts
+	}
+	combined, err := p521.CombineCommitments(all)
+	if err != nil {
+		return fmt.Errorf("failed to combine commitments: %w", err)
+	}
+	round.FeldmanCommitments = make([][]byte, len(combined))
+	for j, c := range combined {
+		b, err := c.Bytes()
+		if err != nil {
+			return fmt.Errorf("%w: combined commitment %d is the identity", types.ErrInvalidP521Point, j)
+		}
+		round.FeldmanCommitments[j] = b
+	}
+	round.EaPk = round.FeldmanCommitments[0]
+	for i := range round.CeremonyValidators {
+		vk, err := p521.EvalCommitmentPolynomial(combined, i+1)
+		if err != nil {
+			return fmt.Errorf("%w: failed to derive VK_%d: %v", types.ErrInvalidP521Point, i+1, err)
+		}
+		if vk.IsIdentity() {
+			return fmt.Errorf("%w: derived VK_%d must not be the identity point", types.ErrInvalidP521Point, i+1)
+		}
+	}
+	return nil
+}
+
 // finalizeDKG deserializes all per-contributor commitment vectors, combines them
 // via CombineCommitments, and transitions the round to DEALT. Called when the
 // n-th DKG contribution arrives.
 func (ms msgServer) finalizeDKG(ctx sdk.Context, round *types.VoteRound, nValidators, threshold int) error {
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		if err := finalizeDKGSuite1(round); err != nil {
+			return err
+		}
+		round.Threshold = uint32(threshold)
+		for i := range round.CeremonyValidators {
+			round.CeremonyValidators[i].ShamirIndex = uint32(i + 1)
+		}
+		return ms.markDealt(ctx, round, nValidators)
+	}
+
 	allCommitments := make([][]curvey.Point, nValidators)
 	for i, contrib := range round.DkgContributions {
 		vec := make([]curvey.Point, len(contrib.FeldmanCommitments))
@@ -336,6 +415,11 @@ func (ms msgServer) finalizeDKG(ctx sdk.Context, round *types.VoteRound, nValida
 		}
 	}
 
+	return ms.markDealt(ctx, round, nValidators)
+}
+
+// markDealt moves a round whose DKG completed to the DEALT phase.
+func (ms msgServer) markDealt(ctx sdk.Context, round *types.VoteRound, nValidators int) error {
 	round.CeremonyPhaseStart = uint64(ctx.BlockTime().Unix())
 	round.CeremonyPhaseTimeout = types.DefaultDealTimeout
 	round.CeremonyStatus = types.CeremonyStatus_CEREMONY_STATUS_DEALT

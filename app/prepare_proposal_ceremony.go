@@ -17,6 +17,7 @@ import (
 	stakingkeeper "github.com/cosmos/cosmos-sdk/x/staking/keeper"
 
 	"github.com/mikelodder7/curvey"
+	"google.golang.org/protobuf/proto"
 
 	voteapi "github.com/valargroup/vote-sdk/api"
 	"github.com/valargroup/vote-sdk/crypto/ecies"
@@ -171,10 +172,6 @@ func CeremonyDKGContributionPrepareProposalHandler(
 	loadPallasSk := pallasSkLoader(pallasSkPath, logger, "dkg-contribute")
 
 	return func(ctx sdk.Context, req *abci.RequestPrepareProposal, txs [][]byte) [][]byte {
-		if _, err := loadPallasSk(); err != nil {
-			return txs
-		}
-
 		proposerValAddr, err := resolveProposer(ctx, stakingKeeper, req.ProposerAddress)
 		if err != nil {
 			return txs
@@ -197,6 +194,26 @@ func CeremonyDKGContributionPrepareProposalHandler(
 		}
 
 		if _, found := votekeeper.FindContributionInRound(round, proposerValAddr); found {
+			return txs
+		}
+
+		if round.CryptoSuite == types.CryptoSuiteP521 {
+			msg, err := buildSuite1Contribution(ctx.ChainID(), round, proposerValAddr, ceremonyDir)
+			if err != nil {
+				logger.Error("PrepareProposal[dkg-contribute]: suite 1 contribution failed", "err", err)
+				sentry.CaptureErr(err, map[string]string{
+					"handler":  "PrepareProposal",
+					"stage":    "suite1_contribution",
+					"round_id": hex.EncodeToString(round.VoteRoundId),
+				})
+				return txs
+			}
+			return injectCeremonyTx(txs, msg, voteapi.TagContributeDKG, logger, "dkg-contribute")
+		}
+
+		// Suite 0 deals need the proposer's Pallas key only to open deals
+		// later, but keep the historical requirement that it be present.
+		if _, err := loadPallasSk(); err != nil {
 			return txs
 		}
 
@@ -343,17 +360,14 @@ func CeremonyAckPrepareProposalHandler(
 	voteKeeper *votekeeper.Keeper,
 	stakingKeeper *stakingkeeper.Keeper,
 	pallasSkPath string,
+	p521SkPath string,
 	ceremonyDir string,
 	logger log.Logger,
 ) PrepareProposalInjector {
 	loadPallasSk := pallasSkLoader(pallasSkPath, logger, "ack")
+	loadP521Sk := p521SkLoader(p521SkPath, logger)
 
 	return func(ctx sdk.Context, req *abci.RequestPrepareProposal, txs [][]byte) [][]byte {
-		pallasSk, err := loadPallasSk()
-		if err != nil {
-			return txs
-		}
-
 		// Resolve the proposer validator address.
 		proposerValAddr, err := resolveProposer(ctx, stakingKeeper, req.ProposerAddress)
 		if err != nil {
@@ -386,9 +400,24 @@ func CeremonyAckPrepareProposalHandler(
 		}
 
 		shamirIndex := int(ceremonyVal.ShamirIndex)
-		G := elgamal.PallasGenerator()
-
-		secretBytes, recoveredSk, err := ackDKGRound(pallasSk, round, proposerValAddr, shamirIndex, G, ceremonyDir, logger)
+		var secretBytes []byte
+		if round.CryptoSuite == types.CryptoSuiteP521 {
+			p521Sk, keyErr := loadP521Sk()
+			if keyErr != nil {
+				return txs
+			}
+			secretBytes, err = ackDKGRoundSuite1(p521Sk, ctx.ChainID(), round, proposerValAddr, shamirIndex, ceremonyDir)
+		} else {
+			pallasSk, keyErr := loadPallasSk()
+			if keyErr != nil {
+				return txs
+			}
+			var recoveredSk *elgamal.SecretKey
+			secretBytes, recoveredSk, err = ackDKGRound(pallasSk, round, proposerValAddr, shamirIndex, elgamal.PallasGenerator(), ceremonyDir, logger)
+			if recoveredSk != nil {
+				defer zeroScalar(recoveredSk.Scalar)
+			}
+		}
 		if err != nil {
 			logger.Error("PrepareProposal[ack]: share recovery failed",
 				"err", err, "proposer", proposerValAddr,
@@ -400,7 +429,7 @@ func CeremonyAckPrepareProposalHandler(
 			})
 			return txs
 		}
-		defer zeroSecret(secretBytes, recoveredSk)
+		defer zeroBytes(secretBytes)
 
 		if ceremonyDir != "" {
 			diskPath := sharePathForRound(ceremonyDir, round.VoteRoundId)
@@ -604,8 +633,12 @@ func zeroAndDeleteShareFile(dir string, roundID []byte, logger log.Logger) {
 		}
 		return
 	}
-	var zeros [32]byte
-	_, _ = f.Write(zeros[:])
+	// Zero the whole file: suite 1 shares are 66 bytes.
+	size := int64(32)
+	if info, statErr := f.Stat(); statErr == nil {
+		size = info.Size()
+	}
+	_, _ = f.Write(make([]byte, size))
 	_ = f.Sync()
 	f.Close()
 	if err := os.Remove(path); err != nil {
@@ -629,14 +662,6 @@ func zeroScalar(s curvey.Scalar) {
 func zeroBytes(b []byte) {
 	for i := range b {
 		b[i] = 0
-	}
-}
-
-// zeroSecret zeroes both the raw secret bytes and the parsed scalar.
-func zeroSecret(raw []byte, sk *elgamal.SecretKey) {
-	zeroBytes(raw)
-	if sk != nil {
-		zeroScalar(sk.Scalar)
 	}
 }
 
@@ -678,4 +703,16 @@ func loadShareForRound(dir string, roundID []byte) (*elgamal.SecretKey, error) {
 	sk, err := elgamal.UnmarshalSecretKey(raw)
 	zeroBytes(raw)
 	return sk, err
+}
+
+// injectCeremonyTx encodes a proposer-injected ceremony message and puts it at
+// the front of the proposal, or leaves txs unchanged if encoding fails.
+func injectCeremonyTx(txs [][]byte, msg proto.Message, tag byte, logger log.Logger, phase string) [][]byte {
+	txBytes, err := voteapi.EncodeCeremonyTx(msg, tag)
+	if err != nil {
+		logger.Error(fmt.Sprintf("PrepareProposal[%s]: failed to encode tx", phase), "err", err)
+		return txs
+	}
+	logger.Info(fmt.Sprintf("PrepareProposal[%s]: injecting %T", phase, msg))
+	return append([][]byte{txBytes}, txs...)
 }

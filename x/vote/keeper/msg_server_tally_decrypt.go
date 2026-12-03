@@ -104,6 +104,13 @@ func (ms msgServer) SubmitTally(goCtx context.Context, msg *types.MsgSubmitTally
 		return nil, fmt.Errorf("%w: status is %s", types.ErrRoundNotTallying, round.Status)
 	}
 
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		if err := ms.k.VerifySuite1Tally(kvStore, round, msg.Entries); err != nil {
+			return nil, err
+		}
+		return ms.finalizeTally(ctx, round, msg)
+	}
+
 	// Pre-load all stored partial decryptions once so we can look up each
 	// accumulator's partials during per-entry verification without repeated
 	// full-range KV scans.
@@ -171,7 +178,15 @@ func (ms msgServer) SubmitTally(goCtx context.Context, msg *types.MsgSubmitTally
 					types.ErrTallyMismatch, i)
 			}
 		}
+	}
+	return ms.finalizeTally(ctx, round, msg)
+}
 
+// finalizeTally stores a verified tally's results, checks that they cover
+// every non-empty accumulator, and moves the round to FINALIZED.
+func (ms msgServer) finalizeTally(ctx sdk.Context, round *types.VoteRound, msg *types.MsgSubmitTally) (*types.MsgSubmitTallyResponse, error) {
+	kvStore := ms.k.OpenKVStore(ctx)
+	for i, entry := range msg.Entries {
 		if err := ms.k.SetTallyResult(kvStore, &types.TallyResult{
 			VoteRoundId:  msg.VoteRoundId,
 			ProposalId:   entry.ProposalId,
@@ -259,6 +274,17 @@ func (ms msgServer) SubmitPartialDecryption(goCtx context.Context, msg *types.Ms
 			types.ErrInvalidField, msg.Creator, msg.ValidatorIndex, msg.VoteRoundId)
 	}
 
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		decoded, err := ms.k.ValidateAndDecodeSuite1PartialEntries(kvStore, round, msg.Entries)
+		if err != nil {
+			return nil, err
+		}
+		if err := VerifySuite1PartialDLEQs(round, msg.ValidatorIndex, decoded); err != nil {
+			return nil, err
+		}
+		return ms.storePartialDecryptions(ctx, msg)
+	}
+
 	// Ensures that the submission contains a partial decryption for every non-empty accumulator.
 	// Without this check, a malicious proposer could submit an incomplete partial decryption
 	// that later causes a tally to fail.
@@ -291,7 +317,13 @@ func (ms msgServer) SubmitPartialDecryption(goCtx context.Context, msg *types.Ms
 		}
 	}
 
-	if err := ms.k.SetPartialDecryptions(kvStore, msg.VoteRoundId, msg.ValidatorIndex, msg.Entries); err != nil {
+	return ms.storePartialDecryptions(ctx, msg)
+}
+
+// storePartialDecryptions stores a verified partial decryption submission and
+// emits its event.
+func (ms msgServer) storePartialDecryptions(ctx sdk.Context, msg *types.MsgSubmitPartialDecryption) (*types.MsgSubmitPartialDecryptionResponse, error) {
+	if err := ms.k.SetPartialDecryptions(ms.k.OpenKVStore(ctx), msg.VoteRoundId, msg.ValidatorIndex, msg.Entries); err != nil {
 		return nil, err
 	}
 

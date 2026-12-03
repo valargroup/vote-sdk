@@ -138,6 +138,34 @@ func PartialDecryptPrepareProposalInjector(
 			return txs
 		}
 
+		if tallyRound.CryptoSuite == types.CryptoSuiteP521 {
+			share, err := loadP521ShareForRound(ceremonyDir, tallyRound.VoteRoundId)
+			if err != nil {
+				logger.Warn("PrepareProposal[partial-decrypt]: no suite 1 share file for round, skipping",
+					"round", hex.EncodeToString(tallyRound.VoteRoundId), "err", err)
+				return txs
+			}
+			accs, err := voteKeeper.LoadSuite1Accumulators(kvStore, tallyRound)
+			if err != nil {
+				logger.Error("PrepareProposal[partial-decrypt]: failed to load suite 1 accumulators", "err", err)
+				return txs
+			}
+			if len(accs) == 0 {
+				return txs
+			}
+			entries, err := suite1PartialDecryptionEntries(accs, share)
+			if err != nil {
+				logger.Error("PrepareProposal[partial-decrypt]: suite 1 partial decryption failed", "err", err)
+				return txs
+			}
+			return injectCeremonyTx(txs, &types.MsgSubmitPartialDecryption{
+				VoteRoundId:    tallyRound.VoteRoundId,
+				Creator:        proposerValAddr,
+				ValidatorIndex: validatorIndex,
+				Entries:        entries,
+			}, voteapi.TagSubmitPartialDecryption, logger, "partial-decrypt")
+		}
+
 		// Load the validator's Shamir share from disk.
 		share, err := loadShareForRoundCached(tallyRound.VoteRoundId)
 		if err != nil {

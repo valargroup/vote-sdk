@@ -57,6 +57,7 @@ func initCometBFTConfig() *cmtcfg.Config {
 type VoteConfig struct {
 	EASkPath     string `mapstructure:"ea_sk_path"`
 	PallasSkPath string `mapstructure:"pallas_sk_path"`
+	P521SkPath   string `mapstructure:"p521_sk_path"`
 	CometRPC     string `mapstructure:"comet_rpc"`
 }
 
@@ -78,6 +79,10 @@ ea_sk_path = "{{ .Vote.EASkPath }}"
 
 # Path to the Pallas secret key file.
 pallas_sk_path = "{{ .Vote.PallasSkPath }}"
+
+# Path to the P-521 secret key file that opens suite 1 ceremony deals.
+# When unset, p521.sk next to pallas_sk_path is used.
+p521_sk_path = "{{ .Vote.P521SkPath }}"
 
 # CometBFT RPC endpoint. Adjust to the node's RPC port.
 comet_rpc = "{{ .Vote.CometRPC }}"
@@ -133,6 +138,7 @@ func initAppConfig() (string, interface{}) {
 		Vote: VoteConfig{
 			EASkPath:     "$HOME/.svoted/ea.sk",
 			PallasSkPath: "$HOME/.svoted/pallas.sk",
+			P521SkPath:   "$HOME/.svoted/p521.sk",
 			CometRPC:     "http://localhost:26657",
 		},
 	}
