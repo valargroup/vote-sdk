@@ -405,7 +405,12 @@ type ValidatedPartialDecryptionEntry struct {
 // existence, and completeness for one partial decryption submission.
 // This check should be present in ProcessProposal to prevent a malicious proposer from submitting an incomplete partial decryption.
 func (k *Keeper) ValidatePartialDecryptionEntries(kvStore store.KVStore, round *types.VoteRound, entries []*types.PartialDecryptionEntry) error {
-	_, err := k.ValidateAndDecodePartialDecryptionEntries(kvStore, round, entries)
+	var err error
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		_, err = k.ValidateAndDecodeSuite1PartialEntries(kvStore, round, entries)
+	} else {
+		_, err = k.ValidateAndDecodePartialDecryptionEntries(kvStore, round, entries)
+	}
 	return err
 }
 

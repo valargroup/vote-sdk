@@ -41,6 +41,15 @@ func TestInitAppConfigEnablesPrometheusTelemetry(t *testing.T) {
 	require.Equal(t, int64(60), config.Telemetry.PrometheusRetentionTime)
 }
 
+// A rendered app.toml must leave p521_sk_path unset, or every node whose
+// home is not $HOME/.svoted opens suite 1 deals with a missing key.
+func TestInitAppConfigReadsP521KeyNextToPallasKey(t *testing.T) {
+	_, rawConfig := initAppConfig()
+	config, ok := rawConfig.(CustomAppConfig)
+	require.True(t, ok)
+	require.Empty(t, config.Vote.P521SkPath)
+}
+
 func TestInitCommandSetsBlockLimitAtConfiguredGenesisPath(t *testing.T) {
 	home := t.TempDir()
 	config := initCometBFTConfig()

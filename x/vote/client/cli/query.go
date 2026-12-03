@@ -17,6 +17,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/flags"
 
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
+	"github.com/valargroup/vote-sdk/crypto/p521"
 	"github.com/valargroup/vote-sdk/crypto/shamir"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -223,6 +224,10 @@ func verifyTallyEntry(
 		return check
 	}
 
+	if round.CryptoSuite == types.CryptoSuiteP521 {
+		return verifySuite1TallyEntry(round, result, accumulator, partials, check)
+	}
+
 	ct, err := elgamal.UnmarshalCiphertext(accumulator)
 	if err != nil {
 		check.Failure = fmt.Sprintf("invalid accumulator: %v", err)
@@ -269,6 +274,70 @@ func verifyTallyEntry(
 	check.Verified = bytes.Equal(recomputed, expected)
 	if !check.Verified {
 		check.Failure = "C2 - combined_partial != total_value * G"
+	}
+	return check
+}
+
+// verifySuite1TallyEntry replays a suite 1 total from queried state: it
+// checks every partial's P-521 DLEQ proof against VK_i from the round's
+// Feldman commitments, Lagrange-combines all of them, and checks
+// sum B - [s]A == [V]G'. An identity A needs identity partials and no proofs.
+func verifySuite1TallyEntry(
+	round *types.VoteRound,
+	result *types.TallyResult,
+	accumulator []byte,
+	partials []*types.StoredPartialDecryption,
+	check tallyVerificationResult,
+) tallyVerificationResult {
+	acc, err := p521.UnmarshalAccumulator(accumulator)
+	if err != nil {
+		check.Failure = fmt.Sprintf("invalid accumulator: %v", err)
+		return check
+	}
+	commitments := make([]*p521.Point, len(round.FeldmanCommitments))
+	for i, raw := range round.FeldmanCommitments {
+		if commitments[i], err = new(p521.Point).SetBytes(raw); err != nil {
+			check.Failure = fmt.Sprintf("invalid feldman commitment %d: %v", i, err)
+			return check
+		}
+	}
+	combined := make([]p521.PartialDecryption, len(partials))
+	for i, partial := range partials {
+		d, err := p521.UnmarshalStatePoint(partial.PartialDecrypt)
+		if err != nil {
+			check.Failure = fmt.Sprintf("invalid partial from validator %d: %v", partial.ValidatorIndex, err)
+			return check
+		}
+		if acc.A.IsIdentity() {
+			if !d.IsIdentity() || len(partial.DleqProof) != 0 {
+				check.Failure = fmt.Sprintf("validator %d: identity A needs an identity partial and no proof", partial.ValidatorIndex)
+				return check
+			}
+		} else {
+			vk, err := p521.EvalCommitmentPolynomial(commitments, int(partial.ValidatorIndex))
+			if err != nil {
+				check.Failure = fmt.Sprintf("invalid validator index %d: %v", partial.ValidatorIndex, err)
+				return check
+			}
+			if err := p521.VerifyPartialDecryptDLEQ(partial.DleqProof, vk, acc.A, d); err != nil {
+				check.Failure = fmt.Sprintf("invalid DLEQ proof from validator %d: %v", partial.ValidatorIndex, err)
+				return check
+			}
+		}
+		combined[i] = p521.PartialDecryption{Index: int(partial.ValidatorIndex), D: d}
+	}
+	sA, err := p521.CombinePartials(combined, int(round.Threshold))
+	if err != nil {
+		check.Failure = fmt.Sprintf("partial combination failed: %v", err)
+		return check
+	}
+	recomputed := new(p521.Point).Sub(acc.B, sA)
+	expected := p521.ValuePoint(result.TotalValue)
+	check.ExpectedPoint = hex.EncodeToString(p521.MarshalStatePoint(expected))
+	check.RecomputedPoint = hex.EncodeToString(p521.MarshalStatePoint(recomputed))
+	check.Verified = recomputed.Equal(expected) == 1
+	if !check.Verified {
+		check.Failure = "sum B - combined_partial != total_value * G'"
 	}
 	return check
 }

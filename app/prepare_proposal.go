@@ -17,6 +17,7 @@ import (
 
 	voteapi "github.com/valargroup/vote-sdk/api"
 	"github.com/valargroup/vote-sdk/crypto/elgamal"
+	"github.com/valargroup/vote-sdk/crypto/p521"
 	"github.com/valargroup/vote-sdk/crypto/shamir"
 	"github.com/valargroup/vote-sdk/sentry"
 	votekeeper "github.com/valargroup/vote-sdk/x/vote/keeper"
@@ -143,8 +144,11 @@ func TallyPrepareProposalHandler(
 		return bsgs
 	}
 
+	suite1Jobs := newSuite1TallyJobs()
+
 	if ceremonyDir != "" {
 		go loadBSGS()
+		p521.WarmBSGS()
 	}
 
 	return func(ctx sdk.Context, req *abci.RequestPrepareProposal) (*abci.ResponsePrepareProposal, error) {
@@ -210,7 +214,20 @@ func TallyPrepareProposalHandler(
 				return &abci.ResponsePrepareProposal{Txs: txs}, nil
 			}
 
-			entries, err = decryptRoundTalliesThreshold(kvStore, voteKeeper, tallyRound, loadBSGS())
+			if tallyRound.CryptoSuite == types.CryptoSuiteP521 {
+				var ready bool
+				entries, ready, err = suite1Jobs.result(tallyRound.VoteRoundId, int(tallyRound.Threshold),
+					func() ([]votekeeper.Suite1Accumulator, error) {
+						return voteKeeper.LoadSuite1Accumulators(kvStore, tallyRound)
+					}, logger)
+				if err == nil && !ready {
+					logger.Info("PrepareProposal: waiting for suite 1 tally job",
+						"round", hex.EncodeToString(tallyRound.VoteRoundId))
+					return &abci.ResponsePrepareProposal{Txs: txs}, nil
+				}
+			} else {
+				entries, err = decryptRoundTalliesThreshold(kvStore, voteKeeper, tallyRound, loadBSGS())
+			}
 			if err != nil {
 				logger.Error("PrepareProposal: threshold tally decryption failed",
 					"round", hex.EncodeToString(tallyRound.VoteRoundId), "err", err)

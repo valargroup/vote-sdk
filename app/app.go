@@ -182,10 +182,13 @@ func NewSvoteApp(
 	eaSkPath := os.ExpandEnv(eaSkPathRaw)
 	pallasSkPathRaw, _ := appOpts.Get("vote.pallas_sk_path").(string)
 	pallasSkPath := os.ExpandEnv(pallasSkPathRaw)
+	p521SkPathRaw, _ := appOpts.Get("vote.p521_sk_path").(string)
+	p521SkPath := p521SkPathOrDefault(os.ExpandEnv(p521SkPathRaw), pallasSkPath)
 	app.cometRPC, _ = appOpts.Get("vote.comet_rpc").(string)
 	logger.Info("Auto-injection config",
 		"vote.ea_sk_path", eaSkPath,
 		"vote.pallas_sk_path", pallasSkPath,
+		"vote.p521_sk_path", p521SkPath,
 		"vote.comet_rpc", app.cometRPC)
 
 	// Derive ceremony data directory from legacy ea_sk_path.
@@ -207,6 +210,7 @@ func NewSvoteApp(
 		app.VoteKeeper,
 		app.StakingKeeper,
 		pallasSkPath,
+		p521SkPath,
 		ceremonyDir,
 		logger,
 	)
