@@ -1,6 +1,7 @@
 package votingconfig
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -16,6 +17,7 @@ const (
 	StaticConfigVersionV1 = 1
 	AuthVersionV1         = 1
 	AuthVersionV2         = 2
+	AuthVersionV3         = 3
 	AlgEd25519            = "ed25519"
 
 	// Allowed YPIR polynomial degrees bound into auth_version 2 signatures.
@@ -32,6 +34,19 @@ const (
 	// rounds. Wallet verifiers (librustvoting) hardcode the same tag; bytes
 	// must match verbatim.
 	DomainTagV2 = "zcash-shielded-vote:round-auth:v2"
+
+	// DomainTagV3 prefixes the auth_version 3 signed preimage, which binds a
+	// round's crypto suite and its variable-length ea_pk:
+	// DomainTagV3 || round_id (32 raw bytes) || crypto_suite (u32 LE)
+	//             || len(ea_pk) (u32 LE) || ea_pk
+	//             || pir_depth || tier0_layers || tier1_layers || poly_len (u32 LE each).
+	// v3 signs suite 1 rounds (a 67-byte P-521 ea_pk); v2 stays for suite 0.
+	DomainTagV3 = "zcash-shielded-vote:round-auth:v3"
+
+	// CryptoSuiteP521 is the suite 1 (P-521 tally) round crypto suite.
+	CryptoSuiteP521 uint32 = 1
+	// p521EaPKSize is a suite 1 round's SEC1 compressed P-521 ea_pk.
+	p521EaPKSize = 67
 )
 
 type SignedConfig struct {
@@ -65,7 +80,9 @@ type SupportedVersions struct {
 }
 
 type RoundEntry struct {
-	AuthVersion int         `json:"auth_version"`
+	AuthVersion int `json:"auth_version"`
+	// CryptoSuite is set by auth_version 3 entries (1 for P-521 rounds).
+	CryptoSuite uint32      `json:"crypto_suite,omitempty"`
 	EaPK        string      `json:"ea_pk"`
 	Signatures  []Signature `json:"signatures"`
 }
@@ -160,6 +177,72 @@ func VerifyV2(pub ed25519.PublicKey, roundID string, eaPK [32]byte, layout PIRLa
 	return ed25519.Verify(pub, payload, sig)
 }
 
+// CanonicalPayloadV3 builds the auth_version 3 signed preimage described at
+// DomainTagV3. It only signs suite 1 rounds with a 67-byte ea_pk.
+func CanonicalPayloadV3(roundID string, cryptoSuite uint32, eaPK []byte, layout PIRLayout) ([]byte, error) {
+	if err := ValidateRoundID(roundID); err != nil {
+		return nil, err
+	}
+	if err := ValidatePIRLayout(layout); err != nil {
+		return nil, err
+	}
+	if cryptoSuite != CryptoSuiteP521 || len(eaPK) != p521EaPKSize {
+		return nil, fmt.Errorf("auth_version 3 signs crypto_suite %d with a %d-byte ea_pk, got suite %d and %d bytes",
+			CryptoSuiteP521, p521EaPKSize, cryptoSuite, len(eaPK))
+	}
+	roundIDBytes, err := hex.DecodeString(roundID)
+	if err != nil {
+		return nil, fmt.Errorf("round id %q is invalid hex: %w", roundID, err)
+	}
+	out := make([]byte, 0, len(DomainTagV3)+len(roundIDBytes)+8+len(eaPK)+16)
+	out = append(out, DomainTagV3...)
+	out = append(out, roundIDBytes...)
+	out = binary.LittleEndian.AppendUint32(out, cryptoSuite)
+	out = binary.LittleEndian.AppendUint32(out, uint32(len(eaPK)))
+	out = append(out, eaPK...)
+	out = binary.LittleEndian.AppendUint32(out, layout.PIRDepth)
+	out = binary.LittleEndian.AppendUint32(out, layout.Tier0Layers)
+	out = binary.LittleEndian.AppendUint32(out, layout.Tier1Layers)
+	out = binary.LittleEndian.AppendUint32(out, layout.PolyLen)
+	return out, nil
+}
+
+// NewEntryVersion returns the auth_version and crypto_suite a new entry for
+// eaPK signs: v2 for a 32-byte Pallas key and v3 with suite 1 for a 67-byte
+// P-521 key.
+func NewEntryVersion(eaPK []byte) (int, uint32, error) {
+	switch len(eaPK) {
+	case 32:
+		return AuthVersionV2, 0, nil
+	case p521EaPKSize:
+		return AuthVersionV3, CryptoSuiteP521, nil
+	default:
+		return 0, 0, fmt.Errorf("ea_pk must be 32 (Pallas) or %d (P-521) bytes, got %d", p521EaPKSize, len(eaPK))
+	}
+}
+
+// EntryPayload builds an entry's signed preimage from its auth_version: v1
+// and v2 sign a 32-byte ea_pk, and v3 signs crypto_suite and a 67-byte ea_pk.
+func EntryPayload(roundID string, entry RoundEntry, layout PIRLayout) ([]byte, error) {
+	if entry.AuthVersion == AuthVersionV3 {
+		eaPK, err := DecodeBase64Fixed(entry.EaPK, p521EaPKSize, "ea_pk")
+		if err != nil {
+			return nil, err
+		}
+		return CanonicalPayloadV3(roundID, entry.CryptoSuite, eaPK, layout)
+	}
+	if entry.CryptoSuite != 0 {
+		return nil, fmt.Errorf("auth_version %d entries carry no crypto_suite", entry.AuthVersion)
+	}
+	raw, err := DecodeBase64Fixed(entry.EaPK, 32, "ea_pk")
+	if err != nil {
+		return nil, err
+	}
+	var eaPK [32]byte
+	copy(eaPK[:], raw)
+	return CanonicalPayload(entry.AuthVersion, roundID, eaPK, layout)
+}
+
 // CanonicalPayload builds the signed preimage for the given auth_version.
 // The layout (including poly_len) is bound by v2 payloads and ignored by
 // legacy v1 payloads.
@@ -174,7 +257,7 @@ func CanonicalPayload(authVersion int, roundID string, eaPK [32]byte, layout PIR
 	}
 }
 
-func Authenticate(cfg *SignedConfig, trusted []TrustedKey, roundID string, eaPKFromChain [32]byte) AuthStatus {
+func Authenticate(cfg *SignedConfig, trusted []TrustedKey, roundID string, eaPKFromChain []byte) AuthStatus {
 	if cfg == nil || cfg.Rounds == nil {
 		return AuthMissingRound
 	}
@@ -182,24 +265,22 @@ func Authenticate(cfg *SignedConfig, trusted []TrustedKey, roundID string, eaPKF
 	if !ok {
 		return AuthMissingRound
 	}
-	if entry.AuthVersion != AuthVersionV1 && entry.AuthVersion != AuthVersionV2 {
+	if !knownAuthVersion(entry.AuthVersion) {
 		return AuthUnknownVersion
 	}
-
-	entryEaPK, err := DecodeBase64Fixed(entry.EaPK, 32, "ea_pk")
-	if err != nil {
-		return AuthInvalidSignatures
-	}
-	var entryEaPKArray [32]byte
-	copy(entryEaPKArray[:], entryEaPK)
-
 	if len(entry.Signatures) == 0 || !VerifyEntrySignatures(roundID, entry, trusted, cfg.PIRLayout) {
 		return AuthInvalidSignatures
 	}
-	if entryEaPKArray != eaPKFromChain {
+	entryEaPK, err := DecodeBase64Fixed(entry.EaPK, 0, "ea_pk")
+	if err != nil || !bytes.Equal(entryEaPK, eaPKFromChain) {
 		return AuthEaPKMismatch
 	}
 	return AuthAuthenticated
+}
+
+// knownAuthVersion reports whether this code can verify authVersion.
+func knownAuthVersion(authVersion int) bool {
+	return authVersion == AuthVersionV1 || authVersion == AuthVersionV2 || authVersion == AuthVersionV3
 }
 
 func ValidateWrapper(cfg *SignedConfig) error {
@@ -277,24 +358,18 @@ func ValidateStaticConfig(cfg *StaticConfig) error {
 }
 
 // VerifyEntrySignatures reports whether at least one trusted key signed the
-// entry's canonical payload for its auth_version. v1 signatures cover only the
-// raw ea_pk (legacy, kept for mixed-version files during migration); v2
-// signatures cover DomainTagV2 || round_id || ea_pk || pir_layout fields
-// including poly_len.
+// entry's canonical payload for its auth_version (see EntryPayload). v1
+// signatures cover only the raw ea_pk (legacy, kept for mixed-version files
+// during migration); v2 and v3 signatures bind the round id and pir_layout.
 func VerifyEntrySignatures(roundID string, entry RoundEntry, trusted []TrustedKey, layout PIRLayout) bool {
-	if entry.AuthVersion != AuthVersionV1 && entry.AuthVersion != AuthVersionV2 {
+	if !knownAuthVersion(entry.AuthVersion) || len(entry.Signatures) == 0 {
 		return false
 	}
-	if len(entry.Signatures) == 0 {
-		return false
-	}
-	entryEaPK, err := DecodeBase64Fixed(entry.EaPK, 32, "ea_pk")
+	payload, err := EntryPayload(roundID, entry, layout)
 	if err != nil {
 		return false
 	}
-	var eaPK [32]byte
-	copy(eaPK[:], entryEaPK)
-	return hasValidSignature(roundID, entry, trusted, eaPK, layout)
+	return hasValidSignature(entry, trusted, payload)
 }
 
 func ValidateRoundID(roundID string) error {
@@ -343,11 +418,7 @@ func DecodeHexFixed(s string, expectedLen int, field string) ([]byte, error) {
 	return out, nil
 }
 
-func hasValidSignature(roundID string, entry RoundEntry, trusted []TrustedKey, eaPK [32]byte, layout PIRLayout) bool {
-	payload, err := CanonicalPayload(entry.AuthVersion, roundID, eaPK, layout)
-	if err != nil {
-		return false
-	}
+func hasValidSignature(entry RoundEntry, trusted []TrustedKey, payload []byte) bool {
 	keys := map[string]TrustedKey{}
 	for _, key := range trusted {
 		keys[key.KeyID] = key

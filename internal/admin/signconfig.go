@@ -13,6 +13,7 @@ type signConfigEntryRequest struct {
 	RoundID     string                 `json:"round_id"`
 	EaPK        string                 `json:"ea_pk"`
 	AuthVersion int                    `json:"auth_version"`
+	CryptoSuite uint32                 `json:"crypto_suite,omitempty"`
 	PIRLayout   votingconfig.PIRLayout `json:"pir_layout"`
 }
 
@@ -34,31 +35,26 @@ func (h *apiHandler) handleSignConfigEntry(w http.ResponseWriter, r *http.Reques
 		jsonError(w, "invalid JSON body", http.StatusBadRequest)
 		return
 	}
-	// Only auth_version 2 payloads may be minted: v1 signatures do not bind
-	// the round id and are replayable across rounds.
-	if body.AuthVersion != votingconfig.AuthVersionV2 {
-		jsonError(w, "unsupported auth_version; sign auth_version 2 entries", http.StatusBadRequest)
+	// Only auth_version 2 (suite 0) and 3 (suite 1) payloads may be minted:
+	// v1 signatures do not bind the round id and are replayable across rounds.
+	if body.AuthVersion != votingconfig.AuthVersionV2 && body.AuthVersion != votingconfig.AuthVersionV3 {
+		jsonError(w, "unsupported auth_version; sign auth_version 2 or 3 entries", http.StatusBadRequest)
 		return
 	}
 	if err := votingconfig.ValidateRoundID(body.RoundID); err != nil {
 		jsonError(w, "round_id must be 64 lowercase hex characters", http.StatusBadRequest)
 		return
 	}
-
-	eaPKBytes, err := votingconfig.DecodeBase64Fixed(body.EaPK, 32, "ea_pk")
-	if err != nil {
-		jsonError(w, "ea_pk must be base64-encoded 32 bytes", http.StatusBadRequest)
-		return
-	}
-	var eaPK [32]byte
-	copy(eaPK[:], eaPKBytes)
-
 	if err := votingconfig.ValidatePIRLayout(body.PIRLayout); err != nil {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	payload, err := votingconfig.CanonicalPayloadV2(body.RoundID, eaPK, body.PIRLayout)
+	payload, err := votingconfig.EntryPayload(body.RoundID, votingconfig.RoundEntry{
+		AuthVersion: body.AuthVersion,
+		CryptoSuite: body.CryptoSuite,
+		EaPK:        body.EaPK,
+	}, body.PIRLayout)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
@@ -67,6 +63,6 @@ func (h *apiHandler) handleSignConfigEntry(w http.ResponseWriter, r *http.Reques
 	jsonResponse(w, signConfigEntryResponse{
 		CanonicalPayloadB64: base64.StdEncoding.EncodeToString(payload),
 		SignedPayloadHash:   hex.EncodeToString(hash[:]),
-		AuthVersion:         votingconfig.AuthVersionV2,
+		AuthVersion:         body.AuthVersion,
 	}, http.StatusOK)
 }

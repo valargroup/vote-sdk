@@ -203,7 +203,7 @@ func newSignCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "sign",
-		Short: "Sign one voting-config-v2 round entry",
+		Short: "Sign one round entry (auth_version 2 for a Pallas ea_pk, 3 for a P-521 one)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := votingconfig.ValidateRoundID(roundID); err != nil {
@@ -212,7 +212,11 @@ func newSignCmd() *cobra.Command {
 			if signerID == "" {
 				return errors.New("--signer-id is required")
 			}
-			eaPK, err := parseEaPK(eaPKB64)
+			eaPK, err := votingconfig.DecodeBase64Fixed(eaPKB64, 0, "ea_pk")
+			if err != nil {
+				return err
+			}
+			authVersion, cryptoSuite, err := votingconfig.NewEntryVersion(eaPK)
 			if err != nil {
 				return err
 			}
@@ -229,19 +233,20 @@ func newSignCmd() *cobra.Command {
 			if err := votingconfig.ValidatePIRLayout(layout); err != nil {
 				return err
 			}
-			sig, err := votingconfig.SignV2(priv, roundID, eaPK, layout)
+			entry := votingconfig.RoundEntry{
+				AuthVersion: authVersion,
+				CryptoSuite: cryptoSuite,
+				EaPK:        base64.StdEncoding.EncodeToString(eaPK),
+			}
+			payload, err := votingconfig.EntryPayload(roundID, entry, layout)
 			if err != nil {
 				return err
 			}
-			entry := votingconfig.RoundEntry{
-				AuthVersion: votingconfig.AuthVersionV2,
-				EaPK:        base64.StdEncoding.EncodeToString(eaPK[:]),
-				Signatures: []votingconfig.Signature{{
-					KeyID: signerID,
-					Alg:   votingconfig.AlgEd25519,
-					Sig:   base64.StdEncoding.EncodeToString(sig),
-				}},
-			}
+			entry.Signatures = []votingconfig.Signature{{
+				KeyID: signerID,
+				Alg:   votingconfig.AlgEd25519,
+				Sig:   base64.StdEncoding.EncodeToString(ed25519.Sign(priv, payload)),
+			}}
 
 			if mergePath != "" {
 				if err := mergeEntry(mergePath, roundID, entry, layout); err != nil {
@@ -258,17 +263,13 @@ func newSignCmd() *cobra.Command {
 				}
 			}
 
-			payload, err := votingconfig.CanonicalPayloadV2(roundID, eaPK, layout)
-			if err != nil {
-				return err
-			}
 			hash := votingconfig.SignedPayloadHash(payload)
 			fmt.Fprintf(cmd.ErrOrStderr(), "signed_payload_hash: %s\n", hex.EncodeToString(hash[:]))
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&roundID, "round-id", "", "Round id (64 lowercase hex characters)")
-	cmd.Flags().StringVar(&eaPKB64, "ea-pk", "", "Election authority public key (base64-encoded 32 bytes)")
+	cmd.Flags().StringVar(&eaPKB64, "ea-pk", "", "Election authority public key (base64: 32-byte Pallas for suite 0 rounds, 67-byte P-521 for suite 1)")
 	cmd.Flags().StringVar(&signerID, "signer-id", "", "Signer identifier matching trusted_keys.json[].key_id")
 	cmd.Flags().StringVar(&privFile, "privkey-file", "", "Read base64(seed) Ed25519 private key from this file")
 	cmd.Flags().BoolVar(&privStdin, "privkey-stdin", false, "Read base64(seed) Ed25519 private key from stdin")
@@ -310,7 +311,7 @@ func newVerifyCmd() *cobra.Command {
 			}
 			for roundID, entry := range cfg.Rounds {
 				switch entry.AuthVersion {
-				case votingconfig.AuthVersionV1, votingconfig.AuthVersionV2:
+				case votingconfig.AuthVersionV1, votingconfig.AuthVersionV2, votingconfig.AuthVersionV3:
 				default:
 					return fmt.Errorf("round %s: unsupported auth_version %d", roundID, entry.AuthVersion)
 				}
@@ -419,16 +420,6 @@ func readStaticConfig(path string) (*votingconfig.StaticConfig, error) {
 		return nil, err
 	}
 	return &cfg, nil
-}
-
-func parseEaPK(eaPKB64 string) ([32]byte, error) {
-	var eaPK [32]byte
-	raw, err := votingconfig.DecodeBase64Fixed(eaPKB64, 32, "ea_pk")
-	if err != nil {
-		return eaPK, err
-	}
-	copy(eaPK[:], raw)
-	return eaPK, nil
 }
 
 func loadPrivateKey(file string, stdin bool, stdinReader io.Reader) (ed25519.PrivateKey, error) {
