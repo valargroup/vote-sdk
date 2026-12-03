@@ -54,6 +54,10 @@ const (
 const (
 	helperShareFailureAlert = "helper_share_failure"
 	helperRoundClosedAlert  = "helper_round_closed"
+	// helperInvalidBridgeAlert marks a suite 1 share whose bridge proof failed
+	// at intake. Wallets verify their bridges before casting, so this means a
+	// broken wallet or a hostile client, and an honest voter's share is lost.
+	helperInvalidBridgeAlert = "helper_invalid_bridge"
 )
 
 type shareFailureAction int

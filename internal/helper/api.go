@@ -431,6 +431,11 @@ func (h *apiHandler) handleSubmitShare(w http.ResponseWriter, r *http.Request) {
 			h.metrics.observeSubmissionStage("bridge", stageStart, err)
 			if errors.Is(err, errInvalidBridge) {
 				h.logger.Info("suite 1 share rejected: bridge proof", "round_id", payload.VoteRoundID, "error", err)
+				CaptureErrWithGrouping(err, map[string]string{
+					"alert":    helperInvalidBridgeAlert,
+					"round_id": payload.VoteRoundID,
+					"stage":    "bridge",
+				}, helperInvalidBridgeAlert, payload.VoteRoundID)
 				observation.recordOutcome("rejected", "invalid_bridge")
 				jsonError(w, err.Error(), http.StatusBadRequest)
 				return
