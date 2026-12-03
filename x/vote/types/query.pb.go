@@ -62,8 +62,12 @@ type QueryProtocolCapabilitiesResponse struct {
 	AtomicCastVoteBatch                   bool                   `protobuf:"varint,1,opt,name=atomic_cast_vote_batch,json=atomicCastVoteBatch,proto3" json:"atomic_cast_vote_batch,omitempty"`
 	AtomicDelegateAndCastVoteBatch        bool                   `protobuf:"varint,2,opt,name=atomic_delegate_and_cast_vote_batch,json=atomicDelegateAndCastVoteBatch,proto3" json:"atomic_delegate_and_cast_vote_batch,omitempty"`
 	AtomicDelegateAndCastVoteBatchWireTag uint32                 `protobuf:"varint,3,opt,name=atomic_delegate_and_cast_vote_batch_wire_tag,json=atomicDelegateAndCastVoteBatchWireTag,proto3" json:"atomic_delegate_and_cast_vote_batch_wire_tag,omitempty"`
-	unknownFields                         protoimpl.UnknownFields
-	sizeCache                             protoimpl.SizeCache
+	// Height from which created rounds must be suite 1 (P-521 tally); 0 means
+	// suite 1 is not active. Round creators set MsgCreateVotingSession.crypto_suite
+	// from it.
+	Suite1ActivationHeight uint64 `protobuf:"varint,4,opt,name=suite1_activation_height,json=suite1ActivationHeight,proto3" json:"suite1_activation_height,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *QueryProtocolCapabilitiesResponse) Reset() {
@@ -113,6 +117,13 @@ func (x *QueryProtocolCapabilitiesResponse) GetAtomicDelegateAndCastVoteBatch() 
 func (x *QueryProtocolCapabilitiesResponse) GetAtomicDelegateAndCastVoteBatchWireTag() uint32 {
 	if x != nil {
 		return x.AtomicDelegateAndCastVoteBatchWireTag
+	}
+	return 0
+}
+
+func (x *QueryProtocolCapabilitiesResponse) GetSuite1ActivationHeight() uint64 {
+	if x != nil {
+		return x.Suite1ActivationHeight
 	}
 	return 0
 }
@@ -443,7 +454,9 @@ func (x *QueryProposalTallyRequest) GetProposalId() uint32 {
 
 type QueryProposalTallyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Mapping from vote_decision to serialized ElGamal ciphertext (64 bytes each).
+	// Mapping from vote_decision to the serialized accumulator: a 64-byte Pallas
+	// ciphertext (suite 0) or 134-byte (sum A, sum B) with 67 zero bytes for an
+	// identity half (suite 1).
 	Tally         map[uint32][]byte `protobuf:"bytes,1,rep,name=tally,proto3" json:"tally,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1386,6 +1399,86 @@ func (x *QueryPallasKeysResponse) GetValidators() []*ValidatorPallasKey {
 	return nil
 }
 
+type QueryP521KeysRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryP521KeysRequest) Reset() {
+	*x = QueryP521KeysRequest{}
+	mi := &file_svote_v1_query_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryP521KeysRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryP521KeysRequest) ProtoMessage() {}
+
+func (x *QueryP521KeysRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_query_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryP521KeysRequest.ProtoReflect.Descriptor instead.
+func (*QueryP521KeysRequest) Descriptor() ([]byte, []int) {
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{29}
+}
+
+type QueryP521KeysResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Validators    []*ValidatorP521Key    `protobuf:"bytes,1,rep,name=validators,proto3" json:"validators,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryP521KeysResponse) Reset() {
+	*x = QueryP521KeysResponse{}
+	mi := &file_svote_v1_query_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryP521KeysResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryP521KeysResponse) ProtoMessage() {}
+
+func (x *QueryP521KeysResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_svote_v1_query_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryP521KeysResponse.ProtoReflect.Descriptor instead.
+func (*QueryP521KeysResponse) Descriptor() ([]byte, []int) {
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *QueryP521KeysResponse) GetValidators() []*ValidatorP521Key {
+	if x != nil {
+		return x.Validators
+	}
+	return nil
+}
+
 type QueryEndorsersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1394,7 +1487,7 @@ type QueryEndorsersRequest struct {
 
 func (x *QueryEndorsersRequest) Reset() {
 	*x = QueryEndorsersRequest{}
-	mi := &file_svote_v1_query_proto_msgTypes[29]
+	mi := &file_svote_v1_query_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1406,7 +1499,7 @@ func (x *QueryEndorsersRequest) String() string {
 func (*QueryEndorsersRequest) ProtoMessage() {}
 
 func (x *QueryEndorsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[29]
+	mi := &file_svote_v1_query_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1419,7 +1512,7 @@ func (x *QueryEndorsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryEndorsersRequest.ProtoReflect.Descriptor instead.
 func (*QueryEndorsersRequest) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{29}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{31}
 }
 
 type QueryEndorsersResponse struct {
@@ -1431,7 +1524,7 @@ type QueryEndorsersResponse struct {
 
 func (x *QueryEndorsersResponse) Reset() {
 	*x = QueryEndorsersResponse{}
-	mi := &file_svote_v1_query_proto_msgTypes[30]
+	mi := &file_svote_v1_query_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1443,7 +1536,7 @@ func (x *QueryEndorsersResponse) String() string {
 func (*QueryEndorsersResponse) ProtoMessage() {}
 
 func (x *QueryEndorsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[30]
+	mi := &file_svote_v1_query_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1456,7 +1549,7 @@ func (x *QueryEndorsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryEndorsersResponse.ProtoReflect.Descriptor instead.
 func (*QueryEndorsersResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{30}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *QueryEndorsersResponse) GetEndorsers() []*Endorser {
@@ -1475,7 +1568,7 @@ type QueryEndorsedRoundsRequest struct {
 
 func (x *QueryEndorsedRoundsRequest) Reset() {
 	*x = QueryEndorsedRoundsRequest{}
-	mi := &file_svote_v1_query_proto_msgTypes[31]
+	mi := &file_svote_v1_query_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1487,7 +1580,7 @@ func (x *QueryEndorsedRoundsRequest) String() string {
 func (*QueryEndorsedRoundsRequest) ProtoMessage() {}
 
 func (x *QueryEndorsedRoundsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[31]
+	mi := &file_svote_v1_query_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1500,7 +1593,7 @@ func (x *QueryEndorsedRoundsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryEndorsedRoundsRequest.ProtoReflect.Descriptor instead.
 func (*QueryEndorsedRoundsRequest) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{31}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *QueryEndorsedRoundsRequest) GetEndorserId() string {
@@ -1519,7 +1612,7 @@ type QueryEndorsedRoundsResponse struct {
 
 func (x *QueryEndorsedRoundsResponse) Reset() {
 	*x = QueryEndorsedRoundsResponse{}
-	mi := &file_svote_v1_query_proto_msgTypes[32]
+	mi := &file_svote_v1_query_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1531,7 +1624,7 @@ func (x *QueryEndorsedRoundsResponse) String() string {
 func (*QueryEndorsedRoundsResponse) ProtoMessage() {}
 
 func (x *QueryEndorsedRoundsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[32]
+	mi := &file_svote_v1_query_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1544,7 +1637,7 @@ func (x *QueryEndorsedRoundsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryEndorsedRoundsResponse.ProtoReflect.Descriptor instead.
 func (*QueryEndorsedRoundsResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{32}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *QueryEndorsedRoundsResponse) GetVoteRoundIds() [][]byte {
@@ -1563,7 +1656,7 @@ type QueryCoordinatorActionRequest struct {
 
 func (x *QueryCoordinatorActionRequest) Reset() {
 	*x = QueryCoordinatorActionRequest{}
-	mi := &file_svote_v1_query_proto_msgTypes[33]
+	mi := &file_svote_v1_query_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +1668,7 @@ func (x *QueryCoordinatorActionRequest) String() string {
 func (*QueryCoordinatorActionRequest) ProtoMessage() {}
 
 func (x *QueryCoordinatorActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[33]
+	mi := &file_svote_v1_query_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +1681,7 @@ func (x *QueryCoordinatorActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryCoordinatorActionRequest.ProtoReflect.Descriptor instead.
 func (*QueryCoordinatorActionRequest) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{33}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *QueryCoordinatorActionRequest) GetActionId() uint64 {
@@ -1607,7 +1700,7 @@ type QueryCoordinatorActionResponse struct {
 
 func (x *QueryCoordinatorActionResponse) Reset() {
 	*x = QueryCoordinatorActionResponse{}
-	mi := &file_svote_v1_query_proto_msgTypes[34]
+	mi := &file_svote_v1_query_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1619,7 +1712,7 @@ func (x *QueryCoordinatorActionResponse) String() string {
 func (*QueryCoordinatorActionResponse) ProtoMessage() {}
 
 func (x *QueryCoordinatorActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[34]
+	mi := &file_svote_v1_query_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1632,7 +1725,7 @@ func (x *QueryCoordinatorActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryCoordinatorActionResponse.ProtoReflect.Descriptor instead.
 func (*QueryCoordinatorActionResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{34}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *QueryCoordinatorActionResponse) GetAction() *CoordinatorAction {
@@ -1650,7 +1743,7 @@ type QueryPendingCoordinatorActionsRequest struct {
 
 func (x *QueryPendingCoordinatorActionsRequest) Reset() {
 	*x = QueryPendingCoordinatorActionsRequest{}
-	mi := &file_svote_v1_query_proto_msgTypes[35]
+	mi := &file_svote_v1_query_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +1755,7 @@ func (x *QueryPendingCoordinatorActionsRequest) String() string {
 func (*QueryPendingCoordinatorActionsRequest) ProtoMessage() {}
 
 func (x *QueryPendingCoordinatorActionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[35]
+	mi := &file_svote_v1_query_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +1768,7 @@ func (x *QueryPendingCoordinatorActionsRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use QueryPendingCoordinatorActionsRequest.ProtoReflect.Descriptor instead.
 func (*QueryPendingCoordinatorActionsRequest) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{35}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{37}
 }
 
 type QueryPendingCoordinatorActionsResponse struct {
@@ -1687,7 +1780,7 @@ type QueryPendingCoordinatorActionsResponse struct {
 
 func (x *QueryPendingCoordinatorActionsResponse) Reset() {
 	*x = QueryPendingCoordinatorActionsResponse{}
-	mi := &file_svote_v1_query_proto_msgTypes[36]
+	mi := &file_svote_v1_query_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1699,7 +1792,7 @@ func (x *QueryPendingCoordinatorActionsResponse) String() string {
 func (*QueryPendingCoordinatorActionsResponse) ProtoMessage() {}
 
 func (x *QueryPendingCoordinatorActionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[36]
+	mi := &file_svote_v1_query_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1712,7 +1805,7 @@ func (x *QueryPendingCoordinatorActionsResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use QueryPendingCoordinatorActionsResponse.ProtoReflect.Descriptor instead.
 func (*QueryPendingCoordinatorActionsResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{36}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *QueryPendingCoordinatorActionsResponse) GetActions() []*CoordinatorAction {
@@ -1730,7 +1823,7 @@ type QueryRoundOverviewRequest struct {
 
 func (x *QueryRoundOverviewRequest) Reset() {
 	*x = QueryRoundOverviewRequest{}
-	mi := &file_svote_v1_query_proto_msgTypes[37]
+	mi := &file_svote_v1_query_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +1835,7 @@ func (x *QueryRoundOverviewRequest) String() string {
 func (*QueryRoundOverviewRequest) ProtoMessage() {}
 
 func (x *QueryRoundOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[37]
+	mi := &file_svote_v1_query_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +1848,7 @@ func (x *QueryRoundOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRoundOverviewRequest.ProtoReflect.Descriptor instead.
 func (*QueryRoundOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{37}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{39}
 }
 
 type QueryRoundOverviewResponse struct {
@@ -1768,7 +1861,7 @@ type QueryRoundOverviewResponse struct {
 
 func (x *QueryRoundOverviewResponse) Reset() {
 	*x = QueryRoundOverviewResponse{}
-	mi := &file_svote_v1_query_proto_msgTypes[38]
+	mi := &file_svote_v1_query_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1780,7 +1873,7 @@ func (x *QueryRoundOverviewResponse) String() string {
 func (*QueryRoundOverviewResponse) ProtoMessage() {}
 
 func (x *QueryRoundOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_svote_v1_query_proto_msgTypes[38]
+	mi := &file_svote_v1_query_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1793,7 +1886,7 @@ func (x *QueryRoundOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRoundOverviewResponse.ProtoReflect.Descriptor instead.
 func (*QueryRoundOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_svote_v1_query_proto_rawDescGZIP(), []int{38}
+	return file_svote_v1_query_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *QueryRoundOverviewResponse) GetCurrentRounds() []*VoteRound {
@@ -1815,11 +1908,12 @@ var File_svote_v1_query_proto protoreflect.FileDescriptor
 const file_svote_v1_query_proto_rawDesc = "" +
 	"\n" +
 	"\x14svote/v1/query.proto\x12\bsvote.v1\x1a\x14svote/v1/types.proto\"\"\n" +
-	" QueryProtocolCapabilitiesRequest\"\x82\x02\n" +
+	" QueryProtocolCapabilitiesRequest\"\xbc\x02\n" +
 	"!QueryProtocolCapabilitiesResponse\x123\n" +
 	"\x16atomic_cast_vote_batch\x18\x01 \x01(\bR\x13atomicCastVoteBatch\x12K\n" +
 	"#atomic_delegate_and_cast_vote_batch\x18\x02 \x01(\bR\x1eatomicDelegateAndCastVoteBatch\x12[\n" +
-	",atomic_delegate_and_cast_vote_batch_wire_tag\x18\x03 \x01(\rR%atomicDelegateAndCastVoteBatchWireTag\"X\n" +
+	",atomic_delegate_and_cast_vote_batch_wire_tag\x18\x03 \x01(\rR%atomicDelegateAndCastVoteBatchWireTag\x128\n" +
+	"\x18suite1_activation_height\x18\x04 \x01(\x04R\x16suite1ActivationHeight\"X\n" +
 	"\x1aQueryCommitmentTreeRequest\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\x04R\x06height\x12\"\n" +
 	"\rvote_round_id\x18\x02 \x01(\fR\vvoteRoundId\"P\n" +
@@ -1893,6 +1987,11 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"\x17QueryPallasKeysResponse\x12<\n" +
 	"\n" +
 	"validators\x18\x01 \x03(\v2\x1c.svote.v1.ValidatorPallasKeyR\n" +
+	"validators\"\x16\n" +
+	"\x14QueryP521KeysRequest\"S\n" +
+	"\x15QueryP521KeysResponse\x12:\n" +
+	"\n" +
+	"validators\x18\x01 \x03(\v2\x1a.svote.v1.ValidatorP521KeyR\n" +
 	"validators\"\x17\n" +
 	"\x15QueryEndorsersRequest\"J\n" +
 	"\x16QueryEndorsersResponse\x120\n" +
@@ -1912,7 +2011,7 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"\x19QueryRoundOverviewRequest\"\x8c\x01\n" +
 	"\x1aQueryRoundOverviewResponse\x12:\n" +
 	"\x0ecurrent_rounds\x18\x01 \x03(\v2\x13.svote.v1.VoteRoundR\rcurrentRounds\x122\n" +
-	"\x15completed_round_count\x18\x02 \x01(\x04R\x13completedRoundCount2\x8b\x0e\n" +
+	"\x15completed_round_count\x18\x02 \x01(\x04R\x13completedRoundCount2\xd8\x0e\n" +
 	"\x05Query\x12e\n" +
 	"\x16CommitmentTreeAtHeight\x12$.svote.v1.QueryCommitmentTreeRequest\x1a%.svote.v1.QueryCommitmentTreeResponse\x12[\n" +
 	"\x14LatestCommitmentTree\x12 .svote.v1.QueryLatestTreeRequest\x1a!.svote.v1.QueryLatestTreeResponse\x12N\n" +
@@ -1928,7 +2027,8 @@ const file_svote_v1_query_proto_rawDesc = "" +
 	"\n" +
 	"ListRounds\x12 .svote.v1.QueryListRoundsRequest\x1a!.svote.v1.QueryListRoundsResponse\x12Q\n" +
 	"\n" +
-	"PallasKeys\x12 .svote.v1.QueryPallasKeysRequest\x1a!.svote.v1.QueryPallasKeysResponse\x12N\n" +
+	"PallasKeys\x12 .svote.v1.QueryPallasKeysRequest\x1a!.svote.v1.QueryPallasKeysResponse\x12K\n" +
+	"\bP521Keys\x12\x1e.svote.v1.QueryP521KeysRequest\x1a\x1f.svote.v1.QueryP521KeysResponse\x12N\n" +
 	"\tEndorsers\x12\x1f.svote.v1.QueryEndorsersRequest\x1a .svote.v1.QueryEndorsersResponse\x12]\n" +
 	"\x0eEndorsedRounds\x12$.svote.v1.QueryEndorsedRoundsRequest\x1a%.svote.v1.QueryEndorsedRoundsResponse\x12f\n" +
 	"\x11CoordinatorAction\x12'.svote.v1.QueryCoordinatorActionRequest\x1a(.svote.v1.QueryCoordinatorActionResponse\x12~\n" +
@@ -1948,7 +2048,7 @@ func file_svote_v1_query_proto_rawDescGZIP() []byte {
 	return file_svote_v1_query_proto_rawDescData
 }
 
-var file_svote_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_svote_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_svote_v1_query_proto_goTypes = []any{
 	(*QueryProtocolCapabilitiesRequest)(nil),       // 0: svote.v1.QueryProtocolCapabilitiesRequest
 	(*QueryProtocolCapabilitiesResponse)(nil),      // 1: svote.v1.QueryProtocolCapabilitiesResponse
@@ -1979,89 +2079,95 @@ var file_svote_v1_query_proto_goTypes = []any{
 	(*QueryListRoundsResponse)(nil),                // 26: svote.v1.QueryListRoundsResponse
 	(*QueryPallasKeysRequest)(nil),                 // 27: svote.v1.QueryPallasKeysRequest
 	(*QueryPallasKeysResponse)(nil),                // 28: svote.v1.QueryPallasKeysResponse
-	(*QueryEndorsersRequest)(nil),                  // 29: svote.v1.QueryEndorsersRequest
-	(*QueryEndorsersResponse)(nil),                 // 30: svote.v1.QueryEndorsersResponse
-	(*QueryEndorsedRoundsRequest)(nil),             // 31: svote.v1.QueryEndorsedRoundsRequest
-	(*QueryEndorsedRoundsResponse)(nil),            // 32: svote.v1.QueryEndorsedRoundsResponse
-	(*QueryCoordinatorActionRequest)(nil),          // 33: svote.v1.QueryCoordinatorActionRequest
-	(*QueryCoordinatorActionResponse)(nil),         // 34: svote.v1.QueryCoordinatorActionResponse
-	(*QueryPendingCoordinatorActionsRequest)(nil),  // 35: svote.v1.QueryPendingCoordinatorActionsRequest
-	(*QueryPendingCoordinatorActionsResponse)(nil), // 36: svote.v1.QueryPendingCoordinatorActionsResponse
-	(*QueryRoundOverviewRequest)(nil),              // 37: svote.v1.QueryRoundOverviewRequest
-	(*QueryRoundOverviewResponse)(nil),             // 38: svote.v1.QueryRoundOverviewResponse
-	nil,                                            // 39: svote.v1.QueryProposalTallyResponse.TallyEntry
-	(*CommitmentTreeState)(nil),                    // 40: svote.v1.CommitmentTreeState
-	(*VoteRound)(nil),                              // 41: svote.v1.VoteRound
-	(*TallyResult)(nil),                            // 42: svote.v1.TallyResult
-	(*BlockCommitments)(nil),                       // 43: svote.v1.BlockCommitments
-	(*CeremonyState)(nil),                          // 44: svote.v1.CeremonyState
-	(SessionStatus)(0),                             // 45: svote.v1.SessionStatus
-	(*ProposalSummary)(nil),                        // 46: svote.v1.ProposalSummary
-	(*ValidatorPallasKey)(nil),                     // 47: svote.v1.ValidatorPallasKey
-	(*Endorser)(nil),                               // 48: svote.v1.Endorser
-	(*CoordinatorAction)(nil),                      // 49: svote.v1.CoordinatorAction
+	(*QueryP521KeysRequest)(nil),                   // 29: svote.v1.QueryP521KeysRequest
+	(*QueryP521KeysResponse)(nil),                  // 30: svote.v1.QueryP521KeysResponse
+	(*QueryEndorsersRequest)(nil),                  // 31: svote.v1.QueryEndorsersRequest
+	(*QueryEndorsersResponse)(nil),                 // 32: svote.v1.QueryEndorsersResponse
+	(*QueryEndorsedRoundsRequest)(nil),             // 33: svote.v1.QueryEndorsedRoundsRequest
+	(*QueryEndorsedRoundsResponse)(nil),            // 34: svote.v1.QueryEndorsedRoundsResponse
+	(*QueryCoordinatorActionRequest)(nil),          // 35: svote.v1.QueryCoordinatorActionRequest
+	(*QueryCoordinatorActionResponse)(nil),         // 36: svote.v1.QueryCoordinatorActionResponse
+	(*QueryPendingCoordinatorActionsRequest)(nil),  // 37: svote.v1.QueryPendingCoordinatorActionsRequest
+	(*QueryPendingCoordinatorActionsResponse)(nil), // 38: svote.v1.QueryPendingCoordinatorActionsResponse
+	(*QueryRoundOverviewRequest)(nil),              // 39: svote.v1.QueryRoundOverviewRequest
+	(*QueryRoundOverviewResponse)(nil),             // 40: svote.v1.QueryRoundOverviewResponse
+	nil,                                            // 41: svote.v1.QueryProposalTallyResponse.TallyEntry
+	(*CommitmentTreeState)(nil),                    // 42: svote.v1.CommitmentTreeState
+	(*VoteRound)(nil),                              // 43: svote.v1.VoteRound
+	(*TallyResult)(nil),                            // 44: svote.v1.TallyResult
+	(*BlockCommitments)(nil),                       // 45: svote.v1.BlockCommitments
+	(*CeremonyState)(nil),                          // 46: svote.v1.CeremonyState
+	(SessionStatus)(0),                             // 47: svote.v1.SessionStatus
+	(*ProposalSummary)(nil),                        // 48: svote.v1.ProposalSummary
+	(*ValidatorPallasKey)(nil),                     // 49: svote.v1.ValidatorPallasKey
+	(*ValidatorP521Key)(nil),                       // 50: svote.v1.ValidatorP521Key
+	(*Endorser)(nil),                               // 51: svote.v1.Endorser
+	(*CoordinatorAction)(nil),                      // 52: svote.v1.CoordinatorAction
 }
 var file_svote_v1_query_proto_depIdxs = []int32{
-	40, // 0: svote.v1.QueryCommitmentTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
-	40, // 1: svote.v1.QueryLatestTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
-	41, // 2: svote.v1.QueryVoteRoundResponse.round:type_name -> svote.v1.VoteRound
-	39, // 3: svote.v1.QueryProposalTallyResponse.tally:type_name -> svote.v1.QueryProposalTallyResponse.TallyEntry
-	42, // 4: svote.v1.QueryTallyResultsResponse.results:type_name -> svote.v1.TallyResult
+	42, // 0: svote.v1.QueryCommitmentTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
+	42, // 1: svote.v1.QueryLatestTreeResponse.tree:type_name -> svote.v1.CommitmentTreeState
+	43, // 2: svote.v1.QueryVoteRoundResponse.round:type_name -> svote.v1.VoteRound
+	41, // 3: svote.v1.QueryProposalTallyResponse.tally:type_name -> svote.v1.QueryProposalTallyResponse.TallyEntry
+	44, // 4: svote.v1.QueryTallyResultsResponse.results:type_name -> svote.v1.TallyResult
 	14, // 5: svote.v1.QueryPartialDecryptionsResponse.entries:type_name -> svote.v1.StoredPartialDecryption
-	43, // 6: svote.v1.QueryCommitmentLeavesResponse.blocks:type_name -> svote.v1.BlockCommitments
-	41, // 7: svote.v1.QueryActiveRoundResponse.round:type_name -> svote.v1.VoteRound
-	44, // 8: svote.v1.QueryCeremonyStateResponse.ceremony:type_name -> svote.v1.CeremonyState
-	45, // 9: svote.v1.QueryVoteSummaryResponse.status:type_name -> svote.v1.SessionStatus
-	46, // 10: svote.v1.QueryVoteSummaryResponse.proposals:type_name -> svote.v1.ProposalSummary
-	41, // 11: svote.v1.QueryListRoundsResponse.rounds:type_name -> svote.v1.VoteRound
-	47, // 12: svote.v1.QueryPallasKeysResponse.validators:type_name -> svote.v1.ValidatorPallasKey
-	48, // 13: svote.v1.QueryEndorsersResponse.endorsers:type_name -> svote.v1.Endorser
-	49, // 14: svote.v1.QueryCoordinatorActionResponse.action:type_name -> svote.v1.CoordinatorAction
-	49, // 15: svote.v1.QueryPendingCoordinatorActionsResponse.actions:type_name -> svote.v1.CoordinatorAction
-	41, // 16: svote.v1.QueryRoundOverviewResponse.current_rounds:type_name -> svote.v1.VoteRound
-	2,  // 17: svote.v1.Query.CommitmentTreeAtHeight:input_type -> svote.v1.QueryCommitmentTreeRequest
-	4,  // 18: svote.v1.Query.LatestCommitmentTree:input_type -> svote.v1.QueryLatestTreeRequest
-	6,  // 19: svote.v1.Query.VoteRound:input_type -> svote.v1.QueryVoteRoundRequest
-	8,  // 20: svote.v1.Query.ProposalTally:input_type -> svote.v1.QueryProposalTallyRequest
-	10, // 21: svote.v1.Query.TallyResults:input_type -> svote.v1.QueryTallyResultsRequest
-	12, // 22: svote.v1.Query.PartialDecryptions:input_type -> svote.v1.QueryPartialDecryptionsRequest
-	15, // 23: svote.v1.Query.CommitmentLeaves:input_type -> svote.v1.QueryCommitmentLeavesRequest
-	17, // 24: svote.v1.Query.ActiveRound:input_type -> svote.v1.QueryActiveRoundRequest
-	19, // 25: svote.v1.Query.CeremonyState:input_type -> svote.v1.QueryCeremonyStateRequest
-	21, // 26: svote.v1.Query.VoteManagers:input_type -> svote.v1.QueryVoteManagersRequest
-	23, // 27: svote.v1.Query.VoteSummary:input_type -> svote.v1.QueryVoteSummaryRequest
-	25, // 28: svote.v1.Query.ListRounds:input_type -> svote.v1.QueryListRoundsRequest
-	27, // 29: svote.v1.Query.PallasKeys:input_type -> svote.v1.QueryPallasKeysRequest
-	29, // 30: svote.v1.Query.Endorsers:input_type -> svote.v1.QueryEndorsersRequest
-	31, // 31: svote.v1.Query.EndorsedRounds:input_type -> svote.v1.QueryEndorsedRoundsRequest
-	33, // 32: svote.v1.Query.CoordinatorAction:input_type -> svote.v1.QueryCoordinatorActionRequest
-	35, // 33: svote.v1.Query.PendingCoordinatorActions:input_type -> svote.v1.QueryPendingCoordinatorActionsRequest
-	37, // 34: svote.v1.Query.RoundOverview:input_type -> svote.v1.QueryRoundOverviewRequest
-	0,  // 35: svote.v1.Query.ProtocolCapabilities:input_type -> svote.v1.QueryProtocolCapabilitiesRequest
-	3,  // 36: svote.v1.Query.CommitmentTreeAtHeight:output_type -> svote.v1.QueryCommitmentTreeResponse
-	5,  // 37: svote.v1.Query.LatestCommitmentTree:output_type -> svote.v1.QueryLatestTreeResponse
-	7,  // 38: svote.v1.Query.VoteRound:output_type -> svote.v1.QueryVoteRoundResponse
-	9,  // 39: svote.v1.Query.ProposalTally:output_type -> svote.v1.QueryProposalTallyResponse
-	11, // 40: svote.v1.Query.TallyResults:output_type -> svote.v1.QueryTallyResultsResponse
-	13, // 41: svote.v1.Query.PartialDecryptions:output_type -> svote.v1.QueryPartialDecryptionsResponse
-	16, // 42: svote.v1.Query.CommitmentLeaves:output_type -> svote.v1.QueryCommitmentLeavesResponse
-	18, // 43: svote.v1.Query.ActiveRound:output_type -> svote.v1.QueryActiveRoundResponse
-	20, // 44: svote.v1.Query.CeremonyState:output_type -> svote.v1.QueryCeremonyStateResponse
-	22, // 45: svote.v1.Query.VoteManagers:output_type -> svote.v1.QueryVoteManagersResponse
-	24, // 46: svote.v1.Query.VoteSummary:output_type -> svote.v1.QueryVoteSummaryResponse
-	26, // 47: svote.v1.Query.ListRounds:output_type -> svote.v1.QueryListRoundsResponse
-	28, // 48: svote.v1.Query.PallasKeys:output_type -> svote.v1.QueryPallasKeysResponse
-	30, // 49: svote.v1.Query.Endorsers:output_type -> svote.v1.QueryEndorsersResponse
-	32, // 50: svote.v1.Query.EndorsedRounds:output_type -> svote.v1.QueryEndorsedRoundsResponse
-	34, // 51: svote.v1.Query.CoordinatorAction:output_type -> svote.v1.QueryCoordinatorActionResponse
-	36, // 52: svote.v1.Query.PendingCoordinatorActions:output_type -> svote.v1.QueryPendingCoordinatorActionsResponse
-	38, // 53: svote.v1.Query.RoundOverview:output_type -> svote.v1.QueryRoundOverviewResponse
-	1,  // 54: svote.v1.Query.ProtocolCapabilities:output_type -> svote.v1.QueryProtocolCapabilitiesResponse
-	36, // [36:55] is the sub-list for method output_type
-	17, // [17:36] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	45, // 6: svote.v1.QueryCommitmentLeavesResponse.blocks:type_name -> svote.v1.BlockCommitments
+	43, // 7: svote.v1.QueryActiveRoundResponse.round:type_name -> svote.v1.VoteRound
+	46, // 8: svote.v1.QueryCeremonyStateResponse.ceremony:type_name -> svote.v1.CeremonyState
+	47, // 9: svote.v1.QueryVoteSummaryResponse.status:type_name -> svote.v1.SessionStatus
+	48, // 10: svote.v1.QueryVoteSummaryResponse.proposals:type_name -> svote.v1.ProposalSummary
+	43, // 11: svote.v1.QueryListRoundsResponse.rounds:type_name -> svote.v1.VoteRound
+	49, // 12: svote.v1.QueryPallasKeysResponse.validators:type_name -> svote.v1.ValidatorPallasKey
+	50, // 13: svote.v1.QueryP521KeysResponse.validators:type_name -> svote.v1.ValidatorP521Key
+	51, // 14: svote.v1.QueryEndorsersResponse.endorsers:type_name -> svote.v1.Endorser
+	52, // 15: svote.v1.QueryCoordinatorActionResponse.action:type_name -> svote.v1.CoordinatorAction
+	52, // 16: svote.v1.QueryPendingCoordinatorActionsResponse.actions:type_name -> svote.v1.CoordinatorAction
+	43, // 17: svote.v1.QueryRoundOverviewResponse.current_rounds:type_name -> svote.v1.VoteRound
+	2,  // 18: svote.v1.Query.CommitmentTreeAtHeight:input_type -> svote.v1.QueryCommitmentTreeRequest
+	4,  // 19: svote.v1.Query.LatestCommitmentTree:input_type -> svote.v1.QueryLatestTreeRequest
+	6,  // 20: svote.v1.Query.VoteRound:input_type -> svote.v1.QueryVoteRoundRequest
+	8,  // 21: svote.v1.Query.ProposalTally:input_type -> svote.v1.QueryProposalTallyRequest
+	10, // 22: svote.v1.Query.TallyResults:input_type -> svote.v1.QueryTallyResultsRequest
+	12, // 23: svote.v1.Query.PartialDecryptions:input_type -> svote.v1.QueryPartialDecryptionsRequest
+	15, // 24: svote.v1.Query.CommitmentLeaves:input_type -> svote.v1.QueryCommitmentLeavesRequest
+	17, // 25: svote.v1.Query.ActiveRound:input_type -> svote.v1.QueryActiveRoundRequest
+	19, // 26: svote.v1.Query.CeremonyState:input_type -> svote.v1.QueryCeremonyStateRequest
+	21, // 27: svote.v1.Query.VoteManagers:input_type -> svote.v1.QueryVoteManagersRequest
+	23, // 28: svote.v1.Query.VoteSummary:input_type -> svote.v1.QueryVoteSummaryRequest
+	25, // 29: svote.v1.Query.ListRounds:input_type -> svote.v1.QueryListRoundsRequest
+	27, // 30: svote.v1.Query.PallasKeys:input_type -> svote.v1.QueryPallasKeysRequest
+	29, // 31: svote.v1.Query.P521Keys:input_type -> svote.v1.QueryP521KeysRequest
+	31, // 32: svote.v1.Query.Endorsers:input_type -> svote.v1.QueryEndorsersRequest
+	33, // 33: svote.v1.Query.EndorsedRounds:input_type -> svote.v1.QueryEndorsedRoundsRequest
+	35, // 34: svote.v1.Query.CoordinatorAction:input_type -> svote.v1.QueryCoordinatorActionRequest
+	37, // 35: svote.v1.Query.PendingCoordinatorActions:input_type -> svote.v1.QueryPendingCoordinatorActionsRequest
+	39, // 36: svote.v1.Query.RoundOverview:input_type -> svote.v1.QueryRoundOverviewRequest
+	0,  // 37: svote.v1.Query.ProtocolCapabilities:input_type -> svote.v1.QueryProtocolCapabilitiesRequest
+	3,  // 38: svote.v1.Query.CommitmentTreeAtHeight:output_type -> svote.v1.QueryCommitmentTreeResponse
+	5,  // 39: svote.v1.Query.LatestCommitmentTree:output_type -> svote.v1.QueryLatestTreeResponse
+	7,  // 40: svote.v1.Query.VoteRound:output_type -> svote.v1.QueryVoteRoundResponse
+	9,  // 41: svote.v1.Query.ProposalTally:output_type -> svote.v1.QueryProposalTallyResponse
+	11, // 42: svote.v1.Query.TallyResults:output_type -> svote.v1.QueryTallyResultsResponse
+	13, // 43: svote.v1.Query.PartialDecryptions:output_type -> svote.v1.QueryPartialDecryptionsResponse
+	16, // 44: svote.v1.Query.CommitmentLeaves:output_type -> svote.v1.QueryCommitmentLeavesResponse
+	18, // 45: svote.v1.Query.ActiveRound:output_type -> svote.v1.QueryActiveRoundResponse
+	20, // 46: svote.v1.Query.CeremonyState:output_type -> svote.v1.QueryCeremonyStateResponse
+	22, // 47: svote.v1.Query.VoteManagers:output_type -> svote.v1.QueryVoteManagersResponse
+	24, // 48: svote.v1.Query.VoteSummary:output_type -> svote.v1.QueryVoteSummaryResponse
+	26, // 49: svote.v1.Query.ListRounds:output_type -> svote.v1.QueryListRoundsResponse
+	28, // 50: svote.v1.Query.PallasKeys:output_type -> svote.v1.QueryPallasKeysResponse
+	30, // 51: svote.v1.Query.P521Keys:output_type -> svote.v1.QueryP521KeysResponse
+	32, // 52: svote.v1.Query.Endorsers:output_type -> svote.v1.QueryEndorsersResponse
+	34, // 53: svote.v1.Query.EndorsedRounds:output_type -> svote.v1.QueryEndorsedRoundsResponse
+	36, // 54: svote.v1.Query.CoordinatorAction:output_type -> svote.v1.QueryCoordinatorActionResponse
+	38, // 55: svote.v1.Query.PendingCoordinatorActions:output_type -> svote.v1.QueryPendingCoordinatorActionsResponse
+	40, // 56: svote.v1.Query.RoundOverview:output_type -> svote.v1.QueryRoundOverviewResponse
+	1,  // 57: svote.v1.Query.ProtocolCapabilities:output_type -> svote.v1.QueryProtocolCapabilitiesResponse
+	38, // [38:58] is the sub-list for method output_type
+	18, // [18:38] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_svote_v1_query_proto_init() }
@@ -2076,7 +2182,7 @@ func file_svote_v1_query_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_svote_v1_query_proto_rawDesc), len(file_svote_v1_query_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
