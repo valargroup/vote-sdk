@@ -1515,8 +1515,7 @@ dependencies = [
 [[package]]
 name = "voting-circuits"
 version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85340971c7e98468ed71856c65b82ae461fb968f7d9c788566f7ea8b799e260e"
+source = "git+https://github.com/chainapsis/voting-circuits?rev=373a6f8#373a6f8901883a6a0c904484754d4dd7cf98a01c"
 dependencies = [
  "blake2b_simd",
  "incrementalmerkletree",
@@ -1528,8 +1527,7 @@ dependencies = [
 [[package]]
 name = "voting-crypto-deps"
 version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7093c43ce71cde30f4d9c1154fa6f0b69c6866a4efb9cb582055a81dcf438a6e"
+source = "git+https://github.com/chainapsis/voting-circuits?rev=373a6f8#373a6f8901883a6a0c904484754d4dd7cf98a01c"
 dependencies = [
  "halo2_gadgets",
  "halo2_poseidon",

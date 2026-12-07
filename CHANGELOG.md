@@ -8,6 +8,12 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- **Coordinated upgrade, new delegation verifying key.** Delegation proofs
+  now use the statement with a 2-zatoshi signed note and a 1-zatoshi hotkey
+  output, so Ledger Zcash 3.11.1 and later can review and sign a delegation.
+  The TX1 signature digest and `tx1_effects` are unchanged. Proofs from wallets
+  on the previous statement are rejected after the upgrade, and proofs from
+  updated wallets are rejected before it.
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket
   sizes.

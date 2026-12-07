@@ -53,3 +53,10 @@ zcash_keys = { version = "0.16.1", features = ["orchard"] }
 zip32 = "0.2.1"
 
 [workspace]
+
+# Temporary: the delegation statement with a 2-zatoshi signed note and a
+# 1-zatoshi hotkey output is not released on the 0.12 line yet. Drop this once
+# voting-circuits publishes it, and pin that version above.
+[patch.crates-io]
+voting-circuits = { git = "https://github.com/chainapsis/voting-circuits", rev = "373a6f8" }
+voting-crypto-deps = { git = "https://github.com/chainapsis/voting-circuits", rev = "373a6f8" }
