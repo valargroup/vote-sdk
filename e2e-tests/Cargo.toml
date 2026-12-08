@@ -9,9 +9,9 @@ description = "Rust E2E API tests for Shielded-Vote voting flow (replaces TypeSc
 shielded-vote-circuits = { path = "../circuits", default-features = false, features = ["upstream"] }
 
 orchard = { version = "0.15", features = ["unstable-voting-circuits"] }
-voting-circuits = { version = "=0.12.0", default-features = false, features = ["lrz"] }
-vote-commitment-tree = { version = "=0.6.1", default-features = false, features = ["lrz"] }
-vote-commitment-tree-client = { version = "=0.8.1", default-features = false, features = ["http", "lrz"] }
+voting-circuits = { version = "=0.12.3", default-features = false, features = ["lrz"] }
+vote-commitment-tree = { version = "=0.6.3", default-features = false, features = ["lrz"] }
+vote-commitment-tree-client = { version = "=0.8.3", default-features = false, features = ["http", "lrz"] }
 zcash_voting = { version = "=4.0.0-rc.1", default-features = false, features = ["lrz"] }
 
 # HTTP and JSON
@@ -54,10 +54,14 @@ zip32 = "0.2.1"
 
 [workspace]
 
-# Temporary: the delegation statement with a 2-zatoshi signed note, a
-# 1-zatoshi hotkey output and a per-slot rivk is not released on the 0.12
-# line yet. Drop this once voting-circuits publishes it, and pin that
-# version above.
+# Temporary: voting-circuits 0.12.3 is not published yet, and a patch only
+# applies from the root of the workspace that builds it, so this repeats
+# circuits/Cargo.toml's patch. Drop these two lines once 0.12.3 is published.
+#
+# The test wallet stays patched. Every published zcash_voting exact-pins one
+# voting-circuits version and none pins 0.12.3, so the wallet comes from a
+# branch of 4.0.0-rc.1 whose only change is its pins.
 [patch.crates-io]
-voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb" }
-voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb" }
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "4497db4bf6aaadb7ddfaf3434a5fb6262ad33009" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "4497db4bf6aaadb7ddfaf3434a5fb6262ad33009" }
+zcash_voting = { git = "https://github.com/valargroup/zcash_voting", rev = "7fc01f4ea74acd0ea9ad4d32c7edc23c60d03eec" }

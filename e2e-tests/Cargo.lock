@@ -1503,9 +1503,9 @@ dependencies = [
 
 [[package]]
 name = "imt-tree"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f92c99eb90cebfcd9697072e01c55eb7313297405dd59890556ba808ecea03c8"
+checksum = "d1672ba48584c1dcdec12c3b39b44ffb68d3620d70046653c57516cb3a06201d"
 dependencies = [
  "anyhow",
  "hex",
@@ -2792,7 +2792,7 @@ version = "0.1.0"
 dependencies = [
  "blake2b_simd",
  "hex",
- "imt-tree 0.5.3",
+ "imt-tree 0.5.4",
  "incrementalmerkletree",
  "nonempty",
  "vote-commitment-tree",
@@ -3422,12 +3422,12 @@ dependencies = [
 
 [[package]]
 name = "vote-commitment-tree"
-version = "0.6.1"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96c3cd8d61342d6f6643710abdb4f43be542af65e56680836d216b5fe4da6bb9"
+checksum = "2c4714494d75e5d62e6382310defd78c3fe9ec47cb1073e4b2225a7704e75a21"
 dependencies = [
  "anyhow",
- "imt-tree 0.5.3",
+ "imt-tree 0.5.4",
  "incrementalmerkletree",
  "lazy_static",
  "libc",
@@ -3437,9 +3437,9 @@ dependencies = [
 
 [[package]]
 name = "vote-commitment-tree-client"
-version = "0.8.1"
+version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24d6aea25b42da138799b32a8fa03047249ddf669eb3203aa3b6fb324038b727"
+checksum = "cf4da473239de157c0b3842b2bf12434997228561e4f6f1fa7b281c67dbe0487"
 dependencies = [
  "base64",
  "hex",
@@ -3452,8 +3452,8 @@ dependencies = [
 
 [[package]]
 name = "voting-circuits"
-version = "0.12.0"
-source = "git+https://github.com/valargroup/voting-circuits?rev=e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb#e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb"
+version = "0.12.3"
+source = "git+https://github.com/valargroup/voting-circuits?rev=4497db4bf6aaadb7ddfaf3434a5fb6262ad33009#4497db4bf6aaadb7ddfaf3434a5fb6262ad33009"
 dependencies = [
  "blake2b_simd",
  "incrementalmerkletree",
@@ -3464,8 +3464,8 @@ dependencies = [
 
 [[package]]
 name = "voting-crypto-deps"
-version = "0.2.3"
-source = "git+https://github.com/valargroup/voting-circuits?rev=e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb#e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb"
+version = "0.2.4"
+source = "git+https://github.com/valargroup/voting-circuits?rev=4497db4bf6aaadb7ddfaf3434a5fb6262ad33009#4497db4bf6aaadb7ddfaf3434a5fb6262ad33009"
 dependencies = [
  "halo2_gadgets",
  "halo2_poseidon",
@@ -4010,8 +4010,7 @@ dependencies = [
 [[package]]
 name = "zcash_voting"
 version = "4.0.0-rc.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4fbceb379555f9450523762c78e488c5e12495d95f9389864468a0b89f8262a"
+source = "git+https://github.com/valargroup/zcash_voting?rev=7fc01f4ea74acd0ea9ad4d32c7edc23c60d03eec#7fc01f4ea74acd0ea9ad4d32c7edc23c60d03eec"
 dependencies = [
  "anyhow",
  "base64",
@@ -4028,7 +4027,7 @@ dependencies = [
  "hyper",
  "hyper-rustls",
  "hyper-util",
- "imt-tree 0.5.3",
+ "imt-tree 0.5.4",
  "incrementalmerkletree",
  "nonempty",
  "orchard",
