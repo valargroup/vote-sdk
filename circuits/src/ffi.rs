@@ -934,6 +934,9 @@ pub unsafe extern "C" fn sv_verify_vote_proof(
 /// first helper proof off the cold-cache path.
 /// Each circuit cache is initialized on its own thread so process readiness is
 /// bounded by the slowest verifier keygen rather than the sum of all three.
+/// It builds only the keys. The library's `warm_*_keys` helpers also build the
+/// prover's commitment tables (about 26 MiB for delegation alone), which the
+/// node never needed before voting-circuits 0.12.1.
 ///
 /// # Returns
 /// * `0` on success.
@@ -945,19 +948,25 @@ pub extern "C" fn sv_warm_verifier_caches() -> i32 {
             (
                 "delegation",
                 std::thread::spawn(|| {
-                    delegation::warm_delegation_keys().map_err(|e| format!("{:?}", e))
+                    delegation::delegation_cached_keys()
+                        .map(|_| ())
+                        .map_err(|e| format!("{:?}", e))
                 }),
             ),
             (
                 "vote",
                 std::thread::spawn(|| {
-                    vote_proof::warm_vote_proof_keys().map_err(|e| format!("{:?}", e))
+                    vote_proof::vote_proof_cached_keys()
+                        .map(|_| ())
+                        .map_err(|e| format!("{:?}", e))
                 }),
             ),
             (
                 "share_reveal",
                 std::thread::spawn(|| {
-                    share_reveal::warm_share_reveal_keys().map_err(|e| format!("{:?}", e))
+                    share_reveal::share_reveal_cached_keys()
+                        .map(|_| ())
+                        .map_err(|e| format!("{:?}", e))
                 }),
             ),
         ];
