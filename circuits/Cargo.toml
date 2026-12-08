@@ -25,16 +25,15 @@ zakura = [
 ]
 
 [dependencies]
-voting-crypto-deps = { version = "=0.2.4", default-features = false }
-vote-commitment-tree = { version = "=0.6.3", default-features = false }
-voting-circuits = { version = "=0.12.3", default-features = false }
-imt-tree = { version = "=0.5.4", default-features = false }
-incrementalmerkletree = "0.8"
+voting-crypto-deps = { version = "=0.5.0", default-features = false }
+vote-commitment-tree = { version = "=0.9.0", default-features = false }
+voting-circuits = { version = "=0.16.0", default-features = false }
+imt-tree = { version = "=0.8.0", default-features = false }
 nonempty = "0.11"
 # Zakura publishes its protocol crate as `zakura-protocol`, with lib name
 # `zcash_protocol`; `upstream` selects crates.io `zcash_protocol` (see lib.rs).
-zcash_protocol = { version = "2.0.0", package = "zakura-protocol", default-features = false, optional = true }
-lrz_zcash_protocol = { version = "0.10", package = "zcash_protocol", optional = true }
+zcash_protocol = { version = "=5.4.0", package = "zakura-protocol", default-features = false, optional = true }
+lrz_zcash_protocol = { version = "0.11", package = "zcash_protocol", optional = true }
 hex = "0.4"
 blake2b_simd = "1"
 
@@ -45,9 +44,9 @@ serde_json = "1"
 
 [workspace]
 
-# Temporary: voting-circuits 0.12.3 is not published yet. Drop this once it
+# Temporary: voting-circuits 0.16.0 is not published yet. Drop this once it
 # is. voting-crypto-deps is patched to the same commit so the graph keeps one
-# copy of it; its source is identical to the published 0.2.4.
+# copy of it; its source is identical to the published 0.5.0.
 [patch.crates-io]
-voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "4497db4bf6aaadb7ddfaf3434a5fb6262ad33009" }
-voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "4497db4bf6aaadb7ddfaf3434a5fb6262ad33009" }
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "70ae18b9e4e7b04dd76e967e844d471e90d2ff5e" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "70ae18b9e4e7b04dd76e967e844d471e90d2ff5e" }
