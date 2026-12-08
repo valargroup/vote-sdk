@@ -20,6 +20,10 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   delegation verifying key again, to fingerprint
   `c8a3ccd774e2cd1a860ed503d433355d15ad295b47a5e781e71173195a3de6a2`.
   Upgrade between rounds, together with the wallet release.
+- Validators now build on `voting-circuits 0.12.3`, which carries both
+  delegation changes, and on the Zakura 2.0 cryptography packages that came
+  with `voting-circuits 0.12.2`. The 2.0 verifier code is unchanged, so the
+  other proofs, signatures and tree roots verify as before.
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket
   sizes.

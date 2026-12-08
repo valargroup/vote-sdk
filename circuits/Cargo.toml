@@ -14,22 +14,27 @@ upstream = [
     "voting-circuits/lrz",
     "imt-tree/upstream",
     "vote-commitment-tree/lrz",
+    "dep:lrz_zcash_protocol",
 ]
 zakura = [
     "voting-crypto-deps/validator",
     "voting-circuits/default",
     "imt-tree/zakura",
     "vote-commitment-tree/zakura",
+    "dep:zcash_protocol",
 ]
 
 [dependencies]
-voting-crypto-deps = { version = "=0.2.3", default-features = false }
-vote-commitment-tree = { version = "=0.6.1", default-features = false }
-voting-circuits = { version = "=0.12.0", default-features = false }
-imt-tree = { version = "=0.5.3", default-features = false }
+voting-crypto-deps = { version = "=0.2.4", default-features = false }
+vote-commitment-tree = { version = "=0.6.3", default-features = false }
+voting-circuits = { version = "=0.12.3", default-features = false }
+imt-tree = { version = "=0.5.4", default-features = false }
 incrementalmerkletree = "0.8"
 nonempty = "0.11"
-zcash_protocol = "0.10"
+# Zakura publishes its protocol crate as `zakura-protocol`, with lib name
+# `zcash_protocol`; `upstream` selects crates.io `zcash_protocol` (see lib.rs).
+zcash_protocol = { version = "2.0.0", package = "zakura-protocol", default-features = false, optional = true }
+lrz_zcash_protocol = { version = "0.10", package = "zcash_protocol", optional = true }
 hex = "0.4"
 blake2b_simd = "1"
 
@@ -40,10 +45,9 @@ serde_json = "1"
 
 [workspace]
 
-# Temporary: the delegation statement with a 2-zatoshi signed note, a
-# 1-zatoshi hotkey output and a per-slot rivk is not released on the 0.12
-# line yet. Drop this once voting-circuits publishes it, and pin that
-# version above.
+# Temporary: voting-circuits 0.12.3 is not published yet. Drop this once it
+# is. voting-crypto-deps is patched to the same commit so the graph keeps one
+# copy of it; its source is identical to the published 0.2.4.
 [patch.crates-io]
-voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb" }
-voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb" }
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "4497db4bf6aaadb7ddfaf3434a5fb6262ad33009" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "4497db4bf6aaadb7ddfaf3434a5fb6262ad33009" }
