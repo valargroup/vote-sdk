@@ -40,9 +40,10 @@ serde_json = "1"
 
 [workspace]
 
-# Temporary: the delegation statement with a 2-zatoshi signed note and a
-# 1-zatoshi hotkey output is not released on the 0.12 line yet. Drop this once
-# voting-circuits publishes it, and pin that version above.
+# Temporary: the delegation statement with a 2-zatoshi signed note, a
+# 1-zatoshi hotkey output and a per-slot rivk is not released on the 0.12
+# line yet. Drop this once voting-circuits publishes it, and pin that
+# version above.
 [patch.crates-io]
-voting-circuits = { git = "https://github.com/chainapsis/voting-circuits", rev = "373a6f8" }
-voting-crypto-deps = { git = "https://github.com/chainapsis/voting-circuits", rev = "373a6f8" }
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits", rev = "e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits", rev = "e9e67e4dbad47ce6e3ea16ed8646c2e1ec9f9cdb" }

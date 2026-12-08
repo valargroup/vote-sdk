@@ -14,6 +14,12 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   The TX1 signature digest and `tx1_effects` are unchanged. Proofs from wallets
   on the previous statement are rejected after the upgrade, and proofs from
   updated wallets are rejected before it.
+- **Coordinated upgrade, same cutover.** The delegation statement also proves
+  each note against the `rivk` of the key that received it, so wallets can
+  delegate notes received at one-time IVK addresses. This changes the
+  delegation verifying key again, to fingerprint
+  `c8a3ccd774e2cd1a860ed503d433355d15ad295b47a5e781e71173195a3de6a2`.
+  Upgrade between rounds, together with the wallet release.
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket
   sizes.
