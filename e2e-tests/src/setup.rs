@@ -106,6 +106,8 @@ impl PreparedDelegationBundle {
                     Scope::Internal => 1,
                 },
                 ufvk_str: String::new(),
+                // The fixture's notes are received at the bundle key itself.
+                receiving_rivk: None,
             })
             .collect()
     }

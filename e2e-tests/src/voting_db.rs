@@ -96,7 +96,15 @@ pub fn persist_delegation(db: &VotingDb, record: &DelegationRecord<'_>) -> Resul
         &record.payload.signed_note_nullifier,
         &record.payload.cmx_new,
     )?;
-    queries::store_proof(&conn, round, &wallet_id, bundle, &record.payload.proof)?;
+    // No key fingerprint, so submission sends no delegation key header.
+    queries::store_proof(
+        &conn,
+        round,
+        &wallet_id,
+        bundle,
+        &record.payload.proof,
+        None,
+    )?;
     Ok(())
 }
 
