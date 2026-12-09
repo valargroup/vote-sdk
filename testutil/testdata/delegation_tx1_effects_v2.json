@@ -1,0 +1,18 @@
+{
+  "action_count": 1,
+  "action_index": 0,
+  "bundle_flags": 7,
+  "bundle_version": 3,
+  "cmx_new": "y89y4l8vjFjJfzRxfTOwTR+0okd7Qjjcejp/++GAsgk=",
+  "consensus_branch_id": "37a5165b",
+  "expiry_height": 0,
+  "format": "ironwood_tx1_effects_v2",
+  "lock_time": 0,
+  "rk": "uf2vpC6l++vCCUnDSzEVUCD4/XGwB9IGIpj9o6nsfiA=",
+  "sighash": "0R7ySfvXC0Uovya5p5VSRI0c4sK1iMMSpoJnFJFBaEs=",
+  "signed_note_nullifier": "jKxzmC5XFAjyRv63VseC8xR/eDFBMzDmDKeDilykWRQ=",
+  "spend_auth_sig": "8gDXYRR6c6CgrIRxi6Y4x/UnkvKF95qcxWcaeX78VY7E0+F52A4xdXC6w/SQAhqqEmAqZ4fXnbFp43a4r4nKLw==",
+  "transaction_version": 6,
+  "tx1_effects": "As2bStEyh1Sm6LxbyWjUrcLb0B/xdhXNYHR2PMm/hLsGjKxzmC5XFAjyRv63VseC8xR/eDFBMzDmDKeDilykWRS5/a+kLqX768IJScNLMRVQIPj9cbAH0gYimP2jqex+IMvPcuJfL4xYyX80cX0zsE0ftKJHe0I43Ho6f/vhgLIJBTblWJrPYgTxZklmxaqM/dBF63VbVfi5q2Nj/wcb04E7dAlfdoHD3w3l/090WwkdGdU/oFlymXn5TOnZ+KNaRc3yQeUHZVygQEpMDyOoqu2SwVAdMbFAh+QOd1rTisLhVe6B+KebYJ/kwWBa3SGu3hhbHytP1n9bB21rcc6Vxv4//xTfTIOR83hDu1xqCTQppW4/DKeaZFcY/LBDjPZWeEXHZdZlLF2b4hNsbxLedQ8N/1h2jWlR38Eo5nlpKizgTm5ex9WPdtHR7NQNSkhhh7i1EmG3KPKhsbU5e4V0YoB+7Q0eaxMYst6EyDxUP3dU0NFsWHJPlEtjJMRwSQturumA2BdDIHcR8tscmn46zSZetf4unwqPEanLu3kuwNFAhg0bZgqIIm7dd5Zbv/SrAYltulHIKzH6T21y1IKzqmTdnKbK8yzX3/L+snxwJXhX5Klo0QK3G9/D0E//1UyH412UbXXuiuba0MB2Ho5R8/Qp8qvE9E0Tnd/umt79epQO5rkFlBbqyDZ0KFqPFmlShMzPkM7avUbwchZ66hpg3aae5mncoOtzfVMRnuD6XHVVHcJsPH6QHkAVFRezTm6uqDM0hQI+cAAXaj+xso1/jZEw8awXgxfJDXLXGPNePLgzEjvejVKTydVo4eLfGsOj6lHM5vO2ByCXg7pbzi4l+9SSybR1NLkXPdUjrwgQDqBrAFonhxjBm6EsDj65yGxPyf/lm9+MCYypIXdtMqrNaJltbbWb+k8kG5E/eh2L3yJIxZtUhOk57i8XJ1nXbMUNpcS5DNssRizlcGaw8TXvj9i8PSyhwBIBBI+JzyIsAoYkrXv3QEslSVNJts3WQbco72JfgAidGNqnYp2uToBExjl4KtaGHpNDoE18lJtwApb0fB+VmRFm/0gu5ZruZFjFtMcGjAA=",
+  "value_balance_zat": 0
+}
