@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/valargroup/vote-sdk/ffi/tx1"
 	svtest "github.com/valargroup/vote-sdk/testutil"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -562,7 +563,7 @@ func (s *ValidateBasicTestSuite) TestDelegateVote_ValidateBasic() {
 		{
 			name: "invalid: unsupported tx1 effects version",
 			modify: func(m *types.MsgDelegateVote) {
-				m.Tx1Effects[0]++
+				m.Tx1Effects[0] = tx1.EffectsVersion + 1
 			},
 			expectErr:   true,
 			errContains: "unsupported tx1 effects version",
