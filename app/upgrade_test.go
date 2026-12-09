@@ -242,9 +242,9 @@ func TestV170UpgradeAppliesAcrossSupportedChains(t *testing.T) {
 	testNoopUpgradeAppliesAcrossSupportedChains(t, svoteapp.V170UpgradeName)
 }
 
-func TestV172UpgradeAppliesAcrossSupportedChains(t *testing.T) {
-	require.NotEqual(t, svoteapp.V170UpgradeName, svoteapp.V172UpgradeName)
-	testNoopUpgradeAppliesAcrossSupportedChains(t, svoteapp.V172UpgradeName)
+func TestV180UpgradeAppliesAcrossSupportedChains(t *testing.T) {
+	require.NotEqual(t, svoteapp.V170UpgradeName, svoteapp.V180UpgradeName)
+	testNoopUpgradeAppliesAcrossSupportedChains(t, svoteapp.V180UpgradeName)
 }
 
 func testNoopUpgradeAppliesAcrossSupportedChains(t *testing.T, upgradeName string) {

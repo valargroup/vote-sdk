@@ -13,7 +13,7 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   and later hide zero-value outputs, so Ledger users couldn't sign the earlier
   TX1. Version 1 delegations stay valid, and the delegation proof and its
   verifying key don't change. This is state-breaking: validators switch through
-  the `v1.7.2` coordinated upgrade before wallets send version 2.
+  the `v1.8.0` coordinated upgrade before wallets send version 2.
 
 - Use 4 hour buckets instead of 3 hour buckets in public helper queue
   summaries for rounds of 7 to 21 days. Other round lengths keep their bucket
