@@ -8,6 +8,12 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- Mirror the Cosmovisor upgrade archives
+  (`shielded-vote-<tag>-cosmovisor-v1-linux-{amd64,arm64}.tar.gz`) to the
+  release Spaces bucket. Upgrade prepare already tries Spaces first and falls
+  back to GitHub, but the archives were only on GitHub, so a GitHub outage
+  during prepare had no fallback.
+
 ## v1.8.0-rc.1
 
 - Accept delegations whose TX1 pays the voting hotkey 1 zatoshi, encoded as
