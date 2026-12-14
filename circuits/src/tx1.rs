@@ -1,9 +1,19 @@
 //! Canonical signature digest for the synthetic Ironwood delegation transaction.
 //!
 //! The chain receives only versioned transaction effecting data. It does not
-//! receive or reconstruct a PCZT. Version 1 fixes the rest of the transaction
+//! receive or reconstruct a PCZT. Both versions fix the rest of the transaction
 //! profile to V6/NU6.3 with no transparent, Sapling, or Orchard bundles and one
-//! single-action Ironwood bundle.
+//! single-action Ironwood bundle spending a 1-zatoshi note. The version fixes
+//! what the action pays the voting hotkey, and so the value balance:
+//!
+//! | Version | Hotkey output | Value balance |
+//! | --- | --- | --- |
+//! | 1 | 0 zatoshi | 1 |
+//! | 2 | 1 zatoshi | 0 |
+//!
+//! Wallets moved to version 2 because Ledger's Zcash app hides zero-value
+//! outputs and won't sign a TX1 with nothing to show. Version 1 stays valid for
+//! delegations wallets signed before that.
 
 use std::{fmt, io::Cursor};
 
@@ -24,7 +34,9 @@ use zcash_protocol::{
 };
 
 /// Version byte for the current delegation TX1 effects encoding.
-pub const EFFECTS_VERSION: u8 = 1;
+pub const EFFECTS_VERSION: u8 = 2;
+/// Version byte of the earlier encoding, whose hotkey output pays 0 zatoshi.
+pub const ZERO_OUTPUT_EFFECTS_VERSION: u8 = 1;
 /// Number of Ironwood actions in the fixed delegation transaction.
 pub const ACTION_COUNT: usize = 1;
 /// Length of one Ironwood action's effecting data.
@@ -33,7 +45,6 @@ pub const ACTION_EFFECTS_LEN: usize = 820;
 pub const EFFECTS_LEN: usize = 1 + ACTION_COUNT * ACTION_EFFECTS_LEN;
 
 const BUNDLE_FLAGS: u8 = 0x07;
-const VALUE_BALANCE_ZAT: i64 = 1;
 
 /// An invalid delegation TX1 effects payload.
 #[derive(Debug)]
@@ -52,7 +63,8 @@ impl fmt::Display for Error {
             }
             Error::UnsupportedVersion { actual } => write!(
                 f,
-                "unsupported tx1 effects version: expected {EFFECTS_VERSION}, got {actual}"
+                "unsupported tx1 effects version: expected {EFFECTS_VERSION} or \
+                 {ZERO_OUTPUT_EFFECTS_VERSION}, got {actual}"
             ),
             Error::InvalidAction { index, message } => {
                 write!(f, "invalid Ironwood action {index}: {message}")
@@ -63,6 +75,16 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// Returns the Ironwood value balance that an effects version fixes: the
+/// 1-zatoshi spend less what the action pays the voting hotkey.
+fn value_balance_zat(version: u8) -> Result<i64, Error> {
+    match version {
+        EFFECTS_VERSION => Ok(0),
+        ZERO_OUTPUT_EFFECTS_VERSION => Ok(1),
+        actual => Err(Error::UnsupportedVersion { actual }),
+    }
+}
 
 /// Computes the ZIP-244/ZIP-229 shielded signature digest for delegation TX1.
 ///
@@ -75,9 +97,7 @@ pub fn sighash(effects: &[u8]) -> Result<[u8; 32], Error> {
             actual: effects.len(),
         });
     }
-    if effects[0] != EFFECTS_VERSION {
-        return Err(Error::UnsupportedVersion { actual: effects[0] });
-    }
+    let value_balance = value_balance_zat(effects[0])?;
 
     let actions = (0..ACTION_COUNT)
         .map(|index| {
@@ -100,8 +120,7 @@ pub fn sighash(effects: &[u8]) -> Result<[u8; 32], Error> {
     let effects_bundle = Bundle::from_parts(
         NonEmpty::from_vec(actions).expect("the fixed action count is nonzero"),
         flags,
-        ZatBalance::from_i64(VALUE_BALANCE_ZAT)
-            .expect("the fixed Ironwood value balance is in range"),
+        ZatBalance::from_i64(value_balance).expect("the fixed Ironwood value balance is in range"),
         anchor,
         EffectsOnly,
         bundle_version,
@@ -140,6 +159,7 @@ mod tests {
 
     #[derive(Deserialize)]
     struct Fixture {
+        format: String,
         transaction_version: u32,
         consensus_branch_id: String,
         lock_time: u32,
@@ -152,28 +172,50 @@ mod tests {
         sighash: String,
     }
 
-    fn fixture() -> Fixture {
-        serde_json::from_str(include_str!(
-            "../../testutil/testdata/delegation_tx1_effects_v1.json"
-        ))
-        .expect("fixture is valid JSON")
+    /// Wallet-signed fixtures for each supported effects version, with the
+    /// value balance that version fixes.
+    fn fixtures() -> [(Fixture, u8, i64); 2] {
+        let parse = |json| serde_json::from_str(json).expect("fixture is valid JSON");
+        [
+            (
+                parse(include_str!(
+                    "../../testutil/testdata/delegation_tx1_effects_v1.json"
+                )),
+                ZERO_OUTPUT_EFFECTS_VERSION,
+                1,
+            ),
+            (
+                parse(include_str!(
+                    "../../testutil/testdata/delegation_tx1_effects_v2.json"
+                )),
+                EFFECTS_VERSION,
+                0,
+            ),
+        ]
     }
 
     #[test]
-    fn matches_the_wallet_fixture() {
-        let fixture = fixture();
+    fn matches_the_wallet_fixtures() {
+        for (fixture, version, value_balance) in fixtures() {
+            assert_matches_fixture(fixture, version, value_balance);
+        }
+    }
+
+    fn assert_matches_fixture(fixture: Fixture, version: u8, value_balance: i64) {
+        assert_eq!(fixture.format, format!("ironwood_tx1_effects_v{version}"));
         assert_eq!(fixture.transaction_version, 6);
         assert_eq!(fixture.consensus_branch_id, "37a5165b");
         assert_eq!(fixture.lock_time, 0);
         assert_eq!(fixture.expiry_height, 0);
         assert_eq!(fixture.bundle_version, 3);
         assert_eq!(fixture.bundle_flags, BUNDLE_FLAGS);
-        assert_eq!(fixture.value_balance_zat, VALUE_BALANCE_ZAT);
+        assert_eq!(fixture.value_balance_zat, value_balance);
         assert_eq!(fixture.action_count, ACTION_COUNT);
 
         let effects = BASE64_STANDARD
             .decode(fixture.tx1_effects)
             .expect("fixture effects are base64");
+        assert_eq!(effects[0], version);
         let expected: [u8; 32] = BASE64_STANDARD
             .decode(fixture.sighash)
             .expect("fixture sighash is base64")
@@ -181,23 +223,36 @@ mod tests {
             .expect("fixture sighash is 32 bytes");
 
         assert_eq!(sighash(&effects).unwrap(), expected);
+
+        // The other version's value balance gives another digest, so a
+        // signature never verifies under the wrong version.
+        let mut relabeled = effects;
+        relabeled[0] = if version == EFFECTS_VERSION {
+            ZERO_OUTPUT_EFFECTS_VERSION
+        } else {
+            EFFECTS_VERSION
+        };
+        assert_ne!(sighash(&relabeled).unwrap(), expected);
     }
 
     #[test]
     fn rejects_invalid_framing_and_action_encodings() {
-        let effects = BASE64_STANDARD.decode(fixture().tx1_effects).unwrap();
+        let [_, (fixture, _, _)] = fixtures();
+        let effects = BASE64_STANDARD.decode(fixture.tx1_effects).unwrap();
 
         assert!(matches!(
             sighash(&effects[..effects.len() - 1]),
             Err(Error::InvalidLength { .. })
         ));
 
-        let mut unsupported = effects.clone();
-        unsupported[0] = EFFECTS_VERSION + 1;
-        assert!(matches!(
-            sighash(&unsupported),
-            Err(Error::UnsupportedVersion { .. })
-        ));
+        for version in [0, EFFECTS_VERSION + 1] {
+            let mut unsupported = effects.clone();
+            unsupported[0] = version;
+            assert!(matches!(
+                sighash(&unsupported),
+                Err(Error::UnsupportedVersion { .. })
+            ));
+        }
 
         let mut invalid_rk = effects;
         invalid_rk[1 + 64..1 + 96].fill(0);

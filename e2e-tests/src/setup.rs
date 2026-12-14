@@ -39,12 +39,14 @@ fn delegation_tx1_effects(
     signed_note_nullifier: &[u8; 32],
     cmx_new: &[u8; 32],
 ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+    // Version 1 pays the hotkey 0 zatoshi, which matches the output these
+    // tests build their delegation proofs with.
     let fixture: DelegationTX1Fixture = serde_json::from_str(include_str!(
         "../../testutil/testdata/delegation_tx1_effects_v1.json"
     ))?;
     let mut effects = BASE64_STANDARD.decode(fixture.tx1_effects)?;
     if effects.len() != shielded_vote_circuits::tx1::EFFECTS_LEN
-        || effects[0] != shielded_vote_circuits::tx1::EFFECTS_VERSION
+        || effects[0] != shielded_vote_circuits::tx1::ZERO_OUTPUT_EFFECTS_VERSION
     {
         return Err("invalid delegation TX1 fixture framing".into());
     }

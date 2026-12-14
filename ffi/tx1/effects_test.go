@@ -51,6 +51,11 @@ func TestValidateEffectsFraming(t *testing.T) {
 	require.NoError(t, ValidateEffectsFraming(effects))
 	require.ErrorContains(t, ValidateEffectsFraming(effects[:len(effects)-1]), "must be 821 bytes")
 
-	effects[0]++
-	require.ErrorContains(t, ValidateEffectsFraming(effects), "unsupported tx1 effects version")
+	effects[0] = ZeroOutputEffectsVersion
+	require.NoError(t, ValidateEffectsFraming(effects))
+
+	for _, version := range []byte{0, EffectsVersion + 1} {
+		effects[0] = version
+		require.ErrorContains(t, ValidateEffectsFraming(effects), "unsupported tx1 effects version")
+	}
 }

@@ -49,11 +49,11 @@ func rpMustReadFixture(t *testing.T, name string) []byte {
 }
 
 type delegationTX1Fixture struct {
-	RK                   string `json:"rk"`
-	SpendAuthSig         string `json:"spend_auth_sig"`
-	SignedNoteNullifier  string `json:"signed_note_nullifier"`
-	CmxNew               string `json:"cmx_new"`
-	TransactionEffectsV1 string `json:"tx1_effects"`
+	RK                  string `json:"rk"`
+	SpendAuthSig        string `json:"spend_auth_sig"`
+	SignedNoteNullifier string `json:"signed_note_nullifier"`
+	CmxNew              string `json:"cmx_new"`
+	TransactionEffects  string `json:"tx1_effects"`
 }
 
 func rpDecodeBase64(t *testing.T, value string) []byte {
@@ -63,9 +63,11 @@ func rpDecodeBase64(t *testing.T, value string) []byte {
 	return decoded
 }
 
-func rpDelegationTX1Message(t *testing.T) *types.MsgDelegateVote {
+// rpDelegationTX1Message builds a delegation carrying the wallet-signed TX1
+// fixture `name`, with a mocked proof.
+func rpDelegationTX1Message(t *testing.T, name string) *types.MsgDelegateVote {
 	t.Helper()
-	path := filepath.Join(rpRepoRoot(t), "testutil", "testdata", "delegation_tx1_effects_v1.json")
+	path := filepath.Join(rpRepoRoot(t), "testutil", "testdata", name)
 	data, err := os.ReadFile(path)
 	require.NoError(t, err, "failed to read fixture %s", path)
 
@@ -80,39 +82,43 @@ func rpDelegationTX1Message(t *testing.T) *types.MsgDelegateVote {
 		GovNullifiers:       [][]byte{make([]byte, 32)},
 		Proof:               make([]byte, 192),
 		VoteRoundId:         testRoundID,
-		Tx1Effects:          rpDecodeBase64(t, fixture.TransactionEffectsV1),
+		Tx1Effects:          rpDecodeBase64(t, fixture.TransactionEffects),
 	}
 }
 
 // TestRedPallasDelegationValidSig runs the full ante validation pipeline with a
-// real RedPallas SpendAuth signature. The ZKP verifier is mocked since only the
-// signature verification is under test here.
+// real RedPallas SpendAuth signature for each TX1 effects version. The ZKP
+// verifier is mocked since only the signature verification is under test here.
 func TestRedPallasDelegationValidSig(t *testing.T) {
-	msg := rpDelegationTX1Message(t)
+	for _, name := range []string{"delegation_tx1_effects_v1.json", "delegation_tx1_effects_v2.json"} {
+		t.Run(name, func(t *testing.T) {
+			msg := rpDelegationTX1Message(t, name)
 
-	// Use the real RedPallas verifier but mock the ZKP verifier
-	// (ZKP is not under test here).
-	opts := ante.ValidateOpts{
-		SigVerifier: redpallas.NewVerifier(),
-		ZKPVerifier: zkp.NewMockVerifier(),
+			// Use the real RedPallas verifier but mock the ZKP verifier
+			// (ZKP is not under test here).
+			opts := ante.ValidateOpts{
+				SigVerifier: redpallas.NewVerifier(),
+				ZKPVerifier: zkp.NewMockVerifier(),
+			}
+
+			// Create a test suite for the keeper/context setup, then run through
+			// the full ValidateVoteTx pipeline.
+			s := new(ValidateTestSuite)
+			s.SetT(t)
+			s.SetupTest()
+			s.setupActiveRound()
+
+			err := ante.ValidateVoteTx(s.ctx, msg, s.keeper, opts)
+			require.NoError(t, err, "valid RedPallas signature should pass the ante handler")
+		})
 	}
-
-	// Create a test suite for the keeper/context setup, then run through
-	// the full ValidateVoteTx pipeline.
-	s := new(ValidateTestSuite)
-	s.SetT(t)
-	s.SetupTest()
-	s.setupActiveRound()
-
-	err := ante.ValidateVoteTx(s.ctx, msg, s.keeper, opts)
-	require.NoError(t, err, "valid RedPallas signature should pass the ante handler")
 }
 
 // TestRedPallasDelegationWrongSig verifies that a real RedPallas signature
 // over the wrong message fails verification when run through the full ante
 // pipeline (i.e. returns ErrInvalidSignature).
 func TestRedPallasDelegationWrongSig(t *testing.T) {
-	msg := rpDelegationTX1Message(t)
+	msg := rpDelegationTX1Message(t, "delegation_tx1_effects_v1.json")
 	msg.SpendAuthSig = rpMustReadFixture(t, "wrong_sig.bin")
 
 	opts := ante.ValidateOpts{
@@ -144,7 +150,7 @@ func TestRedPallasDelegationEffectsAreAuthenticated(t *testing.T) {
 	}
 
 	t.Run("signature cannot be reused for changed effects", func(t *testing.T) {
-		msg := rpDelegationTX1Message(t)
+		msg := rpDelegationTX1Message(t, "delegation_tx1_effects_v1.json")
 		msg.Tx1Effects[1+160] ^= 1
 
 		s := newSuite()
