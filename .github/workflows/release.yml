@@ -430,6 +430,14 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with:
           name: release-tarball-darwin-arm64
+      - name: Download linux-amd64 Cosmovisor tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: cosmovisor-tarball-linux-amd64
+      - name: Download linux-arm64 Cosmovisor tarball
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: cosmovisor-tarball-linux-arm64
       - name: Set version
         run: echo "VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
       - name: Upload to DigitalOcean Spaces
@@ -458,6 +466,12 @@ jobs:
             TARBALL="shielded-vote-${VERSION}-${PLATFORM}.tar.gz"
             s3cmd -c /tmp/do-spaces.s3cfg put "${TARBALL}" "s3://${DO_SPACES_BUCKET}/binaries/vote-sdk/" --acl-public --force
             s3cmd -c /tmp/do-spaces.s3cfg put "${TARBALL}.sha256" "s3://${DO_SPACES_BUCKET}/binaries/vote-sdk/" --acl-public --force
+          done
+          # The upgrade prepare script fetches these from Spaces before GitHub.
+          for PLATFORM in linux-amd64 linux-arm64; do
+            COSMOVISOR_TARBALL="shielded-vote-${VERSION}-cosmovisor-v1-${PLATFORM}.tar.gz"
+            s3cmd -c /tmp/do-spaces.s3cfg put "${COSMOVISOR_TARBALL}" "s3://${DO_SPACES_BUCKET}/binaries/vote-sdk/" --acl-public --force
+            s3cmd -c /tmp/do-spaces.s3cfg put "${COSMOVISOR_TARBALL}.sha256" "s3://${DO_SPACES_BUCKET}/binaries/vote-sdk/" --acl-public --force
           done
           VERSIONED_UPDATE_CHAIN="$(mktemp)"
           scripts/render-update-chain.sh \
@@ -509,6 +523,13 @@ jobs:
           for PLATFORM in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
             for SUFFIX in "" ".sha256"; do
               URL="${DO_SPACES_BASE}/binaries/vote-sdk/shielded-vote-${VERSION}-${PLATFORM}.tar.gz${SUFFIX}"
+              curl -fsSIL --retry 3 --retry-delay 2 "$URL" > /dev/null
+              echo "[OK] $URL"
+            done
+          done
+          for PLATFORM in linux-amd64 linux-arm64; do
+            for SUFFIX in "" ".sha256"; do
+              URL="${DO_SPACES_BASE}/binaries/vote-sdk/shielded-vote-${VERSION}-cosmovisor-v1-${PLATFORM}.tar.gz${SUFFIX}"
               curl -fsSIL --retry 3 --retry-delay 2 "$URL" > /dev/null
               echo "[OK] $URL"
             done
