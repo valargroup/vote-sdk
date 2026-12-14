@@ -67,6 +67,9 @@ grep -Fq 'scripts/package-cosmovisor-archive.sh' "$RELEASE_WORKFLOW" \
 grep -Fq "assets+=(\"\${COSMOVISOR_TARBALL}\" \"\${COSMOVISOR_TARBALL}.sha256\")" \
   "$RELEASE_WORKFLOW" \
   || fail "release workflow does not upload Cosmovisor archives"
+grep -Fq 'put "${COSMOVISOR_TARBALL}" "s3://${DO_SPACES_BUCKET}/binaries/vote-sdk/"' \
+  "$RELEASE_WORKFLOW" \
+  || fail "release workflow does not mirror Cosmovisor archives to Spaces"
 grep -Fq 'name: Build voting-config (linux-amd64)' "$RELEASE_WORKFLOW" \
   || fail "release workflow does not build the standalone voting-config verifier"
 grep -Fq 'name: Release voting-config (linux-amd64)' "$RELEASE_WORKFLOW" \
