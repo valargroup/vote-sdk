@@ -8,6 +8,8 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+## v1.8.0-rc.1
+
 - Accept delegations whose TX1 pays the voting hotkey 1 zatoshi, encoded as
   `tx1_effects` version 2 with a zero value balance. Ledger's Zcash app 3.11.1
   and later hide zero-value outputs, so Ledger users couldn't sign the earlier
