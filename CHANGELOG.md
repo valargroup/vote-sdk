@@ -8,11 +8,18 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+## v1.8.0
+
+- Publish the stable release for the coordinated `v1.8.0` upgrade. Runtime
+  behavior and dependencies are unchanged from `v1.8.0-rc.1`.
+
 - Mirror the Cosmovisor upgrade archives
   (`shielded-vote-<tag>-cosmovisor-v1-linux-{amd64,arm64}.tar.gz`) to the
   release Spaces bucket. Upgrade prepare already tries Spaces first and falls
   back to GitHub, but the archives were only on GitHub, so a GitHub outage
   during prepare had no fallback.
+
+## v1.8.0-rc.1
 
 - Accept delegations whose TX1 pays the voting hotkey 1 zatoshi, encoded as
   `tx1_effects` version 2 with a zero value balance. Ledger's Zcash app 3.11.1
