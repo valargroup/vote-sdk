@@ -53,10 +53,11 @@ export function estimateTimestamp(
   return new Date((latestTimestamp + secondsDiff) * 1000);
 }
 
-// Fetch latest block info from the Blockchair REST API.
+// Fetch latest block info from a CORS-friendly REST API.
 // Lightwalletd endpoints are raw gRPC (not gRPC-web) and can't be
-// called from a browser. Blockchair provides CORS-friendly REST.
-async function fetchLatestBlock(): Promise<{ height: number; timestamp: number }> {
+// called from a browser. Blockchair is tried first; ZecBlock is used
+// as a keyless fallback when Blockchair fails or rate-limits.
+async function fetchLatestBlockBlockchair(): Promise<{ height: number; timestamp: number }> {
   const res = await fetch("https://api.blockchair.com/zcash/stats");
   if (!res.ok) {
     throw new Error(`Blockchair HTTP ${res.status}`);
@@ -70,6 +71,34 @@ async function fetchLatestBlock(): Promise<{ height: number; timestamp: number }
   // best_block_time is "YYYY-MM-DD HH:MM:SS" in UTC
   const timestamp = Math.floor(new Date(data.best_block_time + "Z").getTime() / 1000);
   return { height, timestamp };
+}
+
+async function fetchLatestBlockZecBlock(): Promise<{ height: number; timestamp: number }> {
+  const res = await fetch("https://api.zecblock.com/v1/blocks?limit=1");
+  if (!res.ok) {
+    throw new Error(`ZecBlock HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  const block = json.data?.[0];
+  // height and timestamp (unix seconds) are decimal strings
+  const height = Number(block?.height);
+  const timestamp = Number(block?.timestamp);
+  if (!Number.isSafeInteger(height) || height <= 0 || !Number.isSafeInteger(timestamp) || timestamp <= 0) {
+    throw new Error("Unexpected ZecBlock response");
+  }
+  return { height, timestamp };
+}
+
+async function fetchLatestBlock(): Promise<{ height: number; timestamp: number }> {
+  try {
+    return await fetchLatestBlockBlockchair();
+  } catch (blockchairErr) {
+    try {
+      return await fetchLatestBlockZecBlock();
+    } catch {
+      throw blockchairErr;
+    }
+  }
 }
 
 export function useChainInfo(): ChainInfo & { refresh: () => void } {
