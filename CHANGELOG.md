@@ -8,6 +8,10 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- Let the admin UI fall back to the keyless ZecBlock API
+  (`api.zecblock.com/v1/blocks?limit=1`) for the latest block height and time
+  when the Blockchair stats request fails or is rate-limited.
+
 ## v1.8.0
 
 - Publish the stable release for the coordinated `v1.8.0` upgrade. Runtime
