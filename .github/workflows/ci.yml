@@ -72,6 +72,8 @@ jobs:
       - name: Run UI lint
         working-directory: ui
         run: npm run lint
+      - name: Test explorer block refreshes
+        run: bash docker/ping-pub/test-recent-blocks.sh
       - name: Run UI tests
         working-directory: ui
         run: npm test
