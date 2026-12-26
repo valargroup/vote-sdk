@@ -11,6 +11,8 @@ RUN git clone https://github.com/ping-pub/explorer.git . \
  && rm -f chains/mainnet/*.json chains/testnet/*.json
 # ping-pub defaults to "mainnet" network on localhost (only scans chains/mainnet/
 # when hostname doesn't contain "testnet"), so our chain lives there too.
+COPY recent-blocks.patch /tmp/recent-blocks.patch
+RUN git apply /tmp/recent-blocks.patch
 COPY svote.json chains/mainnet/svote.json
 COPY zcash.svg public/logos/zcash.svg
 RUN corepack enable \

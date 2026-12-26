@@ -1,0 +1,68 @@
+--- a/src/stores/useBaseStore.ts
++++ b/src/stores/useBaseStore.ts
+@@ -6,7 +6,6 @@
+ import { hashTx } from '@/libs';
+ import { fromBase64 } from '@cosmjs/encoding';
+
+-const FETCH_ALL_BLOCKS = import.meta.env.VITE_FETCH_ALL_BLOCKS || false;
+ const RECENT_BLOCKS_LIMIT = import.meta.env.VITE_RECENT_BLOCK_LIMIT || 50;
+
+ export const useBaseStore = defineStore('baseStore', {
+@@ -90,35 +89,31 @@
+         this.earliest = this.latest;
+         this.recents = [];
+       }
+-      //check if the block exists in recents
+-      if (this.recents.findIndex((x) => x?.block_id?.hash === this.latest?.block_id?.hash) === -1) {
+-        const newBlocks = await this.fetchNewBlocks();
+-        const combined = [...this.recents, ...newBlocks];
+-        this.recents = combined.slice(-RECENT_BLOCKS_LIMIT);
++      // Keep a contiguous window even when several blocks arrive between polls.
++      const latest = this.latest;
++      const height = Number(latest?.block?.header?.height);
++      const previous = this.recents;
++      const last = previous.length ? Number(previous[previous.length - 1].block.header.height) : height - 1;
++      if (!height || height <= last) return latest;
++
++      // A sleeping tab only needs the visible window. Start at the tip on first load.
++      const first = Math.max(1, height - RECENT_BLOCKS_LIMIT + 1);
++      const next = previous.filter((b) => Number(b.block.header.height) >= first);
++      for (let h = Math.max(first, last + 1); h < height; h++) {
++        const block = await this.fetchBlock(h);
++        // A newer poll or a chain change may have replaced the list while waiting.
++        if (this.recents !== previous) return this.latest;
++        if (Number(block?.block?.header?.height) !== h ||
++            block.block.header.chain_id !== latest.block.header.chain_id) {
++          // Retry from the missing height on the next poll.
++          if (next.length) this.recents = next;
++          return this.latest;
++        }
++        next.push(block);
+       }
++      this.recents = [...next, latest];
+       return this.latest;
+     },
+-    /**
+-     * Fetches all blocks since the last block in recents.
+-     * Only fetches blocks with height greater than this.recents[-1].block.header.height.
+-     * Returns an array of new blocks to be added to recents.
+-     */
+-    async fetchNewBlocks() {
+-      if (!this.latest?.block?.header?.height) return [];
+-      if (!FETCH_ALL_BLOCKS) return [this.latest];
+-      const oldHeight = Number(this.recents[this.recents.length - 1]?.block?.header?.height);
+-      const newHeight = Number(this.latest.block.header.height);
+-      let newBlocks = [];
+-      // Fetch all blocks between oldHeight+1 and less than newHeight
+-      for (let h = oldHeight + 1; h < newHeight; h++) {
+-        const block = await this.fetchBlock(h);
+-        if (!block?.block?.header?.height) continue; // skip if block not found
+-        newBlocks.push(block);
+-      }
+-      // Add the latest block
+-      newBlocks.push(this.latest);
+-      return newBlocks;
+-    },
+     async fetchValidatorByHeight(height?: number, offset = 0) {
+       return this.blockchain.rpc.getBaseValidatorsetAt(String(height), offset);
+     },
