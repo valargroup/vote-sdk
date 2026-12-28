@@ -4,6 +4,7 @@ package types
 const (
 	EventTypeCreateVotingSession      = "create_voting_session"
 	EventTypeDelegateVote             = "delegate_vote"
+	EventTypeDelegateBonsai           = "delegate_bonsai"
 	EventTypeCastVote                 = "cast_vote"
 	EventTypeCastVoteBatch            = "cast_vote_batch"
 	EventTypeDelegateAndCastVoteBatch = "delegate_and_cast_vote_batch"

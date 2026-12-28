@@ -35,6 +35,7 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 	registry.RegisterImplementations((*sdk.Msg)(nil),
 		&MsgCreateVotingSession{},
 		&MsgDelegateVote{},
+		&MsgDelegateBonsai{},
 		&MsgCastVote{},
 		&MsgCastVoteBatch{},
 		&MsgDelegateAndCastVoteBatch{},

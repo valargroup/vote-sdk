@@ -439,7 +439,7 @@ func (ta *TestApp) SeedVotingSession(msg *types.MsgCreateVotingSession) []byte {
 	}
 
 	createdAtHeight := uint64(ctx.BlockHeight())
-	roundID := deriveRoundID(msg, createdAtHeight)
+	roundID := deriveRoundID(ta.ChainID, msg, createdAtHeight)
 
 	round := &types.VoteRound{
 		VoteRoundId:       roundID,
@@ -455,6 +455,8 @@ func (ta *TestApp) SeedVotingSession(msg *types.MsgCreateVotingSession) []byte {
 		Proposals:         msg.Proposals,
 		Description:       msg.Description,
 		CreatedAtHeight:   createdAtHeight,
+		AddressListRoot:   msg.AddressListRoot,
+		AddressListSize:   msg.AddressListSize,
 	}
 
 	err := ta.VoteKeeper().SetVoteRound(kvStore, round)
@@ -466,15 +468,8 @@ func (ta *TestApp) SeedVotingSession(msg *types.MsgCreateVotingSession) []byte {
 
 // deriveRoundID computes vote_round_id from creation height and setup fields
 // via Poseidon hash (FFI call to Rust).
-func deriveRoundID(msg *types.MsgCreateVotingSession, createdAtHeight uint64) []byte {
-	rid, err := roundid.DeriveRoundID(
-		createdAtHeight,
-		msg.SnapshotBlockhash,
-		msg.ProposalsHash,
-		msg.VoteEndTime,
-		msg.NullifierImtRoot,
-		msg.NcRoot,
-	)
+func deriveRoundID(chainID string, msg *types.MsgCreateVotingSession, createdAtHeight uint64) []byte {
+	rid, err := roundid.ForSession(chainID, createdAtHeight, msg)
 	if err != nil {
 		panic(fmt.Sprintf("deriveRoundID: %v", err))
 	}

@@ -89,3 +89,12 @@ it("copies an exact-round prompt without private endpoints and displays root byt
   expect(rootHex(btoa(String.fromCharCode(1) + "\0".repeat(31)))).toBe("01" + "00".repeat(31));
   expect(rootHex("bad")).toBe("");
 });
+
+it("asks to check the address list only in a Bonsai round", async () => {
+  const render = (list: object) => act(async () => root.render(<IMTVerificationAcknowledgment rounds={[{ roundId, ...list }]}
+    chainId="test-chain" network="test" checked={false} onChange={() => {}} />));
+  await render({ addressListRoot: "" });
+  expect(container.textContent).not.toContain("Bonsai");
+  await render({ addressListRoot: "ef".repeat(32), addressListSize: 54 });
+  expect(container.textContent).toContain(`Bonsai address list: ${"ef".repeat(32)} (54 entries)`);
+});

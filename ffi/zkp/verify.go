@@ -21,6 +21,16 @@ type DelegationInputs struct {
 	NullifierImtRoot    []byte   // Nullifier IMT root from session state
 }
 
+// BonsaiDelegationInputs contains the public inputs for the Bonsai delegation proof.
+// Each value is a canonical 32-byte little-endian Pallas Fp element.
+type BonsaiDelegationInputs struct {
+	VoteRoundId     []byte // The vote round this delegation belongs to
+	AddressListRoot []byte // Root of the Bonsai address list from session state
+	BonsaiNullifier []byte // Nullifier: one per address per round
+	VanCmx          []byte // Vote authority note commitment
+	MessageTag      []byte // Digest of the message that carries the proof
+}
+
 // VoteCommitmentInputs contains the public inputs for ZKP #2 (vote commitment).
 // Condition 4 (Spend Authority) adds r_vpk = vsk.ak + [alpha_v]*G; the FFI
 // decompresses r_vpk to (x, y) for the circuit's public inputs.
@@ -57,6 +67,9 @@ type Verifier interface {
 	// VerifyDelegation verifies ZKP #1: delegation registration proof.
 	VerifyDelegation(proof []byte, inputs DelegationInputs) error
 
+	// VerifyBonsaiDelegation verifies a Bonsai delegation proof.
+	VerifyBonsaiDelegation(proof []byte, inputs BonsaiDelegationInputs) error
+
 	// VerifyVoteCommitment verifies ZKP #2: vote commitment proof.
 	VerifyVoteCommitment(proof []byte, inputs VoteCommitmentInputs) error
 
@@ -70,6 +83,11 @@ type MockVerifier struct{}
 
 // VerifyDelegation always returns nil.
 func (MockVerifier) VerifyDelegation(proof []byte, inputs DelegationInputs) error {
+	return nil
+}
+
+// VerifyBonsaiDelegation always returns nil.
+func (MockVerifier) VerifyBonsaiDelegation(proof []byte, inputs BonsaiDelegationInputs) error {
 	return nil
 }
 

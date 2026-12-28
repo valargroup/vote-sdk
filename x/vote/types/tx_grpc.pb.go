@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	Msg_DelegateVote_FullMethodName                 = "/svote.v1.Msg/DelegateVote"
+	Msg_DelegateBonsai_FullMethodName               = "/svote.v1.Msg/DelegateBonsai"
 	Msg_CastVote_FullMethodName                     = "/svote.v1.Msg/CastVote"
 	Msg_CastVoteBatch_FullMethodName                = "/svote.v1.Msg/CastVoteBatch"
 	Msg_DelegateAndCastVoteBatch_FullMethodName     = "/svote.v1.Msg/DelegateAndCastVoteBatch"
@@ -47,6 +48,7 @@ const (
 // envelope entirely; the Msg service is defined here for gRPC registration only.
 type MsgClient interface {
 	DelegateVote(ctx context.Context, in *MsgDelegateVote, opts ...grpc.CallOption) (*MsgDelegateVoteResponse, error)
+	DelegateBonsai(ctx context.Context, in *MsgDelegateBonsai, opts ...grpc.CallOption) (*MsgDelegateBonsaiResponse, error)
 	CastVote(ctx context.Context, in *MsgCastVote, opts ...grpc.CallOption) (*MsgCastVoteResponse, error)
 	CastVoteBatch(ctx context.Context, in *MsgCastVoteBatch, opts ...grpc.CallOption) (*MsgCastVoteBatchResponse, error)
 	DelegateAndCastVoteBatch(ctx context.Context, in *MsgDelegateAndCastVoteBatch, opts ...grpc.CallOption) (*MsgDelegateAndCastVoteBatchResponse, error)
@@ -76,6 +78,16 @@ func (c *msgClient) DelegateVote(ctx context.Context, in *MsgDelegateVote, opts 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MsgDelegateVoteResponse)
 	err := c.cc.Invoke(ctx, Msg_DelegateVote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) DelegateBonsai(ctx context.Context, in *MsgDelegateBonsai, opts ...grpc.CallOption) (*MsgDelegateBonsaiResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgDelegateBonsaiResponse)
+	err := c.cc.Invoke(ctx, Msg_DelegateBonsai_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +254,7 @@ func (c *msgClient) ApproveCoordinatorAction(ctx context.Context, in *MsgApprove
 // envelope entirely; the Msg service is defined here for gRPC registration only.
 type MsgServer interface {
 	DelegateVote(context.Context, *MsgDelegateVote) (*MsgDelegateVoteResponse, error)
+	DelegateBonsai(context.Context, *MsgDelegateBonsai) (*MsgDelegateBonsaiResponse, error)
 	CastVote(context.Context, *MsgCastVote) (*MsgCastVoteResponse, error)
 	CastVoteBatch(context.Context, *MsgCastVoteBatch) (*MsgCastVoteBatchResponse, error)
 	DelegateAndCastVoteBatch(context.Context, *MsgDelegateAndCastVoteBatch) (*MsgDelegateAndCastVoteBatchResponse, error)
@@ -269,6 +282,9 @@ type UnimplementedMsgServer struct{}
 
 func (UnimplementedMsgServer) DelegateVote(context.Context, *MsgDelegateVote) (*MsgDelegateVoteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DelegateVote not implemented")
+}
+func (UnimplementedMsgServer) DelegateBonsai(context.Context, *MsgDelegateBonsai) (*MsgDelegateBonsaiResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DelegateBonsai not implemented")
 }
 func (UnimplementedMsgServer) CastVote(context.Context, *MsgCastVote) (*MsgCastVoteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CastVote not implemented")
@@ -350,6 +366,24 @@ func _Msg_DelegateVote_Handler(srv interface{}, ctx context.Context, dec func(in
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MsgServer).DelegateVote(ctx, req.(*MsgDelegateVote))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_DelegateBonsai_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgDelegateBonsai)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).DelegateBonsai(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_DelegateBonsai_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).DelegateBonsai(ctx, req.(*MsgDelegateBonsai))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -634,6 +668,10 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DelegateVote",
 			Handler:    _Msg_DelegateVote_Handler,
+		},
+		{
+			MethodName: "DelegateBonsai",
+			Handler:    _Msg_DelegateBonsai_Handler,
 		},
 		{
 			MethodName: "CastVote",

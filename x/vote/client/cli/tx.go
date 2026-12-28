@@ -538,6 +538,11 @@ All byte fields are hex-encoded in the JSON.  Required fields:
                                  (0-based uint32), label (ASCII string), and
                                  optional description (string))
 
+A Bonsai round also needs both of these:
+
+  address_list_root   (hex)    — Root of the Bonsai address list at snapshot_height
+  address_list_size   (uint64) — Entries on the address list
+
 Example:
   {
     "snapshot_height": 1000,
@@ -580,6 +585,8 @@ Example:
 				VoteEndTime       uint64 `json:"vote_end_time"`
 				NullifierImtRoot  string `json:"nullifier_imt_root"`
 				NcRoot            string `json:"nc_root"`
+				AddressListRoot   string `json:"address_list_root"`
+				AddressListSize   uint64 `json:"address_list_size"`
 				Description       string `json:"description"`
 				Title             string `json:"title"`
 				Proposals         []struct {
@@ -623,6 +630,10 @@ Example:
 			if err != nil {
 				return err
 			}
+			addressListRoot, err := decodeHex(types.SessionKeyAddressListRoot, input.AddressListRoot)
+			if err != nil {
+				return err
+			}
 
 			proposals := make([]*types.Proposal, len(input.Proposals))
 			for i, p := range input.Proposals {
@@ -655,6 +666,8 @@ Example:
 				Proposals:         proposals,
 				Description:       input.Description,
 				Title:             input.Title,
+				AddressListRoot:   addressListRoot,
+				AddressListSize:   input.AddressListSize,
 			}
 
 			return broadcastCoordinatorProposal(clientCtx, cmd.Flags(), msg)

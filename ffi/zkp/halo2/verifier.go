@@ -25,6 +25,11 @@ func (h Halo2Verifier) VerifyDelegation(proof []byte, inputs zkp.DelegationInput
 	return VerifyDelegationProof(proof, inputs)
 }
 
+// VerifyBonsaiDelegation verifies a Bonsai delegation proof with the Hinoki verifier.
+func (h Halo2Verifier) VerifyBonsaiDelegation(proof []byte, inputs zkp.BonsaiDelegationInputs) error {
+	return VerifyBonsaiDelegationProof(proof, inputs)
+}
+
 // VerifyVoteCommitment verifies ZKP #2 using the real vote proof circuit.
 // All 9 public inputs (van_nullifier, vote_authority_note_new, vote_commitment,
 // vote_comm_tree_root, anchor_height, proposal_id, voting_round_id, ea_pk_x,

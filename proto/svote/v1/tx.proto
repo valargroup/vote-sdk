@@ -14,6 +14,7 @@ option go_package = "github.com/valargroup/vote-sdk/x/vote/types";
 service Msg {
   option (cosmos.msg.v1.service) = true;
   rpc DelegateVote(MsgDelegateVote) returns (MsgDelegateVoteResponse);
+  rpc DelegateBonsai(MsgDelegateBonsai) returns (MsgDelegateBonsaiResponse);
   rpc CastVote(MsgCastVote) returns (MsgCastVoteResponse);
   rpc CastVoteBatch(MsgCastVoteBatch) returns (MsgCastVoteBatchResponse);
   rpc DelegateAndCastVoteBatch(MsgDelegateAndCastVoteBatch) returns (MsgDelegateAndCastVoteBatchResponse);
@@ -47,6 +48,11 @@ message MsgCreateVotingSession {
   string description          = 9;  // Human-readable round description
   string title                = 10; // Short human-readable round title
   string discussion_url       = 11; // Overall forum discussion link for the vote round
+  // Root of the Bonsai address list at the snapshot. Empty for a round without Bonsai voting.
+  // When set, vote_round_id also commits to it, to the list's size and to the chain ID, and
+  // only Bonsai holders can delegate.
+  bytes  address_list_root    = 12;
+  uint64 address_list_size    = 13; // Entries on the address list; zero without one
 }
 
 message MsgCreateVotingSessionResponse {
@@ -69,6 +75,19 @@ message MsgDelegateVote {
 }
 
 message MsgDelegateVoteResponse {}
+
+// MsgDelegateBonsai delegates one Bonsai address's voting weight for a round. The proof
+// shows that the sender holds the spending secret of an address on the round's list, that
+// bonsai_nullifier is that address's only nullifier for the round, and that van_cmx holds
+// exactly the address's balance on the list, in ballots.
+message MsgDelegateBonsai {
+  bytes vote_round_id    = 1;
+  bytes bonsai_nullifier = 2; // One per address per round
+  bytes van_cmx          = 3; // Vote authority note commitment
+  bytes proof            = 4; // Hinoki proof
+}
+
+message MsgDelegateBonsaiResponse {}
 
 // MsgCastVote corresponds to ZKP #2: create a vote commitment.
 // Condition 4 (Spend Authority) adds r_vpk = vsk.ak + [alpha_v]*G; the circuit

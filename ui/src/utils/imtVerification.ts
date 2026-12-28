@@ -12,6 +12,8 @@ export interface IMTVerificationRound {
   roundId: string;
   snapshotHeight?: string;
   circuitRoot?: string;
+  addressListRoot?: string; // only in a Bonsai round
+  addressListSize?: number | string;
 }
 
 export function imtVerificationPrompt(roundId: string, chainId: string, network: string | null): string {

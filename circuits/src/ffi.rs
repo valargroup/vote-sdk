@@ -15,6 +15,7 @@ use std::ffi::CString;
 use voting_crypto_deps::halo2_proofs::pasta::Fp;
 use voting_crypto_deps::pasta_curves::group::ff::PrimeField;
 
+use crate::bonsai;
 use crate::delegation;
 use crate::proof::{verify_halo2_proof_bytes, ProofVerifyError};
 use crate::redpallas;
@@ -712,6 +713,120 @@ pub unsafe extern "C" fn sv_delegation_key_fingerprint(fingerprint_out: *mut u8)
     }
 }
 
+/// Bind a round ID to a Bonsai address list and a chain ID. See [`bonsai::round_id`].
+///
+/// Returns 0 on success, -1 for a null pointer or an empty chain ID, -3 if the base round ID or
+/// the address list root is not canonical, -6 on panic.
+///
+/// # Safety
+/// `base_round_id`, `address_list_root` and `round_id_out` must be valid for 32 bytes, and
+/// `chain_id_ptr` for `chain_id_len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sv_bonsai_round_id(
+    base_round_id: *const u8,
+    address_list_root: *const u8,
+    address_list_size: u64,
+    chain_id_ptr: *const u8,
+    chain_id_len: usize,
+    round_id_out: *mut u8,
+) -> i32 {
+    if base_round_id.is_null()
+        || address_list_root.is_null()
+        || chain_id_ptr.is_null()
+        || chain_id_len == 0
+        || round_id_out.is_null()
+    {
+        set_ffi_error("bonsai round ID: null pointer or empty chain ID");
+        return -1;
+    }
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let read = |ptr: *const u8| {
+            let mut bytes = [0u8; 32];
+            bytes.copy_from_slice(std::slice::from_raw_parts(ptr, 32));
+            bytes
+        };
+        bonsai::round_id(
+            read(base_round_id),
+            read(address_list_root),
+            address_list_size,
+            std::slice::from_raw_parts(chain_id_ptr, chain_id_len),
+        )
+    }));
+    match result {
+        Ok(Ok(id)) => {
+            std::ptr::copy_nonoverlapping(id.as_ptr(), round_id_out, 32);
+            0
+        }
+        Ok(Err(err)) => {
+            set_ffi_error(format!("bonsai round ID: {err}"));
+            -3
+        }
+        Err(_) => {
+            set_ffi_error("sv_bonsai_round_id: internal panic");
+            -6
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Bonsai delegation circuit — Hinoki proof verification
+// ---------------------------------------------------------------------------
+
+/// Verify a Bonsai delegation proof.
+///
+/// The public inputs are 5 × 32-byte canonical Pallas Fp elements (160 bytes):
+/// vote_round_id, address_list_root, bonsai_nullifier, van_cmx, message tag.
+///
+/// Returns 0 on success, -1 for invalid pointers or lengths, -2 if the proof does not
+/// verify, -3 if a public input is not canonical, -6 if the key can't be made, the build has no
+/// Bonsai verifier, or on panic.
+///
+/// # Safety
+/// Caller must ensure the pointers are valid and the lengths are correct.
+#[no_mangle]
+pub unsafe extern "C" fn sv_verify_bonsai_delegation_proof(
+    proof_ptr: *const u8,
+    proof_len: usize,
+    public_inputs_ptr: *const u8,
+    public_inputs_len: usize,
+) -> i32 {
+    if proof_ptr.is_null()
+        || public_inputs_ptr.is_null()
+        || proof_len == 0
+        || public_inputs_len != bonsai::PUBLIC_CELLS * 32
+    {
+        set_ffi_error("bonsai delegation: invalid pointer or length");
+        return -1;
+    }
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let proof = std::slice::from_raw_parts(proof_ptr, proof_len);
+        let raw = std::slice::from_raw_parts(public_inputs_ptr, public_inputs_len);
+        let values = std::array::from_fn(|i| {
+            let mut value = [0u8; 32];
+            value.copy_from_slice(&raw[i * 32..(i + 1) * 32]);
+            value
+        });
+        bonsai::verify(&values, proof)
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(err)) => {
+            set_ffi_error(format!("bonsai delegation: {err:?}"));
+            match err {
+                bonsai::BonsaiVerifyError::Proof => -2,
+                bonsai::BonsaiVerifyError::PublicInput => -3,
+                _ => -6,
+            }
+        }
+        Err(_) => {
+            set_ffi_error("sv_verify_bonsai_delegation_proof: internal panic");
+            -6
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Vote proof circuit (ZKP #2) — real Halo2 proof verification
 // ---------------------------------------------------------------------------
@@ -933,7 +1048,7 @@ pub unsafe extern "C" fn sv_verify_vote_proof(
 /// during node readiness warm-up keeps the first live vote transaction and
 /// first helper proof off the cold-cache path.
 /// Each circuit cache is initialized on its own thread so process readiness is
-/// bounded by the slowest verifier keygen rather than the sum of all three.
+/// bounded by the slowest verifier keygen rather than the sum of all four.
 ///
 /// # Returns
 /// * `0` on success.
@@ -958,6 +1073,12 @@ pub extern "C" fn sv_warm_verifier_caches() -> i32 {
                 "share_reveal",
                 std::thread::spawn(|| {
                     share_reveal::warm_share_reveal_keys().map_err(|e| format!("{:?}", e))
+                }),
+            ),
+            (
+                "bonsai_delegation",
+                std::thread::spawn(|| {
+                    bonsai::warm_key().map_err(|e| format!("{:?}", e))
                 }),
             ),
         ];

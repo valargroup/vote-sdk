@@ -104,6 +104,18 @@ for i in $(seq 1 30); do
 done
 ```
 
+## Running the Bonsai practice vote
+
+```sh
+bash scripts/bonsai_practice_vote.sh 300
+```
+
+The script builds everything, starts its own three validators on `127.0.0.1`, and
+removes them at the end, so the Docker testnet is not needed. Three made-up voters
+delegate with real Bonsai proofs, vote, and reveal their shares, and the test checks
+the published totals. The argument is the length of the round in seconds: a busy or
+slow machine needs more. `make test-api` skips this test.
+
 ## Architecture
 
 ```

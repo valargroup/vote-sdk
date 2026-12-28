@@ -8,6 +8,12 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
 
 ## Unreleased
 
+- Add rounds for ZEC held at Bonsai addresses. A round may commit to an address
+  list, which becomes part of its round ID. Such a round takes only
+  `MsgDelegateBonsai`, whose Hinoki proof shows control of one listed address,
+  one nullifier for the round, and a VAN with the address's exact balance.
+  Rounds without a list are unchanged.
+
 ## v1.8.0
 
 - Publish the stable release for the coordinated `v1.8.0` upgrade. Runtime

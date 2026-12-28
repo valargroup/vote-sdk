@@ -369,6 +369,27 @@ int32_t sv_verify_delegation_proof(
 int32_t sv_delegation_key_fingerprint(uint8_t* fingerprint_out);
 
 /* -----------------------------------------------------------------------
+ * Bonsai delegation circuit — Hinoki proof verification
+ * ----------------------------------------------------------------------- */
+
+/*
+ * Verify a Bonsai delegation proof.
+ *
+ * public_inputs_ptr points to 5 x 32-byte canonical Pallas Fp elements (160 bytes):
+ * vote_round_id, address_list_root, bonsai_nullifier, van_cmx, message tag.
+ *
+ * Returns 0 on success, -1 for invalid pointers or lengths, -2 if the proof does not
+ * verify, -3 if a public input is not canonical, -6 if the key can't be made, the build has
+ * no Bonsai verifier, or on panic.
+ */
+int32_t sv_verify_bonsai_delegation_proof(
+    const uint8_t* proof_ptr,
+    size_t proof_len,
+    const uint8_t* public_inputs_ptr,
+    size_t public_inputs_len
+);
+
+/* -----------------------------------------------------------------------
  * Vote proof circuit (ZKP #2) — real Halo2 proof verification
  * ----------------------------------------------------------------------- */
 
@@ -510,9 +531,10 @@ int32_t sv_generate_share_reveal(
  * Warm all real verifier caches used by the vote chain.
  *
  * This initializes deterministic Halo2 params and verifying keys for the
- * delegation, vote commitment, and share reveal circuits without verifying a
- * proof. Operators can call this during readiness warm-up so the first live
- * transaction does not pay the cold-cache cost.
+ * delegation, vote commitment, and share reveal circuits, and the Bonsai
+ * delegation key, without verifying a proof. Operators can call this during
+ * readiness warm-up so the first live transaction does not pay the cold-cache
+ * cost.
  *
  * Returns:
  *    0  on success.
@@ -659,6 +681,23 @@ int32_t sv_derive_round_id(
     uint64_t vote_end_time,
     const uint8_t* nullifier_imt_root,
     const uint8_t* nc_root,
+    uint8_t* round_id_out
+);
+
+/*
+ * Bind a round ID from sv_derive_round_id to a Bonsai address list and a chain ID.
+ *
+ * base_round_id, address_list_root and round_id_out are 32 bytes each.
+ *
+ * Returns 0 on success, -1 for a null pointer or an empty chain ID, -3 if the base round
+ * ID or the address list root is not a canonical Pallas Fp, -6 on panic.
+ */
+int32_t sv_bonsai_round_id(
+    const uint8_t* base_round_id,
+    const uint8_t* address_list_root,
+    uint64_t address_list_size,
+    const uint8_t* chain_id_ptr,
+    size_t chain_id_len,
     uint8_t* round_id_out
 );
 

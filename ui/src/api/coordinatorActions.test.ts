@@ -155,6 +155,17 @@ describe("describeCoordinatorActionPayload", () => {
     expect(description.jsonDecoded).toBe(true);
   });
 
+  it("shows the Bonsai address list of a round before approval", () => {
+    const description = describeCoordinatorActionPayload(action("svote.v1.MsgCreateVotingSession", concat([
+      bytesField(12, new Uint8Array([0x05, 0x06])),
+      varintField(13, 91),
+    ])));
+
+    expect(valueFor(description, "Bonsai address list root")).toBe("0506");
+    expect(valueFor(description, "Bonsai address list size")).toBe("91");
+    expect(description.json.value).toMatchObject({ address_list_root: "0506", address_list_size: "91" });
+  });
+
   it("preserves exact 64-bit values above Number.MAX_SAFE_INTEGER", () => {
     const snapshotHeight = 18_446_744_073_709_551_615n;
     const voteEndTime = 9_007_199_254_740_995n;

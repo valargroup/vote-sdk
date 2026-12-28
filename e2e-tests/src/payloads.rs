@@ -219,6 +219,12 @@ fn encode_create_voting_session(value: &Value) -> Vec<u8> {
     if let Some(discussion_url) = value.get("discussion_url").and_then(Value::as_str) {
         push_string(&mut out, 11, discussion_url);
     }
+    if let Some(root) = value.get("address_list_root").and_then(Value::as_str) {
+        push_bytes(&mut out, 12, &from_base64("address_list_root", root));
+    }
+    if let Some(size) = value.get("address_list_size").and_then(Value::as_u64) {
+        push_uint64(&mut out, 13, size);
+    }
     out
 }
 

@@ -13,7 +13,7 @@ import (
 )
 
 // Vote transaction type tags. The first byte of the wire format identifies
-// the message type. Tags 0x02–0x07 are vote-round transactions that use
+// the message type. Tags 0x02–0x07 and 0x09 are vote-round transactions that use
 // ZKP/RedPallas authentication. Tags 0x08, 0x0D, and 0x0E are ceremony/tally
 // tags auto-injected by PrepareProposal that also use the custom wire format.
 //
@@ -31,6 +31,7 @@ const (
 	TagSubmitTally              byte = 0x05
 	TagCastVoteBatch            byte = 0x06
 	TagDelegateAndCastVoteBatch byte = 0x07
+	TagDelegateBonsai           byte = 0x09
 
 	// Auto-injected by PrepareProposal; never client-signed.
 	TagAckExecutiveAuthorityKey byte = 0x08
@@ -52,10 +53,10 @@ func IsCustomTag(b byte) bool {
 	return IsVoteTag(b) || IsCeremonyTag(b)
 }
 
-// IsVoteTag returns true if b is a vote-round transaction type tag (0x02–0x07).
+// IsVoteTag returns true if b is a vote-round transaction type tag (0x02–0x07, 0x09).
 // MsgCreateVotingSession is submitted through coordinator action approval.
 func IsVoteTag(b byte) bool {
-	return b >= TagDelegateVote && b <= TagDelegateAndCastVoteBatch
+	return b >= TagDelegateVote && b <= TagDelegateAndCastVoteBatch || b == TagDelegateBonsai
 }
 
 // IsCeremonyTag returns true if b is an auto-injected ceremony/tally
@@ -73,6 +74,8 @@ func TagForMessage(msg types.VoteMessage) (byte, error) {
 	switch msg.(type) {
 	case *types.MsgDelegateVote:
 		return TagDelegateVote, nil
+	case *types.MsgDelegateBonsai:
+		return TagDelegateBonsai, nil
 	case *types.MsgCastVote:
 		return TagCastVote, nil
 	case *types.MsgCastVoteBatch:
@@ -123,6 +126,8 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	switch tag {
 	case TagDelegateVote:
 		msg = &types.MsgDelegateVote{}
+	case TagDelegateBonsai:
+		msg = &types.MsgDelegateBonsai{}
 	case TagCastVote:
 		msg = &types.MsgCastVote{}
 	case TagCastVoteBatch:
@@ -140,16 +145,16 @@ func DecodeVoteTx(raw []byte) (byte, types.VoteMessage, error) {
 	if err := proto.Unmarshal(body, msg); err != nil {
 		return 0, nil, fmt.Errorf("protobuf unmarshal failed for tag 0x%02x: %w", tag, err)
 	}
-	if tag == TagCastVoteBatch || tag == TagDelegateAndCastVoteBatch {
+	if tag == TagCastVoteBatch || tag == TagDelegateAndCastVoteBatch || tag == TagDelegateBonsai {
 		if err := rejectUnknownProtoFields(msg.ProtoReflect()); err != nil {
-			return 0, nil, fmt.Errorf("non-canonical atomic vote message: %w", err)
+			return 0, nil, fmt.Errorf("non-canonical vote message: %w", err)
 		}
 		canonical, err := (proto.MarshalOptions{Deterministic: true}).Marshal(msg)
 		if err != nil {
-			return 0, nil, fmt.Errorf("canonical protobuf marshal failed for atomic vote message: %w", err)
+			return 0, nil, fmt.Errorf("canonical protobuf marshal failed for vote message: %w", err)
 		}
 		if !bytes.Equal(body, canonical) {
-			return 0, nil, fmt.Errorf("non-canonical atomic vote message protobuf encoding")
+			return 0, nil, fmt.Errorf("non-canonical vote message protobuf encoding")
 		}
 	}
 

@@ -20,6 +20,7 @@ zakura = [
     "voting-circuits/default",
     "imt-tree/zakura",
     "vote-commitment-tree/zakura",
+    "dep:bonsai-vote-circuit",
 ]
 
 [dependencies]
@@ -32,6 +33,7 @@ nonempty = "0.11"
 zcash_protocol = "0.10"
 hex = "0.4"
 blake2b_simd = "1"
+bonsai-vote-circuit = { git = "https://github.com/valargroup/voting-circuits", rev = "477b0d1e075f5e448650bdeae37daa0d83dda8d1", optional = true }
 
 [dev-dependencies]
 base64 = "0.22"

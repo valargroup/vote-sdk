@@ -73,6 +73,10 @@ var (
 	// returns it: CheckTx, proposal validation, and block execution do not see
 	// the client's fingerprint and are unaffected by it.
 	ErrClientCircuitKeyMismatch = errors.Register(ModuleName, 50, "client delegation circuit key does not match this chain")
+
+	// ErrWrongDelegationKind reports a delegation of a kind the round does not take: Bonsai in
+	// a round without an address list, or Ironwood in a round with one.
+	ErrWrongDelegationKind = errors.Register(ModuleName, 51, "round does not accept this kind of delegation")
 )
 
 // CommitmentRootUnavailableError identifies a reveal-share anchor whose

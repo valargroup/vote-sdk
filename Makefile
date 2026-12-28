@@ -18,7 +18,7 @@ LDFLAGS := -X $(VERSION_PKG).Name=shielded-vote \
            -X $(VERSION_PKG).Commit=$(COMMIT) \
            -X "$(VERSION_PKG).BuildTags=$(BUILD_TAGS_LIST)"
 
-.PHONY: install install-ffi init init-multi init-benchmark start start-multi clean clean-all build build-ffi build-create-val-tx install-create-val-tx build-voting-config install-voting-config test-voting-config fmt lint test test-unit test-integration test-helper ceremony test-api test-api-restart test-api-reinit test-e2e test-ceremony-e2e fixtures-ts circuits fixtures test-halo2 test-halo2-ante test-redpallas test-redpallas-ante test-all-ffi caddy docker-build docker-testnet docker-testnet-down ui-build start-admin
+.PHONY: install install-ffi init init-multi init-benchmark start start-multi clean clean-all build build-ffi build-create-val-tx install-create-val-tx build-voting-config install-voting-config test-voting-config fmt lint test test-unit test-integration test-helper ceremony test-api test-api-restart test-api-reinit test-e2e test-ceremony-e2e fixtures-bonsai fixtures-ts circuits fixtures test-halo2 test-halo2-ante test-redpallas test-redpallas-ante test-all-ffi caddy docker-build docker-testnet docker-testnet-down ui-build start-admin
 
 ## install: Build and install the svoted binary to $GOPATH/bin
 install:
@@ -138,6 +138,10 @@ test-api-restart: init test-api
 ## test-api-reinit: init + fixtures only (no test-api)
 test-api-reinit: init fixtures
 
+## fixtures-bonsai: Regenerate the Bonsai delegation proofs for the Go tests
+fixtures-bonsai:
+	cargo run --release --locked --manifest-path e2e-tests/bonsai-prover/Cargo.toml -- fixtures ffi/zkp/testdata
+
 ## fixtures-ts: Copy Halo2 proof fixtures into TS test directory (requires: make fixtures)
 fixtures-ts: fixtures
 	mkdir -p tests/api/fixtures
@@ -179,6 +183,7 @@ test-redpallas-ante: circuits
 ## test-all-ffi: Run all FFI-backed tests (Halo2 + RedPallas) (requires circuits)
 test-all-ffi: circuits
 	go test -tags "halo2 redpallas" -count=1 -v ./ffi/zkp/halo2/... ./ffi/redpallas/... ./ffi/tx1/... ./x/vote/ante/...
+	go test -tags "halo2 redpallas" -count=1 -v ./app -run TestBonsai
 
 # ---------------------------------------------------------------------------
 # Deployment targets

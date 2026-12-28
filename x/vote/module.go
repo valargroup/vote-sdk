@@ -52,6 +52,7 @@ func init() {
 		appmodule.Provide(
 			ProvideModule,
 			ProvideDelegateVoteSigner,
+			ProvideDelegateBonsaiSigner,
 			ProvideCastVoteSigner,
 			ProvideCastVoteBatchSigner,
 			ProvideDelegateAndCastVoteBatchSigner,
@@ -138,6 +139,13 @@ func createValidatorWithPallasKeySignerFn(msg proto.Message) ([][]byte, error) {
 func ProvideDelegateVoteSigner() signing.CustomGetSigner {
 	return signing.CustomGetSigner{
 		MsgType: protoreflect.FullName("svote.v1.MsgDelegateVote"),
+		Fn:      noopSignerFn,
+	}
+}
+
+func ProvideDelegateBonsaiSigner() signing.CustomGetSigner {
+	return signing.CustomGetSigner{
+		MsgType: protoreflect.FullName("svote.v1.MsgDelegateBonsai"),
 		Fn:      noopSignerFn,
 	}
 }

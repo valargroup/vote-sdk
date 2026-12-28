@@ -459,6 +459,8 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
   let description = "";
   let title = "";
   let discussionURL = "";
+  let addressListRoot = "";
+  let addressListSize = "0";
   while (!reader.eof()) {
     const field = reader.readField();
     if (!field) break;
@@ -507,6 +509,14 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
         expectWire(field, 2, "discussion_url");
         discussionURL = reader.readString();
         break;
+      case 12:
+        expectWire(field, 2, "address_list_root");
+        addressListRoot = bytesToHex(reader.readBytes());
+        break;
+      case 13:
+        expectWire(field, 0, "address_list_size");
+        addressListSize = reader.readUint64();
+        break;
       default:
         reader.skip(field.wireType);
     }
@@ -524,6 +534,12 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
       detail("Snapshot blockhash", snapshotBlockhash, true),
       detail("Nullifier IMT root", nullifierImtRoot, true),
       detail("NC root", ncRoot, true),
+      ...(addressListRoot
+        ? [
+            detail("Bonsai address list root", addressListRoot, true),
+            detail("Bonsai address list size", addressListSize),
+          ]
+        : []),
     ],
     value: {
       creator,
@@ -548,6 +564,9 @@ function decodeCreateVotingSession(bytes: Uint8Array): DecodedCoordinatorActionP
       snapshot_blockhash: snapshotBlockhash,
       nullifier_imt_root: nullifierImtRoot,
       nc_root: ncRoot,
+      ...(addressListRoot
+        ? { address_list_root: addressListRoot, address_list_size: addressListSize }
+        : {}),
     },
   };
 }

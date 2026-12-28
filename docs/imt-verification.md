@@ -25,7 +25,7 @@ To inspect a specific round, replace `--latest` with its full hex ID. The defaul
 is the greatest `created_at_height` among all registered rounds, including
 pending rounds without an EA key. Ties require an explicit ID. The command
 checks the node's chain ID and sync status, pins the query height, and recomputes
-the round ID using `ffi/roundid.DeriveRoundID`. A mismatch exits nonzero.
+the round ID using `ffi/roundid.ForSession`. A mismatch exits nonzero.
 
 The JSON result includes the on-chain and computed round IDs, snapshot height
 and hash, IMT root, and other round identity inputs. This command checks the

@@ -134,6 +134,8 @@ func voteMessageType(msg types.VoteMessage) string {
 		return "create_voting_session"
 	case *types.MsgDelegateVote:
 		return "delegate_vote"
+	case *types.MsgDelegateBonsai:
+		return "delegate_bonsai"
 	case *types.MsgCastVote:
 		return "cast_vote"
 	case *types.MsgCastVoteBatch:

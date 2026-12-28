@@ -19,6 +19,9 @@ export function IMTVerificationAcknowledgment({ rounds, chainId, network, checke
           <p className="font-mono break-all text-text-secondary">Round: {round.roundId}</p>
           <p className="text-text-muted">Zcash snapshot: {round.snapshotHeight || "unavailable"}</p>
           <p className="font-mono break-all text-text-secondary">IMT root: {round.circuitRoot || "unavailable"}</p>
+          {round.addressListRoot && <p className="font-mono break-all text-warning">
+            Bonsai address list: {round.addressListRoot} ({round.addressListSize} entries). Check it separately: the instructions below do not cover it.
+          </p>}
           <CopyButton value={imtVerificationPrompt(round.roundId, chainId, network)} label="Copy AI prompt" />
         </div>
       ))}

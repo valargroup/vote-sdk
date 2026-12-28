@@ -40,7 +40,7 @@ func TestCheckRoundIdentityUsesCreationHeight(t *testing.T) {
 	id, err := roundid.DeriveRoundID(round.CreatedAtHeight, round.SnapshotBlockhash, round.ProposalsHash, round.VoteEndTime, round.NullifierImtRoot, round.NcRoot)
 	require.NoError(t, err)
 	round.VoteRoundId = id[:]
-	report, err := checkRoundIdentity(round)
+	report, err := checkRoundIdentity("svote-test", round)
 	require.NoError(t, err)
 	require.True(t, report.RoundIDMatches)
 	// No EA key or attestation is necessary, but every committed field matters.
@@ -54,12 +54,12 @@ func TestCheckRoundIdentityUsesCreationHeight(t *testing.T) {
 	} {
 		changed := proto.Clone(round).(*types.VoteRound)
 		mutate(changed)
-		report, err := checkRoundIdentity(changed)
+		report, err := checkRoundIdentity("svote-test", changed)
 		require.NoError(t, err)
 		require.False(t, report.RoundIDMatches)
 	}
 	round.NullifierImtRoot = bytes.Repeat([]byte{255}, 32)
-	_, err = checkRoundIdentity(round)
+	_, err = checkRoundIdentity("svote-test", round)
 	require.Error(t, err)
 }
 
@@ -152,4 +152,27 @@ func TestVerifyRoundCommand(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCheckRoundIdentityCoversAddressListAndChain(t *testing.T) {
+	round := &types.VoteRound{
+		CreatedAtHeight: 123, SnapshotHeight: 3711364, VoteEndTime: 2000000000,
+		SnapshotBlockhash: bytes.Repeat([]byte{2}, 32), ProposalsHash: bytes.Repeat([]byte{3}, 32),
+		NullifierImtRoot: append([]byte{4}, make([]byte, 31)...), NcRoot: append([]byte{5}, make([]byte, 31)...),
+		AddressListRoot: append([]byte{6}, make([]byte, 31)...),
+	}
+	id, err := roundid.ForSession("svote-test", round.CreatedAtHeight, round)
+	require.NoError(t, err)
+	round.VoteRoundId = id[:]
+	report, err := checkRoundIdentity("svote-test", round)
+	require.NoError(t, err)
+	require.True(t, report.RoundIDMatches)
+
+	report, err = checkRoundIdentity("svote-other", round)
+	require.NoError(t, err)
+	require.False(t, report.RoundIDMatches)
+	round.AddressListRoot[0] ^= 1
+	report, err = checkRoundIdentity("svote-test", round)
+	require.NoError(t, err)
+	require.False(t, report.RoundIDMatches)
 }
