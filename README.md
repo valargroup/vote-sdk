@@ -62,7 +62,8 @@ make start
 The circuit crate defaults to the Zakura cryptography backend, and the Make,
 mise, Docker, and release builds select it explicitly. Pass
 `--no-default-features --features upstream` for an upstream Zcash build. The
-E2E workspace deliberately selects the upstream backend.
+E2E workspace deliberately selects the upstream backend. Bonsai delegation proofs
+need the Zakura backend: the upstream build refuses them.
 
 ### Consensus timing defaults
 
@@ -249,6 +250,7 @@ Each custom transaction is a 1-byte tag followed by a protobuf-encoded message b
 | Tag    | Message                      | Category                | Auth mechanism          |
 | ------ | ---------------------------- | ----------------------- | ----------------------- |
 | `0x02` | `MsgDelegateVote`            | Voting round            | ZKP #1 + RedPallas      |
+| `0x09` | `MsgDelegateBonsai`          | Voting round            | Bonsai delegation proof |
 | `0x03` | `MsgCastVote`                | Voting round            | ZKP #2 + RedPallas      |
 | `0x04` | `MsgRevealShare`             | Voting round            | ZKP #3                  |
 | `0x05` | `MsgSubmitTally`             | Voting round (injected) | Proposer identity check |
@@ -392,6 +394,7 @@ Vote-round messages use the custom wire format and are submitted as JSON POST re
 | Method | Path                              | Description                        |
 | ------ | --------------------------------- | ---------------------------------- |
 | POST   | `/shielded-vote/v1/delegate-vote` | Submit a delegation proof (ZKP #1) |
+| POST   | `/shielded-vote/v1/delegate-bonsai` | Submit a Bonsai delegation proof |
 | POST   | `/shielded-vote/v1/cast-vote`     | Cast an encrypted vote (ZKP #2)    |
 | POST   | `/shielded-vote/v1/cast-vote-batch` | Atomically cast ordered encrypted votes (ZKP #2) |
 | POST   | `/shielded-vote/v1/reveal-share`  | Reveal an encrypted share (ZKP #3) |

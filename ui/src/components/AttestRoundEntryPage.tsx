@@ -38,6 +38,8 @@ interface RoundOption {
   snapshotHeight?: string;
   snapshotBlockhash?: string;
   circuitRoot: string;
+  addressListRoot: string;
+  addressListSize?: number | string;
 }
 
 interface DerivedPublicKeyInfo {
@@ -116,7 +118,7 @@ export function AttestRoundEntryPage() {
     () => rounds.find((round) => round.roundIdHex === roundId) ?? null,
     [roundId, rounds]
   );
-  const selectedRoundKey = JSON.stringify([chainId, chainApi.getApiBase(), zcashNetwork, wallet.address, wallet.chainId, roundId, eaPK, selectedRound?.snapshotHeight, selectedRound?.snapshotBlockhash, selectedRound?.circuitRoot]);
+  const selectedRoundKey = JSON.stringify([chainId, chainApi.getApiBase(), zcashNetwork, wallet.address, wallet.chainId, roundId, eaPK, selectedRound?.snapshotHeight, selectedRound?.snapshotBlockhash, selectedRound?.circuitRoot, selectedRound?.addressListRoot, selectedRound?.addressListSize]);
   const acknowledgment = useIMTAcknowledgment(selectedRoundKey);
   const selectedRoundIsActive = selectedRound?.isActive ?? false;
   const selectedRoundIsLatest =
@@ -153,6 +155,8 @@ export function AttestRoundEntryPage() {
             snapshotHeight: round.snapshot_height,
             snapshotBlockhash: round.snapshot_blockhash,
             circuitRoot: rootHex(round.nullifier_imt_root),
+            addressListRoot: rootHex(round.address_list_root),
+            addressListSize: round.address_list_size,
           };
         })
         .filter((round): round is RoundOption => round !== null);
@@ -763,7 +767,7 @@ export function AttestRoundEntryPage() {
           </div>
 
           {selectedRound && <IMTVerificationAcknowledgment
-            rounds={[{ roundId, snapshotHeight: selectedRound.snapshotHeight, circuitRoot: selectedRound.circuitRoot }]}
+            rounds={[{ roundId, snapshotHeight: selectedRound.snapshotHeight, circuitRoot: selectedRound.circuitRoot, addressListRoot: selectedRound.addressListRoot, addressListSize: selectedRound.addressListSize }]}
             chainId={chainId || ""} network={zcashNetwork} disabledReason={chainError}
             checked={acknowledgment.checked} onChange={acknowledgment.setChecked}
           />}

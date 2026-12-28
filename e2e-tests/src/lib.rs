@@ -5,6 +5,7 @@
 //! fixture files.
 
 pub mod api;
+pub mod bonsai;
 pub mod ecies;
 pub mod elgamal;
 pub mod metrics;

@@ -9,6 +9,7 @@
 //! Includes the toy circuit for pipeline validation, and the real
 //! delegation circuit (ZKP #1) for production proof verification.
 
+pub mod bonsai;
 pub mod ffi;
 pub mod nc_root;
 mod proof;

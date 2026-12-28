@@ -76,6 +76,9 @@ message VoteRound {
 
   string discussion_url = 29; // Overall forum discussion link for the vote round
   uint64 created_at_time = 30; // Unix seconds when this round was registered on-chain
+
+  bytes address_list_root = 31; // Root of the Bonsai address list; empty for a round without Bonsai voting
+  uint64 address_list_size = 32; // Entries on the address list; zero without one
 }
 
 // CoordinatorActionStatus is the lifecycle of a proposed coordinator action.

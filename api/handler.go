@@ -147,6 +147,7 @@ func (s CryptoReadinessStatus) ready() bool {
 // RegisterTxRoutes registers vote transaction submission endpoints on the router.
 //
 //	POST /shielded-vote/v1/delegate-vote          → MsgDelegateVote
+//	POST /shielded-vote/v1/delegate-bonsai        → MsgDelegateBonsai
 //	POST /shielded-vote/v1/cast-vote              → MsgCastVote
 //	POST /shielded-vote/v1/cast-vote-batch        → MsgCastVoteBatch
 //	POST /shielded-vote/v1/delegate-and-cast-vote-batch → MsgDelegateAndCastVoteBatch
@@ -167,6 +168,7 @@ func (s CryptoReadinessStatus) ready() bool {
 func (h *Handler) RegisterTxRoutes(router *mux.Router) {
 	trace := sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle
 	router.Handle("/shielded-vote/v1/delegate-vote", trace(http.HandlerFunc(h.handleDelegateVote))).Methods("POST")
+	router.Handle("/shielded-vote/v1/delegate-bonsai", trace(http.HandlerFunc(h.handleDelegateBonsai))).Methods("POST")
 	router.Handle("/shielded-vote/v1/cast-vote", trace(http.HandlerFunc(h.handleCastVote))).Methods("POST")
 	router.Handle("/shielded-vote/v1/cast-vote-batch", trace(http.HandlerFunc(h.handleCastVoteBatch))).Methods("POST")
 	router.Handle("/shielded-vote/v1/delegate-and-cast-vote-batch", trace(http.HandlerFunc(h.handleDelegateAndCastVoteBatch))).Methods("POST")
@@ -193,6 +195,17 @@ func (h *Handler) handleDelegateVote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.broadcastVoteTx(r.Context(), w, msg, clientKey)
+}
+
+func (h *Handler) handleDelegateBonsai(w http.ResponseWriter, r *http.Request) {
+	if !h.ensureCryptoReady(w) {
+		return
+	}
+	msg := &types.MsgDelegateBonsai{}
+	if !h.decodeAndValidateCanonicalJSON(w, r, msg) {
+		return
+	}
+	h.broadcastVoteTx(r.Context(), w, msg, clientDelegationKeyNotApplicable)
 }
 
 func (h *Handler) handleCastVote(w http.ResponseWriter, r *http.Request) {

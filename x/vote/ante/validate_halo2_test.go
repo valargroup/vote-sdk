@@ -103,6 +103,10 @@ func (toyAsDelegationVerifier) VerifyDelegation(proof []byte, inputs zkp.Delegat
 	return halo2.VerifyToyProof(proof, inputs.VanCmx)
 }
 
+func (toyAsDelegationVerifier) VerifyBonsaiDelegation(proof []byte, inputs zkp.BonsaiDelegationInputs) error {
+	return halo2.VerifyBonsaiDelegationProof(proof, inputs)
+}
+
 func (toyAsDelegationVerifier) VerifyVoteCommitment(proof []byte, _ zkp.VoteCommitmentInputs) error {
 	return nil
 }

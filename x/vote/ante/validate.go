@@ -8,6 +8,7 @@
 // Validation order:
 //  1. Basic field validation (stateless)
 //  2. Vote round existence and liveness check (stateful, KV read)
+//     and, for delegations, whether the round takes that kind
 //  3. Cast proposal existence check (stateful, KV read) — runs even on RecheckTx
 //  4. Nullifier uniqueness check (stateful, KV read) — runs even on RecheckTx
 //  5. RedPallas signature verification — skipped on RecheckTx
@@ -90,6 +91,19 @@ func ValidateVoteTx(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper
 		return err
 	}
 
+	// Refuse delegations the round does not take before paying for their proofs.
+	if err := observation.observe("delegation_kind", func() error {
+		switch msg.(type) {
+		case *types.MsgDelegateVote, *types.MsgDelegateAndCastVoteBatch:
+			return k.ValidateIronwoodDelegation(k.OpenKVStore(ctx), msg.GetVoteRoundId())
+		case *types.MsgDelegateBonsai:
+			return k.ValidateBonsaiDelegation(k.OpenKVStore(ctx), msg.GetVoteRoundId())
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
 	// 3. Reject nonexistent cast proposals before paying for any signatures or
 	// proofs. Late rejection in the message server leaves authorization unspent
 	// and lets fresh signatures repeatedly admit the same proofs to the mempool.
@@ -153,6 +167,9 @@ func verifyProofs(ctx context.Context, msg types.VoteMessage, k *keeper.Keeper, 
 
 	case *types.MsgDelegateVote:
 		return verifyDelegation(ctx, m, k, opts, observation)
+
+	case *types.MsgDelegateBonsai:
+		return verifyBonsaiDelegation(ctx, m, k, opts, observation)
 
 	case *types.MsgCastVote:
 		return verifyCastVote(ctx, m, k, opts, observation)
@@ -314,6 +331,31 @@ func verifyDelegation(ctx context.Context, msg *types.MsgDelegateVote, k *keeper
 		return fmt.Errorf("%w: delegation: %v", types.ErrInvalidProof, err)
 	}
 
+	return nil
+}
+
+// verifyBonsaiDelegation verifies the proof of a MsgDelegateBonsai against the address list
+// root stored in the round. The message carries no signature: the proof commits to its tag.
+func verifyBonsaiDelegation(ctx context.Context, msg *types.MsgDelegateBonsai, k *keeper.Keeper, opts ValidateOpts, observation *verificationObservation) error {
+	var round *types.VoteRound
+	if err := observation.observe("round_lookup", func() error {
+		var err error
+		round, err = k.GetVoteRound(k.OpenKVStore(ctx), msg.VoteRoundId)
+		return err
+	}); err != nil {
+		return fmt.Errorf("failed to look up round for ZKP inputs: %w", err)
+	}
+	if err := observation.observe("delegation_proof", func() error {
+		return opts.ZKPVerifier.VerifyBonsaiDelegation(msg.Proof, zkp.BonsaiDelegationInputs{
+			VoteRoundId:     msg.VoteRoundId,
+			AddressListRoot: round.AddressListRoot,
+			BonsaiNullifier: msg.BonsaiNullifier,
+			VanCmx:          msg.VanCmx,
+			MessageTag:      types.ComputeBonsaiDelegationTag(msg),
+		})
+	}); err != nil {
+		return fmt.Errorf("%w: bonsai delegation: %v", types.ErrInvalidProof, err)
+	}
 	return nil
 }
 

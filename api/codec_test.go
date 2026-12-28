@@ -17,6 +17,7 @@ func TestIsVoteTag(t *testing.T) {
 	require.True(t, IsVoteTag(TagSubmitTally))
 	require.True(t, IsVoteTag(TagCastVoteBatch))
 	require.True(t, IsVoteTag(TagDelegateAndCastVoteBatch))
+	require.True(t, IsVoteTag(TagDelegateBonsai))
 	require.True(t, IsCustomTag(TagCastVoteBatch))
 	require.False(t, IsVoteTag(0x00))
 	require.False(t, IsVoteTag(0x01)) // MsgCreateVotingSession — standard Cosmos Tx
@@ -312,7 +313,7 @@ func TestDecodeVoteTx_InvalidTag(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "invalid vote tx tag")
 
-	_, _, err = DecodeVoteTx([]byte{0x09, 0x00})
+	_, _, err = DecodeVoteTx([]byte{0x0b, 0x00})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "invalid vote tx tag")
 }

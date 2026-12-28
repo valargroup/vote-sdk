@@ -333,6 +333,8 @@ export interface ChainRound {
   snapshot_blockhash?: string; // base64
   nullifier_imt_root?: string; // base64, depth-29 circuit root
   nc_root?: string; // base64
+  address_list_root?: string; // base64, only in a Bonsai round
+  address_list_size?: number | string;
   vote_end_time?: string;
   creator?: string;
   status?: string | number;

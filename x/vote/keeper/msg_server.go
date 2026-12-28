@@ -42,7 +42,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 	// Derive vote_round_id deterministically from the creation height and setup
 	// fields. Using the creation height allows the same vote metadata to be
 	// retried after a failed ceremony without colliding with the expired round.
-	roundID, err := deriveRoundID(msg, createdAtHeight)
+	roundID, err := deriveRoundID(ctx.ChainID(), msg, createdAtHeight)
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +96,7 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		"round_id", hex.EncodeToString(roundID),
 		types.SessionKeyNullifierImtRoot, hex.EncodeToString(msg.NullifierImtRoot),
 		types.SessionKeyNcRoot, hex.EncodeToString(msg.NcRoot),
+		types.SessionKeyAddressListRoot, hex.EncodeToString(msg.AddressListRoot),
 		"ceremony_validators", len(eligible),
 	)
 	round := &types.VoteRound{
@@ -115,6 +116,8 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 		CreatedAtTime:   uint64(ctx.BlockTime().Unix()),
 		Title:           msg.Title,
 		DiscussionUrl:   msg.DiscussionUrl,
+		AddressListRoot: msg.AddressListRoot,
+		AddressListSize: msg.AddressListSize,
 		// Per-round ceremony fields.
 		CeremonyStatus:       types.CeremonyStatus_CEREMONY_STATUS_REGISTERING,
 		CeremonyValidators:   ceremonyValidators,
@@ -144,6 +147,10 @@ func (ms msgServer) executeCreateVotingSession(goCtx context.Context, msg *types
 func (ms msgServer) DelegateVote(goCtx context.Context, msg *types.MsgDelegateVote) (*types.MsgDelegateVoteResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	kvStore := ms.k.OpenKVStore(ctx)
+
+	if err := ms.k.ValidateIronwoodDelegation(kvStore, msg.VoteRoundId); err != nil {
+		return nil, err
+	}
 
 	// Record each governance nullifier (scoped to gov type + round).
 	for _, nf := range msg.GovNullifiers {
@@ -297,6 +304,9 @@ func (ms msgServer) DelegateAndCastVoteBatch(goCtx context.Context, msg *types.M
 
 	// Complete every fallible semantic check before mutating either nullifier
 	// set or the commitment tree.
+	if err := ms.k.ValidateIronwoodDelegation(kvStore, roundID); err != nil {
+		return nil, err
+	}
 	for _, vote := range msg.Batch.Votes {
 		if err := ms.k.ValidateProposalId(kvStore, roundID, vote.ProposalId); err != nil {
 			return nil, err
@@ -397,16 +407,10 @@ func (ms msgServer) executeUpdateVoteManagers(goCtx context.Context, msg *types.
 
 // deriveRoundID computes a deterministic vote_round_id from the creation
 // height and setup fields via Poseidon hash (FFI call to Rust). The output is a
-// canonical 32-byte Pallas Fp element.
-func deriveRoundID(msg *types.MsgCreateVotingSession, createdAtHeight uint64) ([]byte, error) {
-	rid, err := roundid.DeriveRoundID(
-		createdAtHeight,
-		msg.SnapshotBlockhash,
-		msg.ProposalsHash,
-		msg.VoteEndTime,
-		msg.NullifierImtRoot,
-		msg.NcRoot,
-	)
+// canonical 32-byte Pallas Fp element. With a Bonsai address list, the ID also
+// commits to the list and to the chain ID.
+func deriveRoundID(chainID string, msg *types.MsgCreateVotingSession, createdAtHeight uint64) ([]byte, error) {
+	rid, err := roundid.ForSession(chainID, createdAtHeight, msg)
 	if err != nil {
 		return nil, err
 	}

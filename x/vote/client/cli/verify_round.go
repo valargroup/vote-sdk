@@ -79,7 +79,7 @@ func CmdVerifyRound() *cobra.Command {
 					return fmt.Errorf("requested round was not returned")
 				}
 			}
-			report, err := checkRoundIdentity(round)
+			report, err := checkRoundIdentity(expectedChain, round)
 			if err != nil {
 				return err
 			}
@@ -120,6 +120,8 @@ type roundIdentityReport struct {
 	SnapshotBlockhash string `json:"snapshot_blockhash"`
 	ProposalsHash     string `json:"proposals_hash"`
 	VoteEndTime       uint64 `json:"vote_end_time"`
+	AddressListRoot   string `json:"address_list_root,omitempty"`
+	AddressListSize   uint64 `json:"address_list_size,omitempty"`
 	NullifierIMTRoot  string `json:"nullifier_imt_root"`
 	NCRoot            string `json:"nc_root"`
 }
@@ -150,11 +152,11 @@ func latestVerificationRound(rounds []*types.VoteRound) (*types.VoteRound, error
 	return latest, nil
 }
 
-func checkRoundIdentity(round *types.VoteRound) (*roundIdentityReport, error) {
+func checkRoundIdentity(chainID string, round *types.VoteRound) (*roundIdentityReport, error) {
 	if round == nil || len(round.VoteRoundId) != 32 || round.CreatedAtHeight == 0 || round.SnapshotHeight == 0 {
 		return nil, fmt.Errorf("round is missing its identity or heights")
 	}
-	id, err := roundid.DeriveRoundID(round.CreatedAtHeight, round.SnapshotBlockhash, round.ProposalsHash, round.VoteEndTime, round.NullifierImtRoot, round.NcRoot)
+	id, err := roundid.ForSession(chainID, round.CreatedAtHeight, round)
 	if err != nil {
 		return nil, fmt.Errorf("derive round ID: %w", err)
 	}
@@ -164,5 +166,6 @@ func checkRoundIdentity(round *types.VoteRound) (*roundIdentityReport, error) {
 		SnapshotHeight: round.SnapshotHeight, SnapshotBlockhash: hex.EncodeToString(round.SnapshotBlockhash),
 		ProposalsHash: hex.EncodeToString(round.ProposalsHash), VoteEndTime: round.VoteEndTime,
 		NullifierIMTRoot: hex.EncodeToString(round.NullifierImtRoot), NCRoot: hex.EncodeToString(round.NcRoot),
+		AddressListRoot: hex.EncodeToString(round.AddressListRoot), AddressListSize: round.AddressListSize,
 	}, nil
 }

@@ -42,6 +42,15 @@ func (msg *MsgCreateVotingSession) ValidateBasic() error {
 	if len(msg.NcRoot) != 32 {
 		return fmt.Errorf("%w: nc_root must be 32 bytes, got %d", ErrInvalidField, len(msg.NcRoot))
 	}
+	if n := len(msg.AddressListRoot); n != 0 && n != 32 {
+		return fmt.Errorf("%w: address_list_root must be empty or 32 bytes, got %d", ErrInvalidField, n)
+	}
+	if (len(msg.AddressListRoot) == 0) != (msg.AddressListSize == 0) {
+		return fmt.Errorf("%w: address_list_root and address_list_size must be set together", ErrInvalidField)
+	}
+	if msg.AddressListSize > MaxAddressListSize {
+		return fmt.Errorf("%w: address_list_size cannot exceed %d, got %d", ErrInvalidField, MaxAddressListSize, msg.AddressListSize)
+	}
 	if len(msg.Proposals) == 0 || len(msg.Proposals) > MaxProposals {
 		return fmt.Errorf("%w: proposals count must be between 1 and %d, got %d", ErrInvalidField, MaxProposals, len(msg.Proposals))
 	}

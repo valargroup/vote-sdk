@@ -69,10 +69,10 @@ func TestValidateGenesisState_DuplicateRoundID(t *testing.T) {
 
 func TestValidateGenesisState_NullifierTypeTooHigh(t *testing.T) {
 	gs := validGenesis()
-	gs.Nullifiers[0].NullifierType = 3
+	gs.Nullifiers[0].NullifierType = 4
 	err := types.ValidateGenesisState(gs)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "nullifiers[0].nullifier_type is 3")
+	require.Contains(t, err.Error(), "nullifiers[0].nullifier_type is 4")
 }
 
 func TestValidateGenesisState_NullifierRoundIDBadLength(t *testing.T) {

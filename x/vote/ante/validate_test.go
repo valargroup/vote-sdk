@@ -94,6 +94,10 @@ func (errZKPVerifier) VerifyDelegation(_ []byte, _ zkp.DelegationInputs) error {
 	return fmt.Errorf("mock: delegation proof verification failed")
 }
 
+func (errZKPVerifier) VerifyBonsaiDelegation(_ []byte, _ zkp.BonsaiDelegationInputs) error {
+	return fmt.Errorf("mock: bonsai delegation proof verification failed")
+}
+
 func (errZKPVerifier) VerifyVoteCommitment(_ []byte, _ zkp.VoteCommitmentInputs) error {
 	return fmt.Errorf("mock: vote commitment proof verification failed")
 }
@@ -110,6 +114,10 @@ type spyZKPVerifier struct {
 
 func (s *spyZKPVerifier) VerifyDelegation(_ []byte, inputs zkp.DelegationInputs) error {
 	s.capturedDelegationInputs = &inputs
+	return nil
+}
+
+func (s *spyZKPVerifier) VerifyBonsaiDelegation(_ []byte, _ zkp.BonsaiDelegationInputs) error {
 	return nil
 }
 

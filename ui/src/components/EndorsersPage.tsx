@@ -351,9 +351,9 @@ function EndorseRoundAction({ wallet, round, endorserID, endorserAddress, chainI
 }) {
   const roundId = round.vote_round_id ? base64ToHex(round.vote_round_id) : "";
   const chainError = imtVerificationChainError(chainId, wallet.chainId);
-  const acknowledgment = useIMTAcknowledgment(JSON.stringify([endpoint, chainId, wallet.chainId, wallet.address, endorserID, endorserAddress, network, roundId, round.snapshot_height, round.snapshot_blockhash, round.nullifier_imt_root]));
+  const acknowledgment = useIMTAcknowledgment(JSON.stringify([endpoint, chainId, wallet.chainId, wallet.address, endorserID, endorserAddress, network, roundId, round.snapshot_height, round.snapshot_blockhash, round.nullifier_imt_root, round.address_list_root, round.address_list_size]));
   return <div className="max-w-xl space-y-2">
-    <IMTVerificationAcknowledgment rounds={[{ roundId, snapshotHeight: round.snapshot_height, circuitRoot: rootHex(round.nullifier_imt_root) }]}
+    <IMTVerificationAcknowledgment rounds={[{ roundId, snapshotHeight: round.snapshot_height, circuitRoot: rootHex(round.nullifier_imt_root), addressListRoot: rootHex(round.address_list_root), addressListSize: round.address_list_size }]}
       chainId={chainId} network={network} disabledReason={chainError} checked={acknowledgment.checked} onChange={acknowledgment.setChecked} />
     <button disabled={!!chainError || !canEndorse || !roundId || !chainId || busy || !acknowledgment.checked}
       onClick={async () => { try { await onEndorse(acknowledgment.capture(), chainId); } catch (error) { onError(error); } }}

@@ -73,6 +73,12 @@ const MaxVoteOptions = 8
 // ValidateBasic to reject oversized payloads before they reach the FFI.
 const MaxProofSize = 15 * 1024
 
+// MaxBonsaiProofSize bounds a Bonsai delegation proof, which is about 71 KB.
+const MaxBonsaiProofSize = 100 * 1024
+
+// MaxAddressListSize is the capacity of the Bonsai address list tree (depth 28).
+const MaxAddressListSize = 1 << 28
+
 // MaxTreePosition is the largest valid commitment tree leaf index.
 // The tree uses zero-based uint32 leaf addressing (depth-24 Poseidon Merkle tree),
 // so valid positions are 0..2^32-1.
@@ -91,11 +97,12 @@ const MaxEndorserIDLen = 64
 const (
 	SessionKeyNcRoot           = "nc_root"
 	SessionKeyNullifierImtRoot = "nullifier_imt_root"
+	SessionKeyAddressListRoot  = "address_list_root"
 	SessionKeyBlockhash        = "snapshot_blockhash"
 	SessionKeyProposalsHash    = "proposals_hash"
 )
 
-// NullifierType distinguishes the three independent nullifier sets per voting round.
+// NullifierType distinguishes the independent nullifier sets per voting round.
 type NullifierType byte
 
 const (
@@ -105,6 +112,8 @@ const (
 	NullifierTypeVoteAuthorityNote NullifierType = 0x01
 	// NullifierTypeShare identifies share nullifiers recorded by MsgRevealShare.
 	NullifierTypeShare NullifierType = 0x02
+	// NullifierTypeBonsai identifies Bonsai nullifiers recorded by MsgDelegateBonsai.
+	NullifierTypeBonsai NullifierType = 0x03
 )
 
 // KV store key prefixes for the vote module.

@@ -1,0 +1,14 @@
+[package]
+name = "bonsai-prover"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bonsai-vote = { git = "https://github.com/valargroup/voting-circuits", rev = "477b0d1e075f5e448650bdeae37daa0d83dda8d1" }
+bonsai-vote-circuit = { git = "https://github.com/valargroup/voting-circuits", rev = "477b0d1e075f5e448650bdeae37daa0d83dda8d1" }
+blake2b_simd = "1"
+ff = "0.14"
+hex = "0.4"
+
+[workspace]

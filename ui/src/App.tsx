@@ -53,6 +53,7 @@ import {
   type VoteManagerSnapshot,
 } from "./utils/voteManagerRefresh";
 import { parseRoundJson } from "./utils/roundJson";
+import { ballotsToZEC } from "./utils/ballots";
 
 // Matches the iOS voteOptionColor palette in VotingComponents.swift.
 // For 2-option proposals: green, red. For 3+: cycles through 8 colors.
@@ -2954,13 +2955,6 @@ const STATUS_MAP: Record<string | number, { label: string; color: string }> = {
 };
 
 
-const BALLOT_DIVISOR = 12_500_000; // zatoshi per ballot
-function ballotsToZEC(ballots: number): string {
-  const zatoshi = ballots * BALLOT_DIVISOR;
-  const zec = zatoshi / 1e8;
-  return `${zec.toFixed(3)} ZEC`;
-}
-
 function base64ToHex(b64: string): string {
   const bytes = atob(b64);
   return Array.from(bytes, (c) =>
@@ -3844,7 +3838,7 @@ function VoteStatusView({
                                     </span>
                                     <span className="text-[11px] font-mono text-text-primary">
                                       {isFinalized ? (
-                                        <>{ballotsToZEC(value)}</>
+                                        <>{ballotsToZEC(value, round)}</>
                                       ) : (
                                         <>
                                           {shares} share{shares !== 1 ? "s" : ""}
@@ -3871,7 +3865,7 @@ function VoteStatusView({
                           {isFinalized && totalValue !== null && totalValue > 0 ? (
                             <div className="mt-2 pt-2 border-t border-border-subtle">
                               <span className="text-[10px] text-text-muted">
-                                Total: {ballotsToZEC(totalValue)}
+                                Total: {ballotsToZEC(totalValue, round)}
                               </span>
                             </div>
                           ) : totalShares > 0 ? (
