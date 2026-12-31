@@ -33,8 +33,8 @@ func ValidateEffectsFraming(effects []byte) error {
 	if len(effects) != EffectsLen {
 		return fmt.Errorf("tx1 effects must be %d bytes, got %d", EffectsLen, len(effects))
 	}
-	if effects[0] != EffectsVersion && effects[0] != ZeroOutputEffectsVersion {
-		return fmt.Errorf("unsupported tx1 effects version: expected %d or %d, got %d", EffectsVersion, ZeroOutputEffectsVersion, effects[0])
+	if effects[0] != VoteEffectsVersion && effects[0] != EffectsVersion && effects[0] != ZeroOutputEffectsVersion {
+		return fmt.Errorf("unsupported tx1 effects version: expected %d, %d or %d, got %d", VoteEffectsVersion, EffectsVersion, ZeroOutputEffectsVersion, effects[0])
 	}
 	return nil
 }
@@ -66,4 +66,30 @@ func ValidateDelegationBinding(effects, rk, signedNoteNullifier, cmxNew []byte) 
 		return fmt.Errorf("tx1 action must match delegation rk, signed_note_nullifier, and cmx_new")
 	}
 	return nil
+}
+
+// VoteEffectsVersion uses version two effects with a vote-only authorization.
+const VoteEffectsVersion byte = 3
+
+// DelegationMessage selects exactly one signature domain. The device and
+// validator both construct the 112-byte message, never a payment digest alone.
+func DelegationMessage(effects, round, authority []byte) ([]byte, error) {
+	if err := ValidateEffectsFraming(effects); err != nil {
+		return nil, err
+	}
+	if effects[0] != VoteEffectsVersion {
+		return ComputeDelegationSighash(effects)
+	}
+	if len(round) != 32 || len(authority) != 32 {
+		return nil, fmt.Errorf("invalid voting round or authority length")
+	}
+	canonical := bytes.Clone(effects)
+	canonical[0] = EffectsVersion
+	digest, err := ComputeDelegationSighash(canonical)
+	if err != nil {
+		return nil, err
+	}
+	msg := append([]byte("ZcashVoteAuthV1!"), round...)
+	msg = append(msg, authority...)
+	return append(msg, digest...), nil
 }

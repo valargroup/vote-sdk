@@ -54,7 +54,7 @@ func TestValidateEffectsFraming(t *testing.T) {
 	effects[0] = ZeroOutputEffectsVersion
 	require.NoError(t, ValidateEffectsFraming(effects))
 
-	for _, version := range []byte{0, EffectsVersion + 1} {
+	for _, version := range []byte{0, VoteEffectsVersion + 1} {
 		effects[0] = version
 		require.ErrorContains(t, ValidateEffectsFraming(effects), "unsupported tx1 effects version")
 	}

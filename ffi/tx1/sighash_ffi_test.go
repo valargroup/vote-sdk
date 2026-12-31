@@ -3,6 +3,7 @@
 package tx1
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"os"
@@ -35,6 +36,19 @@ func TestComputeDelegationSighashMatchesWalletFixtures(t *testing.T) {
 			actual, err := ComputeDelegationSighash(effects)
 			require.NoError(t, err)
 			require.Equal(t, expected, actual)
+			if effects[0] == EffectsVersion {
+				vote := bytes.Clone(effects)
+				vote[0] = VoteEffectsVersion
+				round, authority := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32)
+				msg, err := DelegationMessage(vote, round, authority)
+				require.NoError(t, err)
+				require.Equal(t, VoteEffectsVersion, vote[0])
+				require.Equal(t, bytes.Join([][]byte{[]byte("ZcashVoteAuthV1!"), round, authority, expected}, nil), msg)
+				_, err = DelegationMessage(vote, round[:31], authority)
+				require.Error(t, err)
+				_, err = DelegationMessage(vote, round, authority[:31])
+				require.Error(t, err)
+			}
 
 			clear(effects[1+64 : 1+96])
 			_, err = ComputeDelegationSighash(effects)

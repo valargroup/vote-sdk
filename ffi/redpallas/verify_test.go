@@ -126,3 +126,19 @@ func TestVerifierInterface(t *testing.T) {
 	err = v.Verify(rk, sighash, wrongSig)
 	require.Error(t, err, "wrong signature should fail via Verifier interface")
 }
+
+// Generated with the Keystone firmware simulator for a switched note.
+// The public fixture contains rk, round, authority, ZIP-244 digest and signature.
+func TestDeviceVoteCannotAuthorizePayment(t *testing.T) {
+	b := mustReadFixture(t, "keystone_vote.bin")
+	require.Len(t, b, 192)
+	rk, digest, sig := b[:32], b[96:128], b[128:]
+	message := append([]byte("ZcashVoteAuthV1!"), b[32:128]...)
+	require.NoError(t, VerifySpendAuthSig(rk, message, sig))
+	require.ErrorContains(t, VerifySpendAuthSig(rk, digest, sig), "verification failed")
+	for _, i := range []int{0, 16, 48, 80} {
+		message[i] ^= 1
+		require.Error(t, VerifySpendAuthSig(rk, message, sig))
+		message[i] ^= 1
+	}
+}

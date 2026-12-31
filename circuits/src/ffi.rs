@@ -255,8 +255,8 @@ pub unsafe extern "C" fn sv_verify_toy_proof(
 /// # Arguments
 /// * `rk_ptr`      - Pointer to the 32-byte randomized verification key.
 /// * `rk_len`      - Length of the rk byte slice (must be 32).
-/// * `sighash_ptr` - Pointer to the 32-byte sighash (message that was signed).
-/// * `sighash_len` - Length of the sighash byte slice (must be 32).
+/// * `sighash_ptr` - Pointer to the 32-byte digest or 112-byte voting message.
+/// * `sighash_len` - Length of the signed message (32 or 112).
 /// * `sig_ptr`     - Pointer to the 64-byte RedPallas signature.
 /// * `sig_len`     - Length of the signature byte slice (must be 64).
 ///
@@ -282,14 +282,17 @@ pub unsafe extern "C" fn sv_verify_redpallas_sig(
         return -1;
     }
     // Validate lengths.
-    if rk_len != 32 || sighash_len != 32 || sig_len != 64 {
+    if rk_len != 32 || !matches!(sighash_len, 32 | 112) || sig_len != 64 {
         return -1;
     }
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // Reconstruct fixed-size arrays from raw pointers.
         let rk_slice = std::slice::from_raw_parts(rk_ptr, 32);
-        let sighash = std::slice::from_raw_parts(sighash_ptr, 32);
+        let sighash = std::slice::from_raw_parts(sighash_ptr, sighash_len);
+        if sighash_len == 112 && !sighash.starts_with(b"ZcashVoteAuthV1!") {
+            return -1;
+        }
         let sig_slice = std::slice::from_raw_parts(sig_ptr, 64);
 
         let mut rk_bytes = [0u8; 32];
