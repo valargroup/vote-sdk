@@ -71,6 +71,18 @@ func ValidateDelegationBinding(effects, rk, signedNoteNullifier, cmxNew []byte) 
 // VoteEffectsVersion uses version two effects with a vote-only authorization.
 const VoteEffectsVersion byte = 3
 
+// validateDigestEffects reserves version three for DelegationMessage. A raw
+// digest alone cannot represent a voting authorization in either build.
+func validateDigestEffects(effects []byte) error {
+	if err := ValidateEffectsFraming(effects); err != nil {
+		return err
+	}
+	if effects[0] == VoteEffectsVersion {
+		return fmt.Errorf("vote-only effects require the round and authority commitment")
+	}
+	return nil
+}
+
 // DelegationMessage selects exactly one signature domain. The device and
 // validator both construct the 112-byte message, never a payment digest alone.
 func DelegationMessage(effects, round, authority []byte) ([]byte, error) {
