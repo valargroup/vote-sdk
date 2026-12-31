@@ -244,6 +244,10 @@ func (mk *mockUpgradeScheduler) ClearUpgradePlan(_ context.Context) error {
 	return nil
 }
 
+func (mk *mockUpgradeScheduler) GetDoneHeight(context.Context, string) (int64, error) {
+	return 0, nil
+}
+
 func (mk *mockUpgradeScheduler) GetUpgradePlan(_ context.Context) (upgradetypes.Plan, error) {
 	if mk.getErr != nil {
 		return upgradetypes.Plan{}, mk.getErr

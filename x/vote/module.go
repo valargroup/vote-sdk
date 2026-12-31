@@ -492,7 +492,14 @@ func (am AppModule) EndBlock(goCtx context.Context) error {
 	blockTime := uint64(ctx.BlockTime().Unix())
 
 	for _, round := range rounds {
-		if round.Status != types.SessionStatus_SESSION_STATUS_ACTIVE || blockTime < round.VoteEndTime {
+		if round.Status != types.SessionStatus_SESSION_STATUS_ACTIVE {
+			continue
+		}
+		end, err := am.keeper.VotingDeadline(ctx, round)
+		if err != nil {
+			return err
+		}
+		if blockTime < end {
 			continue
 		}
 		roundID := round.VoteRoundId

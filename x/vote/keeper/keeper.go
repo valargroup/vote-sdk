@@ -54,6 +54,7 @@ type UpgradeScheduler interface {
 	ScheduleUpgrade(ctx context.Context, plan upgradetypes.Plan) error
 	ClearUpgradePlan(ctx context.Context) error
 	GetUpgradePlan(ctx context.Context) (upgradetypes.Plan, error)
+	GetDoneHeight(ctx context.Context, name string) (int64, error)
 }
 
 // roundTree holds the in-memory ShardTree state for a single voting round.

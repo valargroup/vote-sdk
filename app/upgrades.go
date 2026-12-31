@@ -5,6 +5,8 @@ import (
 
 	upgradetypes "cosmossdk.io/x/upgrade/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
+
+	"github.com/valargroup/vote-sdk/internal/saplingclose"
 )
 
 // RegisterUpgradeHandlers is the single place to register named x/upgrade
@@ -24,6 +26,8 @@ func (app *SvoteApp) RegisterUpgradeHandlers() {
 	app.registerV160Upgrade()
 	app.registerV170Upgrade()
 	app.registerV180Upgrade()
+	// The completed plan itself activates the cutoff. No round data is rewritten.
+	app.registerNoopUpgrade(saplingclose.Plan)
 	app.registerStageVoteFundingMigrationUpgrade()
 	app.registerIsolatedRehearsalUpgrade()
 }

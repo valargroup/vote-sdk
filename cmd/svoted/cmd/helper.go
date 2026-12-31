@@ -21,6 +21,7 @@ import (
 	"github.com/valargroup/vote-sdk/ffi/votecommitment"
 	"github.com/valargroup/vote-sdk/ffi/votetree"
 	"github.com/valargroup/vote-sdk/internal/helper"
+	"github.com/valargroup/vote-sdk/internal/saplingclose"
 	votetypes "github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -104,6 +105,10 @@ func helperPostSetup(
 		}
 		if h == nil {
 			return nil // disabled
+		}
+
+		if treeReader.app.ChainID() == saplingclose.Chain {
+			h.Processor.WatchSaplingClose(treeReader.saplingCloseApplied)
 		}
 
 		// Set helper on the app so RegisterAPIRoutes can register HTTP routes.
@@ -279,6 +284,21 @@ func (r *keeperTreeReader) LeafAt(position uint64) ([]byte, error) {
 	ctx := r.app.NewUncachedContext(false, cmtproto.Header{})
 	kvStore := r.app.VoteKeeper.OpenKVStore(ctx)
 	return kvStore.Get(votetypes.CommitmentLeafKey(r.roundID, position))
+}
+
+// saplingCloseApplied reads a committed height, including immediately after
+// restart. A scheduled or cancelled plan must never move queued shares.
+func (r *keeperTreeReader) saplingCloseApplied() (bool, error) {
+	height := r.app.LastBlockHeight()
+	if height == 0 || r.app.ChainID() != saplingclose.Chain {
+		return false, nil
+	}
+	ctx, err := r.app.CreateQueryContext(height, false)
+	if err != nil {
+		return false, err
+	}
+	done, err := r.app.UpgradeKeeper.GetDoneHeight(ctx, saplingclose.Plan)
+	return done > 0, err
 }
 
 // GetRoundInfo reads a vote round directly from the keeper's KV store and

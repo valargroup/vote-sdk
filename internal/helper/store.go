@@ -20,6 +20,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/valargroup/vote-sdk/internal/saplingclose"
 )
 
 // ErrUnknownRound is returned when a share references a round that does not
@@ -54,6 +56,8 @@ type ShareStore struct {
 	logger            func(msg string, keyvals ...any) // optional error logger
 	logInfo           func(msg string, keyvals ...any) // optional info logger
 	captureErr        func(err error, tags map[string]string)
+
+	saplingClosedEarly bool // guarded by mu
 }
 
 // inFlightShare is the process-local ownership record for a dequeued share.
@@ -473,6 +477,13 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if s.saplingClosedEarly && payload.VoteRoundID == saplingclose.Round {
+		if receivedAt >= saplingclose.Cutoff {
+			return EnqueueConflict, fmt.Errorf("%w: Sapling voting has ended", ErrInvalidSubmitAt)
+		}
+		roundInfo.VoteEndTime = min(roundInfo.VoteEndTime, saplingclose.Cutoff)
+		effectiveSubmitAt = saplingSubmitAt(effectiveSubmitAt, receivedAt)
+	}
 	res, err := s.db.Exec(
 		`INSERT INTO shares
 		 (round_id, share_index, shares_hash, proposal_id, vote_decision,

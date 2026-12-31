@@ -2,11 +2,13 @@ package keeper
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 
 	"cosmossdk.io/core/store"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
+	"github.com/valargroup/vote-sdk/internal/saplingclose"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -333,11 +335,33 @@ func (k *Keeper) ValidateRoundForVoting(ctx context.Context, roundID []byte) err
 	}
 	blockTime := uint64(blockTimeUnix)
 
-	if blockTime >= round.VoteEndTime {
-		return fmt.Errorf("%w: vote_end_time %d <= block_time %d", types.ErrRoundNotActive, round.VoteEndTime, blockTime)
+	end, err := k.VotingDeadline(sdkCtx, round)
+	if err != nil {
+		return err
+	}
+	if blockTime >= end {
+		return fmt.Errorf("%w: vote_end_time %d <= block_time %d", types.ErrRoundNotActive, end, blockTime)
 	}
 
 	return nil
+}
+
+// VotingDeadline is shared by admission and EndBlock. Before the cutoff the
+// result of the expiry check cannot change, so avoid any extra store reads
+// (and gas charges) when replaying blocks before the upgrade.
+func (k *Keeper) VotingDeadline(ctx sdk.Context, round *types.VoteRound) (uint64, error) {
+	if ctx.ChainID() != saplingclose.Chain || ctx.BlockTime().Unix() < int64(saplingclose.Cutoff) ||
+		round.VoteEndTime <= saplingclose.Cutoff || hex.EncodeToString(round.VoteRoundId) != saplingclose.Round {
+		return round.VoteEndTime, nil
+	}
+	height, err := k.upgradeKeeper.GetDoneHeight(ctx, saplingclose.Plan)
+	if err != nil {
+		return 0, fmt.Errorf("read Sapling upgrade height: %w", err)
+	}
+	if height > 0 {
+		return saplingclose.Cutoff, nil
+	}
+	return round.VoteEndTime, nil
 }
 
 // ValidateRoundActive checks that a vote round exists and has not expired.

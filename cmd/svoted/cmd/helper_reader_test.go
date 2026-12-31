@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/valargroup/vote-sdk/internal/helper"
+	"github.com/valargroup/vote-sdk/internal/saplingclose"
 	"github.com/valargroup/vote-sdk/testutil"
 	votetypes "github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -83,4 +84,29 @@ func TestKeeperTreeReaderRequiresClosedStatus(t *testing.T) {
 	closed, err := reader.GetRoundIsClosed(hex.EncodeToString(make([]byte, 32)))
 	require.ErrorIs(t, err, helper.ErrUnknownRound)
 	require.False(t, closed)
+}
+
+func TestSaplingCloseCommittedPlan(t *testing.T) {
+	for _, chain := range []string{"zvote-1", "svote-1"} {
+		t.Run(chain, func(t *testing.T) {
+			ta := testutil.SetupTestAppWithChainID(t, chain)
+			reader := &keeperTreeReader{app: ta.SvoteApp}
+			manager := ta.ValidatorAccAddr()
+			ta.SeedVoteManagers(manager)
+			tx := ta.MustBuildSignedCoordinatorActionTx(manager, &votetypes.MsgScheduleUpgrade{
+				Creator: manager, Name: saplingclose.Plan, Height: ta.Height + 2, Info: "{}",
+			})
+			res := ta.DeliverVoteTx(tx)
+			require.Zero(t, res.Code, res.Log)
+			active, err := reader.saplingCloseApplied()
+			require.NoError(t, err)
+			require.False(t, active)
+			ta.NextBlock()
+			ta.RestartBeforeNextBlock()
+			reader.app = ta.SvoteApp
+			active, err = reader.saplingCloseApplied()
+			require.NoError(t, err)
+			require.Equal(t, chain == "zvote-1", active)
+		})
+	}
 }

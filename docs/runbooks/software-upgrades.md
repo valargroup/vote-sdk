@@ -12,6 +12,29 @@ enabled and checksums required. Pre-staging through `update_chain.sh` removes th
 network dependency at the halt, while the automatic path remains available for
 future checksum-pinned plans.
 
+## Sapling round early close
+
+The optional plan `sapling-early-close-v1` applies only to the production
+`zvote-1` round **Temporarily Disable Sapling Withdrawals**
+(`58b1da994f3d3cf5f45db33e289aac9692191340408eddb15c6dc6710275c104`).
+Pre-stage the binary on validators and helper nodes. Switch at the upgrade
+height only. Cosmos rejects startup with the new handler before the scheduled
+height. Allow enough time after activation to drain pending shares before
+**January 4, 2027 at 18:00 UTC**. Applying the plan after that time would
+immediately end an active vote. Scheduling alone leaves the original deadline in force.
+
+Once the plan commits, check for `applied Sapling helper deadline` on each
+helper and monitor queue counts and committed reveals. Helpers move late
+reveals earlier, reserving 40% of the remaining time for retries up to six
+hours. They continue accepting wallet schedules based on the original
+deadline until the new cutoff. Late submissions can still miss inclusion.
+
+The first block at or after the cutoff rejects further votes and reveals
+and starts tallying. Verify the round status and final results. The API
+must still report `vote_end_time=1799172000` (January 5 at 18:00 UTC)
+because the round ID commits to that value. Wallet countdowns can therefore
+show the old date until clients refresh the status.
+
 ## Preparing v1.7.0
 
 The `v1.7.0` plan activates the DKG constant-term proof requirement. Every

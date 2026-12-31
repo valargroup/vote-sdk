@@ -150,6 +150,7 @@ type Processor struct {
 	isRoundActive     RoundStatusChecker
 	isRoundClosed     RoundClosureChecker
 	isNodeReady       func() bool
+	saplingApplied    func() (bool, error)
 	preProofDedupe    *preProofShareDeduper
 	maintenanceEvery  time.Duration
 	readinessRetry    time.Duration
@@ -292,6 +293,9 @@ func (p *Processor) Run(ctx context.Context) error {
 		// Cleanup can delete queue rows and witness material. Drain workers
 		// before running it so their final state transitions cannot race a purge.
 		if maintenanceDue && active == 0 {
+			if err := p.checkSaplingClose(); err != nil {
+				p.logger.Error("Sapling deadline check failed, retrying at next maintenance", "error", err)
+			}
 			p.cleanupClosedRounds()
 			maintenanceDue = false
 		}
