@@ -38,6 +38,8 @@ var ErrInvalidRoundInfo = errors.New("invalid voting round metadata")
 // worker ownership. Payload data and terminal outcomes are persisted; effective
 // submit_at timestamps control when each share is eligible for proof generation.
 type ShareStore struct {
+	earlyRound        string
+	earlyEnd          uint64
 	db                *sql.DB
 	lockFile          *os.File
 	mu                sync.Mutex
@@ -473,6 +475,9 @@ func (s *ShareStore) Enqueue(payload SharePayload) (EnqueueResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if err := s.adjustArrival(payload.VoteRoundID, &roundInfo, &effectiveSubmitAt, arrival); err != nil {
+		return EnqueueConflict, err
+	}
 	res, err := s.db.Exec(
 		`INSERT INTO shares
 		 (round_id, share_index, shares_hash, proposal_id, vote_decision,

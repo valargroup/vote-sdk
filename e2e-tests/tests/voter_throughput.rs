@@ -338,7 +338,7 @@ fn generate_cast_vote(
         1,
         ea_pk,
         alpha_v,
-        (1u64 << 16) - 1,
+        voting_circuits::MAX_PROPOSAL_AUTHORITY,
         false,
     )
     .expect("cast-vote proof generation failed");
@@ -419,6 +419,56 @@ fn generate_cast_vote(
     }
 }
 
+fn set_rehearsal_ballot(body: &mut serde_json::Value) {
+    use serde::Serialize;
+    use sha2::{Digest, Sha256};
+
+    // Field order is part of the wallet's proposal hash. Serialize the same
+    // typed ballot for the hash and the transaction, before creating the round.
+    #[derive(Serialize)]
+    struct OptionLabel {
+        index: u32,
+        label: &'static str,
+    }
+    #[derive(Serialize)]
+    struct Proposal {
+        id: u32,
+        title: &'static str,
+        description: &'static str,
+        options: [OptionLabel; 2],
+    }
+
+    let proposals = [Proposal {
+        id: 1,
+        title: "Proposal A",
+        description: "First proposal",
+        options: [
+            OptionLabel {
+                index: 0,
+                label: "Support",
+            },
+            OptionLabel {
+                index: 1,
+                label: "Oppose",
+            },
+        ],
+    }];
+    let digest = Sha256::digest(serde_json::to_vec(&proposals).unwrap());
+    body["proposals_hash"] = serde_json::json!(B64.encode(digest));
+    body["proposals"] = serde_json::json!(proposals);
+}
+
+#[test]
+fn rehearsal_ballot_matches_wallet_proposal_hash() {
+    let mut body = serde_json::json!({});
+    set_rehearsal_ballot(&mut body);
+    // Independently computed with the voting UI's JSON.stringify encoding.
+    assert_eq!(
+        body["proposals_hash"],
+        "cf1rxbVFrArr6kr38ImlifA25OsIbhBAvKKe5oulT34="
+    );
+}
+
 #[test]
 #[ignore = "requires running chain + helper server"]
 fn voter_throughput_stress() {
@@ -449,8 +499,18 @@ fn voter_throughput_stress() {
     // -----------------------------------------------------------------------
     eprintln!("\n--- Setup: preparing {count} delegation witnesses ---");
     let delegation_witness_prep_start = Instant::now();
-    let (prepared_bundles, round_fields) =
+    let (prepared_bundles, mut round_fields) =
         prepare_multi_delegation_bundles(count).expect("prepare delegation witnesses");
+    let rehearse = std::env::var("SVOTE_CHAIN_ID").as_deref() == Ok("early-close-regtest-1");
+    if rehearse {
+        assert_eq!(count, 17, "one immediate voter and sixteen delayed voters");
+        round_fields.vote_end_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 86400;
+    }
+    let original_end = round_fields.vote_end_time;
     let delegation_witness_prep_elapsed = delegation_witness_prep_start.elapsed();
     eprintln!(
         "Prepared {count} delegation witnesses in {:.1}s",
@@ -468,6 +528,11 @@ fn voter_throughput_stress() {
 
     let (mut body, _, _) =
         create_voting_session_payload(&vote_manager_address, 600, Some(round_fields));
+    if rehearse {
+        body["title"] = serde_json::json!("Regtest early closure");
+        body["description"] = serde_json::json!("Verify delivery of scheduled shares.");
+        set_rehearsal_ballot(&mut body);
+    }
     body = coordinator_action_proposal_payload(
         &vote_manager_address,
         body,
@@ -657,6 +722,9 @@ fn voter_throughput_stress() {
         1, // sequential: deterministic tree ordering for position computation
     );
     let cast_ok = cast_result.succeeded;
+    if rehearse {
+        assert_eq!(cast_ok, count, "every fixture vote must be accepted");
+    }
     let phase3_submit_elapsed = phase3_submit_start.elapsed();
     eprintln!(
         "Phase 3 submit: {cast_ok}/{count} cast-votes in {:.1}s",
@@ -711,6 +779,10 @@ fn voter_throughput_stress() {
             if let Some(bundle) = bundle_map.get(voter_idx) {
                 for mut share_payload in bundle.share_payloads.clone() {
                     share_payload["tree_position"] = serde_json::json!(*vc_position);
+                    if rehearse && *voter_idx != 0 {
+                        let scheduled = original_end - 43200 + *vc_position;
+                        share_payload["submit_at"] = serde_json::json!(scheduled);
+                    }
                     wave_payloads.push(share_payload);
                 }
             }
@@ -820,6 +892,11 @@ fn voter_throughput_stress() {
     );
 
     // -----------------------------------------------------------------------
+    // Leave the queue to the upgrade rehearsal, which checks the final tally.
+    if rehearse {
+        assert_eq!(total_enqueued, 272);
+        return;
+    }
     // Phase 5: Monitor helper processing
     // -----------------------------------------------------------------------
     eprintln!("\n--- Phase 5: Monitoring share processing ---");

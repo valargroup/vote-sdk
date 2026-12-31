@@ -29,6 +29,7 @@ import (
 	stakingkeeper "github.com/cosmos/cosmos-sdk/x/staking/keeper"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
+	"github.com/valargroup/vote-sdk/internal/earlyclose"
 	"github.com/valargroup/vote-sdk/x/vote/keeper"
 	modulev1 "github.com/valargroup/vote-sdk/x/vote/module/v1"
 	"github.com/valargroup/vote-sdk/x/vote/types"
@@ -492,7 +493,21 @@ func (am AppModule) EndBlock(goCtx context.Context) error {
 	blockTime := uint64(ctx.BlockTime().Unix())
 
 	for _, round := range rounds {
-		if round.Status != types.SessionStatus_SESSION_STATUS_ACTIVE || blockTime < round.VoteEndTime {
+		if round.Status != types.SessionStatus_SESSION_STATUS_ACTIVE {
+			continue
+		}
+		end := round.VoteEndTime
+		if ctx.ChainID() == earlyclose.Chain {
+			if err := earlyclose.Activate(kvStore, round.VoteRoundId, blockTime, end); err != nil {
+				return err
+			}
+			var err error
+			end, err = earlyclose.End(kvStore, round.VoteRoundId, end)
+			if err != nil {
+				return err
+			}
+		}
+		if blockTime < end {
 			continue
 		}
 		roundID := round.VoteRoundId

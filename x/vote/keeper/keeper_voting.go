@@ -7,6 +7,7 @@ import (
 	"cosmossdk.io/core/store"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
+	"github.com/valargroup/vote-sdk/internal/earlyclose"
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
@@ -333,8 +334,15 @@ func (k *Keeper) ValidateRoundForVoting(ctx context.Context, roundID []byte) err
 	}
 	blockTime := uint64(blockTimeUnix)
 
-	if blockTime >= round.VoteEndTime {
-		return fmt.Errorf("%w: vote_end_time %d <= block_time %d", types.ErrRoundNotActive, round.VoteEndTime, blockTime)
+	end := round.VoteEndTime
+	if sdkCtx.ChainID() == earlyclose.Chain {
+		end, err = earlyclose.End(kvStore, roundID, end)
+		if err != nil {
+			return err
+		}
+	}
+	if blockTime >= end {
+		return fmt.Errorf("%w: vote_end_time %d <= block_time %d", types.ErrRoundNotActive, end, blockTime)
 	}
 
 	return nil

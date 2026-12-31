@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"cosmossdk.io/log"
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
@@ -20,6 +21,7 @@ import (
 	"github.com/valargroup/vote-sdk/ffi/sharetracking"
 	"github.com/valargroup/vote-sdk/ffi/votecommitment"
 	"github.com/valargroup/vote-sdk/ffi/votetree"
+	"github.com/valargroup/vote-sdk/internal/earlyclose"
 	"github.com/valargroup/vote-sdk/internal/helper"
 	votetypes "github.com/valargroup/vote-sdk/x/vote/types"
 )
@@ -114,9 +116,33 @@ func helperPostSetup(
 		// "database is closed" errors from concurrent queries.
 		g.Go(func() error {
 			defer helper.FlushSentry()
-			err := h.Start(ctx)
-			h.Close()
-			return err
+			defer h.Close()
+			if os.Getenv("SVOTE_CHAIN_ID") == earlyclose.Chain {
+				ticker := time.NewTicker(250 * time.Millisecond)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-ctx.Done():
+						return nil
+					case <-ticker.C:
+						app := *svoteApp
+						readCtx := app.NewUncachedContext(false, cmtproto.Header{Height: app.LastBlockHeight()})
+						id, end, err := earlyclose.Read(app.VoteKeeper.OpenKVStore(readCtx))
+						if err != nil {
+							return err
+						}
+						if id == nil {
+							continue
+						}
+						if err := h.Store.ApplyEarlyClose(hex.EncodeToString(id), end); err != nil {
+							return err
+						}
+						logger.Info("Applied regtest deadline", "end", end)
+					}
+					break
+				}
+			}
+			return h.Start(ctx)
 		})
 
 		logger.Info("helper server started")
