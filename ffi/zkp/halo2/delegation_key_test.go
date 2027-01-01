@@ -11,7 +11,7 @@ import (
 // must stay equal to the fingerprint the voting-circuits crate pins for the
 // delegation verifying key.
 func TestDelegationKeyFingerprintMatchesPinnedValue(t *testing.T) {
-	const pinned = "e1773ecd2eb8531cc54c1df5b935a978788ef4eea4949cb45a00edf550ecee81"
+	const pinned = "f9ef43bf51b1ca0c8aad04faa2f2017f8e4f16cf06432af9740a910930bc64dd"
 
 	fingerprint, err := DelegationKeyFingerprint()
 	if err != nil {

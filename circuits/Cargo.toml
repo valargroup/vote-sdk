@@ -10,12 +10,14 @@ crate-type = ["staticlib", "lib"]
 [features]
 default = ["zakura"]
 upstream = [
+    "dep:lrz_protocol",
     "voting-crypto-deps/lrz-validator",
     "voting-circuits/lrz",
     "imt-tree/upstream",
     "vote-commitment-tree/lrz",
 ]
 zakura = [
+    "dep:zcash_protocol",
     "voting-crypto-deps/validator",
     "voting-circuits/default",
     "imt-tree/zakura",
@@ -23,13 +25,13 @@ zakura = [
 ]
 
 [dependencies]
-voting-crypto-deps = { version = "=0.2.3", default-features = false }
-vote-commitment-tree = { version = "=0.6.1", default-features = false }
-voting-circuits = { version = "=0.12.0", default-features = false }
-imt-tree = { version = "=0.5.3", default-features = false }
-incrementalmerkletree = "0.8"
+voting-crypto-deps = { version = "=0.6.1-rc.3", default-features = false }
+vote-commitment-tree = { path = "../../wallet/vote-commitment-tree", version = "=0.10.1-rc.3", default-features = false }
+voting-circuits = { version = "=0.16.1-rc.3", default-features = false }
+imt-tree = { version = "=0.9.1-rc.3", default-features = false }
 nonempty = "0.11"
-zcash_protocol = "0.10"
+zcash_protocol = { package = "zakura-protocol", version = "=7.0.1-rc.3", optional = true }
+lrz_protocol = { package = "zcash_protocol", version = "0.11", optional = true }
 hex = "0.4"
 blake2b_simd = "1"
 
@@ -39,3 +41,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [workspace]
+
+# Local prototype. All consumers must use the same proof system.
+[patch.crates-io]
+voting-circuits = { path = "../../circuit" }
+voting-crypto-deps = { path = "../../circuit/voting-crypto-deps" }

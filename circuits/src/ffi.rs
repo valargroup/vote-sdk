@@ -2318,7 +2318,7 @@ mod tests {
         assert_eq!(rc, 0);
         assert_eq!(
             hex::encode(fingerprint),
-            "e1773ecd2eb8531cc54c1df5b935a978788ef4eea4949cb45a00edf550ecee81"
+            "f9ef43bf51b1ca0c8aad04faa2f2017f8e4f16cf06432af9740a910930bc64dd"
         );
     }
 

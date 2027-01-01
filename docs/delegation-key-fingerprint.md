@@ -20,10 +20,10 @@ and a node built against the same circuit compute the same value.
 
 The node computes its fingerprint from the key that verifies delegation proofs
 (`sv_delegation_key_fingerprint` in `circuits/src/ffi.rs`), once per process.
-For the pinned `voting-circuits =0.12.0` with the default `zakura` backend it is:
+For this local prototype based on `voting-circuits =0.16.1-rc.3` with the default `zakura` backend it is:
 
 ```text
-e1773ecd2eb8531cc54c1df5b935a978788ef4eea4949cb45a00edf550ecee81
+f9ef43bf51b1ca0c8aad04faa2f2017f8e4f16cf06432af9740a910930bc64dd
 ```
 
 The fingerprint describes a public key. It is not secret and is safe to log.
