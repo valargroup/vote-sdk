@@ -5,7 +5,6 @@ package ante_test
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -16,18 +15,20 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// The simulator fixtures hold the public inputs, effects, digest, signature and proof.
+// Each simulator fixture starts with a funded note's nullifier for the
+// substitution check, then the public inputs, effects, digest, signature and proof.
 func TestSwitchedDeviceDelegation(t *testing.T) {
-	for _, device := range []string{"ledger/1-0", "ledger/2-0", "ledger/4-0", "keystone/1-0", "keystone/2-0", "keystone/4-0"} {
-		base := os.Getenv("SPLIT_FIXTURES")
-		if base == "" {
-			t.Skip("requires signed simulator fixtures")
-		}
-		b, err := os.ReadFile(base + "/" + device)
-		require.NoError(t, err)
-		require.Greater(t, len(b), 1301)
-		sig := b[1237:1301]
-		t.Run(device, func(t *testing.T) {
+	for _, fixture := range []string{
+		"ledger/receipt", "ledger/change", "ledger/mixed",
+		"keystone/receipt", "keystone/change", "keystone/mixed",
+	} {
+		t.Run(fixture, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("testdata", "switched", fixture+".bin"))
+			require.NoError(t, err)
+			require.Greater(t, len(data), 32+1301)
+			funded, b := data[:32], data[32:]
+			sig := b[1237:1301]
+
 			s := new(ValidateTestSuite)
 			s.SetT(t)
 			s.SetupTest()
@@ -51,10 +52,6 @@ func TestSwitchedDeviceDelegation(t *testing.T) {
 			require.NoError(t, redpallas.VerifySpendAuthSig(msg.Rk, digest, sig))
 
 			// A signature covering the synthetic input must fail for a funded receipt.
-			count := strings.TrimSuffix(filepath.Base(device), "-0")
-			funded, err := os.ReadFile(filepath.Join(base, filepath.Dir(device), "funded-"+count))
-			require.NoError(t, err)
-			require.Len(t, funded, 32)
 			require.NotEqual(t, msg.SignedNoteNullifier, funded)
 			changed := append([]byte(nil), msg.Tx1Effects...)
 			copy(changed[33:65], funded)

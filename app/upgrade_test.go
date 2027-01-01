@@ -247,6 +247,11 @@ func TestV180UpgradeAppliesAcrossSupportedChains(t *testing.T) {
 	testNoopUpgradeAppliesAcrossSupportedChains(t, svoteapp.V180UpgradeName)
 }
 
+func TestV190UpgradeAppliesAcrossSupportedChains(t *testing.T) {
+	require.Equal(t, "v1.9.0", svoteapp.V190UpgradeName)
+	testNoopUpgradeAppliesAcrossSupportedChains(t, svoteapp.V190UpgradeName)
+}
+
 func testNoopUpgradeAppliesAcrossSupportedChains(t *testing.T, upgradeName string) {
 	t.Helper()
 	testChains := []string{"svote-1", "zvote-1", "upgrade-test-1"}

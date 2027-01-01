@@ -13,8 +13,10 @@ Instructions on coordinated upgrades can be found [here](https://setup.valargrou
   receiver while the voting notes use a switched receiver on the same
   account. The new verifying key rejects proofs made with the previous key,
   and older validators reject proofs made with the new key. Validators must
-  upgrade at the same height. Wallets must switch to the new prover at that
-  height and regenerate any unsubmitted delegation proofs.
+  switch binaries together at the scheduled `v1.9.0` upgrade height. Its
+  no-op handler preserves existing rounds and stores. Wallets must switch
+  to the new prover at that height and regenerate any unsubmitted delegation
+  proofs.
 
 ## v1.8.0
 
