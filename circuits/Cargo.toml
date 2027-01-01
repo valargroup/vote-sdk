@@ -27,7 +27,7 @@ zakura = [
 [dependencies]
 voting-crypto-deps = { version = "=0.6.1-rc.3", default-features = false }
 vote-commitment-tree = { version = "=0.10.1-rc.3", default-features = false }
-voting-circuits = { version = "=0.16.1-rc.3", default-features = false }
+voting-circuits = { version = "=0.17.0-rc.0", default-features = false }
 imt-tree = { version = "=0.9.1-rc.3", default-features = false }
 nonempty = "0.11"
 zcash_protocol = { package = "zakura-protocol", version = "=7.0.1-rc.3", optional = true }
@@ -41,8 +41,3 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [workspace]
-
-# Replace this pin with the matching circuit release before merging.
-[patch.crates-io]
-voting-circuits = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
-voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }

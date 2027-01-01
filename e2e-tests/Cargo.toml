@@ -9,7 +9,7 @@ description = "Rust E2E API tests for Shielded-Vote voting flow (replaces TypeSc
 shielded-vote-circuits = { path = "../circuits", default-features = false, features = ["upstream"] }
 
 orchard = { version = "0.16", features = ["unstable-voting-circuits"] }
-voting-circuits = { version = "=0.16.1-rc.3", default-features = false, features = ["lrz"] }
+voting-circuits = { version = "=0.17.0-rc.0", default-features = false, features = ["lrz"] }
 vote-commitment-tree = { version = "=0.10.1-rc.3", default-features = false, features = ["lrz"] }
 vote-commitment-tree-client = { version = "=0.12.1-rc.3", default-features = false, features = ["http", "lrz"] }
 zcash_voting = { version = "=5.5.2-rc.11", default-features = false, features = ["lrz"] }
@@ -53,10 +53,8 @@ zip32 = "0.3"
 
 [workspace]
 
-# Replace these pins with the matching circuit and wallet releases before merging.
+# Replace these pins with the matching wallet release before merging.
 [patch.crates-io]
-voting-circuits = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
-voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
-zcash_voting = { git = "https://github.com/valargroup/zcash_voting.git", rev = "323c5eb118babb9c1aeba73a1e2999116440f2c6" }
-vote-commitment-tree = { git = "https://github.com/valargroup/zcash_voting.git", rev = "323c5eb118babb9c1aeba73a1e2999116440f2c6" }
-vote-commitment-tree-client = { git = "https://github.com/valargroup/zcash_voting.git", rev = "323c5eb118babb9c1aeba73a1e2999116440f2c6" }
+zcash_voting = { git = "https://github.com/valargroup/zcash_voting.git", rev = "4b1ba9ccb061b1eb93af14ee7e993b2ded59e77e" }
+vote-commitment-tree = { git = "https://github.com/valargroup/zcash_voting.git", rev = "4b1ba9ccb061b1eb93af14ee7e993b2ded59e77e" }
+vote-commitment-tree-client = { git = "https://github.com/valargroup/zcash_voting.git", rev = "4b1ba9ccb061b1eb93af14ee7e993b2ded59e77e" }
