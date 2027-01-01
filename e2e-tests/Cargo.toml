@@ -57,6 +57,6 @@ zip32 = "0.3"
 [patch.crates-io]
 voting-circuits = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
 voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
-zcash_voting = { git = "https://github.com/valargroup/zcash_voting.git", rev = "27012f68cea1c6ba4548f9e14e9789a925965d20" }
-vote-commitment-tree = { git = "https://github.com/valargroup/zcash_voting.git", rev = "27012f68cea1c6ba4548f9e14e9789a925965d20" }
-vote-commitment-tree-client = { git = "https://github.com/valargroup/zcash_voting.git", rev = "27012f68cea1c6ba4548f9e14e9789a925965d20" }
+zcash_voting = { git = "https://github.com/valargroup/zcash_voting.git", rev = "323c5eb118babb9c1aeba73a1e2999116440f2c6" }
+vote-commitment-tree = { git = "https://github.com/valargroup/zcash_voting.git", rev = "323c5eb118babb9c1aeba73a1e2999116440f2c6" }
+vote-commitment-tree-client = { git = "https://github.com/valargroup/zcash_voting.git", rev = "323c5eb118babb9c1aeba73a1e2999116440f2c6" }
