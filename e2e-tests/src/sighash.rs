@@ -79,7 +79,8 @@ mod tests {
 
     #[test]
     fn delegate_and_cast_vote_batch_redpallas_fixture() {
-        use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
+        use chacha20::ChaCha20Rng;
+        use rand_core::SeedableRng;
         use reddsa::{orchard::SpendAuth, SigningKey, VerificationKey};
 
         let mut rng = ChaCha20Rng::from_seed([0x42; 32]);

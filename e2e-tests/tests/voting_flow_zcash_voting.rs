@@ -295,13 +295,20 @@ fn voting_flow_zcash_voting_path() {
             .expect("store_delegation_data");
         }
 
-        // VAN position is global tree index captured before delegation.
-        db.store_van_position(
-            &round_id_hex,
-            0, // bundle_index
-            u32::try_from(van_position).expect("van_position fits in u32"),
-        )
-        .expect("store_van_position");
+        // This fixture submits directly to the chain, outside the wallet's
+        // confirmation lifecycle. Seed the confirmed position in its in-memory DB.
+        let updated = db
+            .conn()
+            .execute(
+                "UPDATE bundles SET van_leaf_position = ?1
+             WHERE round_id = ?2 AND wallet_id = 'test' AND bundle_index = 0",
+                (
+                    i64::try_from(van_position).expect("VAN position fits SQLite"),
+                    &round_id_hex,
+                ),
+            )
+            .expect("seed confirmed VAN position");
+        assert_eq!(updated, 1);
         db
     };
 
@@ -416,8 +423,15 @@ fn voting_flow_zcash_voting_path() {
         16,
         "should have 16 encrypted shares"
     );
-    assert_eq!(bundle.share_payloads.len(), 16);
-    assert_eq!(bundle.share_payloads[0].shares_hash.len(), 32);
+    let recover_shares = |db: &zcash_voting::storage::VotingDb, proposal_id| {
+        let recovery = zcash_voting::vote::recovery_bundle(db, &round_id_hex, 0, proposal_id)
+            .expect("load vote recovery data")
+            .expect("committed vote has recovery data");
+        zcash_voting::share::recover_payloads(&recovery).expect("recover helper shares")
+    };
+    let payloads = recover_shares(&db, bundle.proposal_id);
+    assert_eq!(payloads.len(), 16);
+    assert_eq!(payloads[0].shares_hash.len(), 32);
 
     // ---- Step 7b: Local proof verification (same binary = same VK) ----
     {
@@ -551,7 +565,6 @@ fn voting_flow_zcash_voting_path() {
     );
 
     // ---- Step 9: Validate share payloads built by the public API ----
-    let payloads = bundle.share_payloads.clone();
     assert_eq!(payloads.len(), 16, "should have 16 share payloads");
     let shares_hash = payloads[0].shares_hash.clone();
     for (i, p) in payloads.iter().enumerate() {
@@ -601,7 +614,8 @@ fn voting_flow_zcash_voting_path() {
         16,
         "circuit always produces 16 encrypted shares"
     );
-    assert_eq!(single_bundle.share_payloads[0].shares_hash.len(), 32);
+    let single_payloads = recover_shares(&single_share_db, single_bundle.proposal_id);
+    assert_eq!(single_payloads[0].shares_hash.len(), 32);
 
     // Verify the proof locally — the circuit must accept [num_ballots, 0, ..., 0] shares
     {
@@ -655,7 +669,6 @@ fn voting_flow_zcash_voting_path() {
         log_step("Step 9b", "single-share local verification PASSED");
     }
 
-    let single_payloads = &single_bundle.share_payloads;
     assert_eq!(
         single_payloads.len(),
         1,

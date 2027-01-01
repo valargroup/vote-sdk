@@ -44,5 +44,5 @@ serde_json = "1"
 
 # Replace this pin with the matching circuit release before merging.
 [patch.crates-io]
-voting-circuits = { git = "https://github.com/valargroup/voting-circuits.git", rev = "b836b05c05f5b1530b204437feadea6999cf4469" }
-voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits.git", rev = "b836b05c05f5b1530b204437feadea6999cf4469" }
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits.git", rev = "cb1c03b18666002dbbde16d530bdef091e242108" }
