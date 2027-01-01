@@ -3412,7 +3412,7 @@ dependencies = [
 [[package]]
 name = "vote-commitment-tree"
 version = "0.10.1-rc.3"
-source = "git+https://github.com/valargroup/zcash_voting.git?rev=ffa35218ae0556443f8009df967ab0e349b966b6#ffa35218ae0556443f8009df967ab0e349b966b6"
+source = "git+https://github.com/valargroup/zcash_voting.git?rev=27012f68cea1c6ba4548f9e14e9789a925965d20#27012f68cea1c6ba4548f9e14e9789a925965d20"
 dependencies = [
  "imt-tree",
  "incrementalmerkletree 0.8.2",
@@ -3423,7 +3423,7 @@ dependencies = [
 [[package]]
 name = "vote-commitment-tree-client"
 version = "0.12.1-rc.3"
-source = "git+https://github.com/valargroup/zcash_voting.git?rev=ffa35218ae0556443f8009df967ab0e349b966b6#ffa35218ae0556443f8009df967ab0e349b966b6"
+source = "git+https://github.com/valargroup/zcash_voting.git?rev=27012f68cea1c6ba4548f9e14e9789a925965d20#27012f68cea1c6ba4548f9e14e9789a925965d20"
 dependencies = [
  "base64",
  "hex",
@@ -4022,7 +4022,7 @@ dependencies = [
 [[package]]
 name = "zcash_voting"
 version = "5.5.2-rc.11"
-source = "git+https://github.com/valargroup/zcash_voting.git?rev=ffa35218ae0556443f8009df967ab0e349b966b6#ffa35218ae0556443f8009df967ab0e349b966b6"
+source = "git+https://github.com/valargroup/zcash_voting.git?rev=27012f68cea1c6ba4548f9e14e9789a925965d20#27012f68cea1c6ba4548f9e14e9789a925965d20"
 dependencies = [
  "anyhow",
  "base64",
