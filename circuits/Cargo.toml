@@ -26,7 +26,7 @@ zakura = [
 
 [dependencies]
 voting-crypto-deps = { version = "=0.6.1-rc.3", default-features = false }
-vote-commitment-tree = { path = "../../wallet/vote-commitment-tree", version = "=0.10.1-rc.3", default-features = false }
+vote-commitment-tree = { version = "=0.10.1-rc.3", default-features = false }
 voting-circuits = { version = "=0.16.1-rc.3", default-features = false }
 imt-tree = { version = "=0.9.1-rc.3", default-features = false }
 nonempty = "0.11"
@@ -42,7 +42,7 @@ serde_json = "1"
 
 [workspace]
 
-# Local prototype. All consumers must use the same proof system.
+# Replace this pin with the matching circuit release before merging.
 [patch.crates-io]
-voting-circuits = { path = "../../circuit" }
-voting-crypto-deps = { path = "../../circuit/voting-crypto-deps" }
+voting-circuits = { git = "https://github.com/valargroup/voting-circuits.git", rev = "433d2839fee8b436b715e236f1720b0241455a42" }
+voting-crypto-deps = { git = "https://github.com/valargroup/voting-circuits.git", rev = "433d2839fee8b436b715e236f1720b0241455a42" }

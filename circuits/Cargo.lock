@@ -259,7 +259,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dec64a10a1f3012c9950a1759c99e09444a61087441a9b1ced0039c21365f859"
 dependencies = [
  "cfg-if",
- "cpufeatures 0.2.17",
+ "cpufeatures 0.3.2",
  "proptest",
  "serde_core",
 ]
@@ -1428,6 +1428,8 @@ dependencies = [
 [[package]]
 name = "vote-commitment-tree"
 version = "0.10.1-rc.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5efd9ecb6c484a69dd5511f274364ab2d08d181d57d85d3928e325ee4c68cec"
 dependencies = [
  "imt-tree",
  "incrementalmerkletree 0.8.2",
@@ -1438,6 +1440,7 @@ dependencies = [
 [[package]]
 name = "voting-circuits"
 version = "0.16.1-rc.3"
+source = "git+https://github.com/valargroup/voting-circuits.git?rev=433d2839fee8b436b715e236f1720b0241455a42#433d2839fee8b436b715e236f1720b0241455a42"
 dependencies = [
  "blake2b_simd",
  "itertools",
@@ -1448,6 +1451,7 @@ dependencies = [
 [[package]]
 name = "voting-crypto-deps"
 version = "0.6.1-rc.3"
+source = "git+https://github.com/valargroup/voting-circuits.git?rev=433d2839fee8b436b715e236f1720b0241455a42#433d2839fee8b436b715e236f1720b0241455a42"
 dependencies = [
  "halo2_gadgets",
  "halo2_poseidon",
