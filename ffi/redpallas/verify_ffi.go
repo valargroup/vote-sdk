@@ -29,7 +29,7 @@ import (
 //
 // Parameters:
 //   - rk:      32-byte randomized spend authorization verification key
-//   - sighash: 32-byte hash of the data that was signed
+//   - sighash: 32-byte digest or 112-byte vote authorization
 //   - sig:     64-byte RedPallas signature
 //
 // Returns nil on success, or an error describing the failure.
@@ -37,8 +37,8 @@ func VerifySpendAuthSig(rk, sighash, sig []byte) error {
 	if len(rk) != 32 {
 		return fmt.Errorf("redpallas: rk must be 32 bytes, got %d", len(rk))
 	}
-	if len(sighash) != 32 {
-		return fmt.Errorf("redpallas: sighash must be 32 bytes, got %d", len(sighash))
+	if len(sighash) != 32 && !(len(sighash) == 112 && string(sighash[:16]) == "ZcashVoteAuthV1!") {
+		return fmt.Errorf("redpallas: sighash must be 32 bytes or a 112-byte vote message, got %d", len(sighash))
 	}
 	if len(sig) != 64 {
 		return fmt.Errorf("redpallas: sig must be 64 bytes, got %d", len(sig))

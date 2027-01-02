@@ -54,8 +54,20 @@ func TestValidateEffectsFraming(t *testing.T) {
 	effects[0] = ZeroOutputEffectsVersion
 	require.NoError(t, ValidateEffectsFraming(effects))
 
-	for _, version := range []byte{0, EffectsVersion + 1} {
+	for _, version := range []byte{0, VoteEffectsVersion + 1} {
 		effects[0] = version
 		require.ErrorContains(t, ValidateEffectsFraming(effects), "unsupported tx1 effects version")
 	}
+}
+
+func TestVoteEffectsRequireDelegationMessage(t *testing.T) {
+	effects := testEffects()
+	effects[0] = VoteEffectsVersion
+	require.NoError(t, ValidateEffectsFraming(effects))
+	digest, err := ComputeDelegationSighash(effects)
+	require.ErrorContains(t, err, "require the round")
+	require.Nil(t, digest)
+	_, err = DelegationMessage(effects, nil, make([]byte, 32))
+	require.ErrorContains(t, err, "invalid voting round")
+	require.Equal(t, VoteEffectsVersion, effects[0])
 }

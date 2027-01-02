@@ -256,19 +256,19 @@ func verifyDelegation(ctx context.Context, msg *types.MsgDelegateVote, k *keeper
 		return fmt.Errorf("%w: rk: %v", types.ErrInvalidSignature, err)
 	}
 
-	var canonicalSighash []byte
+	var delegationMessage []byte
 	if err := observation.observe("delegation_sighash", func() error {
 		var err error
-		canonicalSighash, err = tx1.ComputeDelegationSighash(msg.Tx1Effects)
+		delegationMessage, err = tx1.DelegationMessage(msg.Tx1Effects, msg.VoteRoundId, msg.VanCmx)
 		return err
 	}); err != nil {
 		return fmt.Errorf("%w: tx1_effects: %v", types.ErrInvalidField, err)
 	}
 
-	// Verify the RedPallas signature over the digest reconstructed from the
+	// Verify the RedPallas signature over the message reconstructed from the
 	// supplied Ironwood transaction effects.
 	if err := observation.observe("delegation_signature", func() error {
-		return opts.SigVerifier.Verify(msg.Rk, canonicalSighash, msg.SpendAuthSig)
+		return opts.SigVerifier.Verify(msg.Rk, delegationMessage, msg.SpendAuthSig)
 	}); err != nil {
 		return fmt.Errorf("%w: %v", types.ErrInvalidSignature, err)
 	}

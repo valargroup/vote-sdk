@@ -82,8 +82,8 @@ int32_t sv_verify_toy_proof(
  * Parameters:
  *   rk_ptr      - Pointer to the 32-byte randomized verification key.
  *   rk_len      - Length of the rk byte array (must be 32).
- *   sighash_ptr - Pointer to the 32-byte sighash (message that was signed).
- *   sighash_len - Length of the sighash byte array (must be 32).
+ *   sighash_ptr - Pointer to the 32-byte digest or 112-byte voting message.
+ *   sighash_len - Length of the signed message (32 or 112).
  *   sig_ptr     - Pointer to the 64-byte RedPallas signature.
  *   sig_len     - Length of the signature byte array (must be 64).
  *

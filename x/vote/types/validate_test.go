@@ -563,7 +563,7 @@ func (s *ValidateBasicTestSuite) TestDelegateVote_ValidateBasic() {
 		{
 			name: "invalid: unsupported tx1 effects version",
 			modify: func(m *types.MsgDelegateVote) {
-				m.Tx1Effects[0] = tx1.EffectsVersion + 1
+				m.Tx1Effects[0] = tx1.VoteEffectsVersion + 1
 			},
 			expectErr:   true,
 			errContains: "unsupported tx1 effects version",

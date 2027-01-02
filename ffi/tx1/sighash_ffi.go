@@ -18,7 +18,7 @@ import (
 // ComputeDelegationSighash computes the canonical V6/NU6.3 shielded signature
 // digest for the fixed delegation transaction profile.
 func ComputeDelegationSighash(effects []byte) ([]byte, error) {
-	if err := ValidateEffectsFraming(effects); err != nil {
+	if err := validateDigestEffects(effects); err != nil {
 		return nil, err
 	}
 
