@@ -15,13 +15,22 @@ import (
 	"github.com/valargroup/vote-sdk/x/vote/types"
 )
 
-// Each simulator fixture starts with a funded note's nullifier for the
-// substitution check, then the public inputs, effects, digest, signature and proof.
 func TestSwitchedDeviceDelegation(t *testing.T) {
-	for _, fixture := range []string{
+	testSwitchedDelegations(t,
 		"ledger/receipt", "ledger/change", "ledger/mixed",
 		"keystone/receipt", "keystone/change", "keystone/mixed",
-	} {
+	)
+}
+
+func TestCombinedChangeDelegation(t *testing.T) {
+	testSwitchedDelegations(t, "wallet/combined-change")
+}
+
+// Each signed fixture starts with a funded note's nullifier for the
+// substitution check, then the public inputs, effects, digest, signature and proof.
+func testSwitchedDelegations(t *testing.T, fixtures ...string) {
+	t.Helper()
+	for _, fixture := range fixtures {
 		t.Run(fixture, func(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join("testdata", "switched", fixture+".bin"))
 			require.NoError(t, err)
@@ -51,7 +60,7 @@ func TestSwitchedDeviceDelegation(t *testing.T) {
 			require.Equal(t, b[1205:1237], digest)
 			require.NoError(t, redpallas.VerifySpendAuthSig(msg.Rk, digest, sig))
 
-			// A signature covering the synthetic input must fail for a funded receipt.
+			// A signature covering the synthetic input must fail for a funded note.
 			require.NotEqual(t, msg.SignedNoteNullifier, funded)
 			changed := append([]byte(nil), msg.Tx1Effects...)
 			copy(changed[33:65], funded)
