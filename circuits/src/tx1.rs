@@ -17,6 +17,8 @@
 
 use std::{fmt, io::Cursor};
 
+#[cfg(feature = "upstream")]
+use lrz_protocol as zcash_protocol;
 use nonempty::NonEmpty;
 use voting_crypto_deps::orchard::{
     bundle::{Bundle, BundleVersion, EffectsOnly, Flags, TxVersion as OrchardTxVersion},
@@ -26,7 +28,7 @@ use voting_crypto_deps::zcash_primitives::transaction::{
     self,
     components::orchard::read_action_without_auth,
     txid::{to_txid, TxIdDigester},
-    TransactionDigest, TxDigests, TxVersion,
+    TransactionDigest, TxVersion,
 };
 use zcash_protocol::{
     consensus::{BlockHeight, BranchId},
@@ -131,7 +133,7 @@ pub fn sighash(effects: &[u8]) -> Result<[u8; 32], Error> {
     let header_digest = <TxIdDigester as TransactionDigest<transaction::Authorized>>::digest_header(
         &digester,
         TxVersion::V6,
-        BranchId::Nu6_3,
+        BranchId::Nu6_3.into(),
         0,
         BlockHeight::from_u32(0),
     );
@@ -139,7 +141,9 @@ pub fn sighash(effects: &[u8]) -> Result<[u8; 32], Error> {
         .commitment(OrchardTxVersion::V6)
         .map_err(|err| Error::InvalidBundle(err.to_string()))?
         .0;
-    let digests = TxDigests {
+    #[cfg(feature = "zakura")]
+    let digests = transaction::TxDigests {
+        v7_digests: None,
         header_digest,
         transparent_digests: None,
         sapling_digest: None,
@@ -147,7 +151,22 @@ pub fn sighash(effects: &[u8]) -> Result<[u8; 32], Error> {
         ironwood_digest: Some(ironwood_digest),
     };
 
-    Ok(to_txid(TxVersion::V6, BranchId::Nu6_3, &digests).into())
+    #[cfg(feature = "zakura")]
+    let txid = to_txid(TxVersion::V6, BranchId::Nu6_3, &digests);
+    #[cfg(feature = "upstream")]
+    let txid = {
+        let digests = <TxIdDigester as TransactionDigest<transaction::Authorized>>::combine(
+            &digester,
+            header_digest,
+            None,
+            None,
+            None,
+            Some(ironwood_digest),
+        );
+        to_txid(TxVersion::V6, BranchId::Nu6_3, &digests)
+            .ok_or_else(|| Error::InvalidBundle("missing V6 transaction digest".into()))?
+    };
+    Ok(txid.into())
 }
 
 #[cfg(test)]

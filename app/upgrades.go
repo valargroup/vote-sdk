@@ -24,6 +24,7 @@ func (app *SvoteApp) RegisterUpgradeHandlers() {
 	app.registerV160Upgrade()
 	app.registerV170Upgrade()
 	app.registerV180Upgrade()
+	app.registerV190Upgrade()
 	app.registerStageVoteFundingMigrationUpgrade()
 	app.registerIsolatedRehearsalUpgrade()
 }
