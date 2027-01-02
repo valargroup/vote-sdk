@@ -31,6 +31,7 @@ const (
 // They are tried in order; the first successful response wins.
 var DefaultLightwalletdURLs = []string{
 	"https://zec.rocks:443",
+	"https://rpc.fastz.cash:443",
 	"https://lwdv3.zecwallet.co:443",
 	"https://zcash.mysideoftheweb.com:9067",
 }
